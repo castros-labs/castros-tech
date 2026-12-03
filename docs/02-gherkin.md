@@ -1,0 +1,467 @@
+# Critérios de aceitação em Gherkin
+
+Sete fluxos críticos: **orçamento com margem, ofertas e concorrência**, **peças de uma WO cancelada**, **importação do relatório QR**, **código de desbloqueio**, **encomendas**, **garantias** e **recomendações**. Os valores coincidem com `tech-pricing.json`, `tech-stock.json` e `qr-codec.json` em `castros-hub/contracts/test-vectors/`.
+
+## Funcionalidade: Orçamento com margem por peça
+
+```gherkin
+# language: pt
+Funcionalidade: Emitir um orçamento a partir do custo das peças
+  Como dono
+  Quero lançar o custo base das peças e deixar a app calcular o preço ao cliente
+  Para garantir margem sem perder competitividade, sem nunca mostrar custos ao cliente
+
+  Contexto:
+    Dadas as definições de preço: 10% até 50 €, 6% de 50 € a 150 €, 3% acima, margem mínima 1,00 €
+    E os preços ao cliente arredondados ao euro para cima e os totais a múltiplos de 5 €
+    E a mão de obra pré-definida de 20,00 €
+    E o alvo face à loja de referência mais barata por escalões: 85% dos primeiros 50 €, 80% de 50 € a 150 €, 75% de 150 € a 300 €, 70% acima
+    E o teto igual ao alvo mais 10% do preço da loja, com lucro mínimo de 20,00 €
+
+  Esquema do Cenário: ORC-01 a ORC-05 — margem automática degressiva
+    Quando adiciono uma peça com custo base de <custo>
+    Então o preço ao cliente é <preço>
+    E o painel interno mostra a margem de <margem>
+
+    Exemplos:
+      | custo    | preço | margem  |
+      | 5,00 €   | 6 €   | 1,00 €  |
+      | 12,40 €  | 14 €  | 1,60 €  |
+      | 100,00 € | 108 € | 8,00 €  |
+      | 250,00 € | 264 € | 14,00 € |
+      | 50,01 €  | 56 €  | 5,99 €  |
+
+  Cenário: ORC-06 — película oferecida absorvida pelo ecrã
+    Dado que a Loja B cobra 79,90 € pela troca de ecrã do "Modelo X1"
+    Quando adiciono "Ecrã Modelo X1" com custo 38,50 €
+    E adiciono "Película de vidro" com custo 2,50 € marcada como "Oferta"
+    Então o cliente vê "Ecrã · 46 €" e "Película de vidro · Oferta · 0 €"
+    E o total do orçamento é 70 € com mão de obra de 24 €
+    E o estado da comparação é "87,6% da Loja B"
+    E o lucro interno previsto é 29,00 €
+
+  Cenário: ORC-07 — margem manual de 150%
+    Quando adiciono "Ecrã aftermarket" com custo 20,00 € e margem manual de 150%
+    Então o preço ao cliente é 50 €
+
+  Cenário: ORC-08 — abaixo do alvo sobe de 5 em 5 até o atingir
+    Dado que a Loja A cobra 89,00 € e a Loja B 79,00 € pela troca de bateria do "Modelo X1"
+    Quando adiciono "Bateria Modelo X1" com custo 23,66 €, "Adesivo" não comparável com custo 1,50 € e portes de 6,17 €
+    Então o total arredondado é 60 € e o alvo é 65,70 € com teto de 73,60 €
+    E o total do orçamento passa a 70 € (88,6%) com mão de obra de 33 €
+
+  Cenário: ORC-09 — acima do teto desce 5 € se o lucro o permitir
+    Dado que a Loja A cobra 139,00 € pela troca de ecrã do "Modelo X2"
+    Quando adiciono "Ecrã Modelo X2" com custo 100,00 €
+    Então o total arredondado é 130 €, acima do teto de 127,60 €
+    E o total do orçamento passa a 125 € com lucro de 25,00 €
+
+  Cenário: ORC-10 — o lucro mínimo impede a descida e o preço fica acima da concorrência
+    Dado que a Loja B cobra 29,99 € pela troca do conector de carga do "Modelo X1"
+    Quando adiciono "Conector de carga Modelo X1" com custo 7,00 €
+    Então o total do orçamento fica em 30 €
+    E aparece o alerta "Preço acima da concorrência"
+    E o painel explica "−5 € deixaria um lucro de 18,00 €, abaixo do mínimo de 20,00 €"
+
+  Cenário: ORC-15 — muito abaixo da concorrência sobe de 5 em 5
+    Dado que a Loja A cobra 89,99 € pelo ecrã e 89,00 € pela bateria do "Modelo X1" e a Loja B não tem preço para a bateria
+    Quando adiciono "Ecrã Modelo X1" com custo 38,50 € e "Bateria Modelo X1" com custo 23,66 €
+    Então o total arredondado é 90 € e o alvo é 144,24 € (80,6% de 178,99 €)
+    E o total do orçamento passa a 145 € (81,0%) com mão de obra de 75 €
+
+  Cenário: ORC-16 — a subida nunca passa o teto
+    Dado que a Loja B cobra 30,00 € pela troca do botão de volume do "Modelo X1"
+    Quando adiciono "Botão de volume Modelo X1" com custo 3,00 €
+    Então o total arredondado é 25 €, abaixo do alvo de 25,50 €
+    E o total do orçamento fica em 25 € porque 30 € passaria o teto de 28,50 €
+
+  Cenário: ORC-17 — quanto mais cara a reparação, menor a percentagem
+    Quando a loja mais barata cobra <preço da loja>
+    Então o alvo é <alvo> (<percentagem>)
+
+    Exemplos:
+      | preço da loja | alvo     | percentagem |
+      | 30,00 €       | 25,50 €  | 85%         |
+      | 79,90 €       | 66,42 €  | 83,1%       |
+      | 178,99 €      | 144,24 € | 80,6%       |
+      | 500,00 €      | 375,00 € | 75%         |
+
+  Cenário: ORC-11 — total escrito à mão
+    Dado o orçamento do cenário ORC-06
+    Quando escrevo o total de 80 €
+    Então a mão de obra passa a 34 €
+    E aparece o alerta "Preço acima da concorrência"
+    Mas se escrever o total de 82 €
+    Então o valor é recusado com "O total tem de ser múltiplo de 5 €"
+
+  Cenário: ORC-12 — o orçamento alimenta a base de preços
+    Dado que "Ventoinha Modelo Y1" ainda não existe na base de preços
+    Quando a adiciono a um orçamento com custo 12,90 €
+    Então a janela pede o preço na Loja A e na Loja B, com a opção "Saltar"
+    E se saltar, o estado da comparação é "Sem referência completa" e o total é 35 €
+    E ao enviar o orçamento a base de preços passa a ter "Ventoinha Modelo Y1" com o último custo 12,90 €
+
+  Cenário: ORC-13 — preço de referência desatualizado
+    Dado que o preço da Loja A para "Ecrã Modelo X1" foi registado há 75 dias
+    Quando adiciono "Ecrã Modelo X1" a um orçamento
+    Então o preço é usado na comparação com a etiqueta "desatualizado"
+    E a janela pede um preço atualizado
+
+  Cenário: ORC-14 — o cliente nunca vê custos, margens nem concorrência
+    Dado o orçamento do cenário ORC-06
+    Quando carrego em "Enviar por WhatsApp"
+    Então a mensagem contém "46 €", "Oferta" e "70 €"
+    E não contém "38,50", "2,50", "margem", "lucro", "Loja A" nem "Loja B"
+    E a WO passa a "Aguarda Aprovação" com o snapshot do orçamento guardado
+```
+
+## Funcionalidade: Peças de uma WO cancelada
+
+```gherkin
+# language: pt
+Funcionalidade: Decidir o destino das peças quando uma WO é cancelada
+  Como dono
+  Quero escolher entre guardar as peças ou devolvê-las ao fornecedor
+  Para que o prejuízo da WO fique certo e visível
+
+  Contexto:
+    Dada a WO "WO-0042" com portes de 6,17 €
+    E a peça "Ecrã" comprada a "Fornecedor A" por 38,50 €
+    E a peça "Bateria" comprada a "Fornecedor A" por 23,66 €
+
+  Cenário: CAN-01 — a app pergunta o destino de cada peça comprada
+    Quando concluo a WO como "Cancelada" com o motivo "Peça indisponível"
+    Então a app pergunta para "Ecrã" e "Bateria": "Guardar em inventário" ou "Devolver ao fornecedor"
+    E oferece "Aplicar a todas"
+
+  Cenário: CAN-02 — guardar em inventário
+    Dada apenas a peça "Ecrã"
+    E o "Adesivo" retirado do stock por 1,50 €
+    Quando escolho "Guardar em inventário" para o "Ecrã"
+    Então o "Adesivo" volta ao stock sem custo para a WO
+    E o "Ecrã" entra no stock com o custo já contabilizado
+    E a WO mostra "38,50 + 6,17 + 0 − 0 = 44,67 €" e lucro de −44,67 €
+
+  Cenário: CAN-03 — devolver ao mesmo fornecedor
+    Quando escolho "Devolver ao fornecedor" para as duas peças
+    Então a app propõe um envio de devolução para "Fornecedor A"
+    E quando indico portes de devolução de 4,50 € e reembolso de 62,16 €
+    Então a WO mostra "62,16 + 6,17 + 4,50 − 62,16 = 10,67 €" e lucro de −10,67 €
+
+  Cenário: CAN-04 — fornecedores diferentes, dois envios
+    Dado que a "Bateria" foi comprada a "Fornecedor B" e os portes da WO são 10,16 €
+    Quando devolvo as duas peças com portes de devolução de 4,50 € e 3,90 €
+    Então a WO mostra lucro de −18,56 €
+
+  Cenário: CAN-05 — misto
+    Quando guardo a "Bateria" em inventário e devolvo o "Ecrã" com portes de 4,50 €
+    Então a WO mostra "62,16 + 6,17 + 4,50 − 38,50 = 34,33 €" e lucro de −34,33 €
+
+  Cenário: CAN-06 — a peça guardada não conta duas vezes
+    Dado que o "Ecrã" da WO-0042 foi guardado em inventário
+    Quando é usado na WO-0050
+    Então o preço ao cliente da WO-0050 é calculado sobre 38,50 €
+    E o custo dessa peça no lucro da WO-0050 é 0 com a nota "custo já contabilizado na WO-0042"
+```
+
+## Funcionalidade: Importação do relatório QR
+
+> O fluxo crítico desta app (Fase 1). O contrato está em [`qr-payload.schema.json`](https://github.com/castros-labs/castros-hub/blob/main/contracts/qr-payload.schema.json) e o envelope CT1 em [contracts/README](https://github.com/castros-labs/castros-hub/blob/main/contracts/README.md#the-ct1-qr-envelope). Os QR de exemplo estão em `contracts/test-vectors/qr-codec.json`.
+
+```gherkin
+# language: pt
+Funcionalidade: Importar o relatório da Castro's Test para uma WO
+  Como dono
+  Quero ler o QR gerado no equipamento em teste
+  Para anexar o diagnóstico à WO certa, sem rede e sem escrever
+
+  Contexto:
+    Dado a WO "WO-0042" em estado "Em Diagnóstico" para o equipamento "Marca A · Modelo X1" (Telemóvel)
+    E o catálogo publicado na versão 1 disponível na cache da app
+    E a app sem ligação à internet
+
+  Cenário: QR-01 — importação da sessão de teste (fase herdada)
+    Dado que abri na WO-0042 a sessão de teste #1 com a fase "pré"
+    E que a Castro's Test leu esse QR e terminou a sessão
+    Quando leio o QR do relatório com a câmara
+    Então a pré-visualização mostra "WO-0042 · pré-reparação" sem me pedir a WO
+    E mostra 25 testes: 21 Passou, 2 Falhou, 1 Ignorado, 1 Não aplicável
+    E as falhas mostram as notas "3 zonas mortas no canto superior direito" e "Ecrã não apaga em chamada"
+    Quando confirmo
+    Então é criado o diagnóstico com source "qr", phase "pre" e catalogVersion 1
+    E activeDiagnostics.pre da WO aponta para o novo diagnóstico
+    E a sessão de teste #1 passa a "Importada" e liga ao diagnóstico
+
+  Cenário: QR-02 — relatório de uma sessão já fechada
+    Dado que a sessão de teste #1 da WO-0042 já foi importada
+    Quando leio um relatório diferente com o mesmo token
+    Então a app avisa "Esta sessão já está fechada"
+    E propõe "Anexar como nova sessão da WO-0042"
+    E ao confirmar cria a sessão #2 já importada
+
+  Cenário: QR-03 — relatório em várias partes
+    Dado um relatório dividido em 3 QR com o mesmo sessionId
+    Quando leio a parte 2 e depois a parte 1
+    Então a app mostra "2/3 lidos" e pede a parte 3
+    Quando leio a parte 3
+    Então o relatório é reconstruído pela ordem das partes e validado
+
+  Esquema do Cenário: QR-04 a QR-07 — rejeições
+    Quando leio um QR <caso>
+    Então a importação é recusada com a mensagem "<mensagem>"
+    E nada é escrito no Firestore
+
+    Exemplos:
+      | caso                                               | mensagem                                     |
+      | sem o prefixo CT1                                  | Não é um relatório Castro's Test             |
+      | com o CRC32 alterado                               | Leitura corrompida, repetir                  |
+      | cujo JSON tem um campo desconhecido "imei"         | Relatório inválido                           |
+      | com um índice de teste 40 num catálogo de 35 testes | Relatório inválido                          |
+
+  Cenário: QR-08 — catálogo de versão desconhecida
+    Dado um relatório com catalogVersion 7
+    E a cache local só conhece as versões 1 a 6
+    Quando leio o QR
+    Então a app tenta obter a versão 7 do Firestore
+    E, sem rede, mostra "Catálogo v7 desconhecido — liga-te à internet para importar"
+
+  Cenário: QR-09 — nova versão da mesma fase não substitui
+    Dado que a WO-0042 já tem um diagnóstico pré importado às 10:00
+    Quando importo outro relatório pré às 10:30
+    Então ficam 2 versões de diagnóstico pré
+    E a versão das 10:30 passa a ser a ativa
+    E a versão das 10:00 continua visível no histórico
+
+  Cenário: QR-10 — o mesmo QR duas vezes
+    Dado que importei um relatório na WO-0042
+    Quando leio exatamente o mesmo QR outra vez
+    Então a app mostra "Este relatório já foi importado nesta WO"
+    E não é criada uma nova versão
+
+  Cenário: QR-11 — comparação pré/pós
+    Dado o diagnóstico pré com Grelha de toque "Falhou", Proximidade "Falhou" e Câmara traseira "Passou"
+    E o diagnóstico pós com Grelha de toque "Passou", Proximidade "Passou" e Câmara traseira "Falhou"
+    Quando abro "Comparar pré/pós"
+    Então Grelha de toque e Proximidade aparecem a verde como "melhorou"
+    E Câmara traseira aparece a vermelho como "piorou"
+    E o resumo mostra "2 melhorias · 1 regressão"
+
+  Cenário: QR-12 — notas tratadas como texto
+    Dado um relatório cuja nota contém "<b>teste</b>"
+    Quando o importo e o vejo na app, no Hub e no PDF
+    Então a nota aparece literalmente como "<b>teste</b>", sem formatação
+
+  Cenário: QR-13 — relatório de cancelamento
+    Dado a sessão de teste #2 aberta na WO-0042
+    Quando leio um QR com "x":{"rc":2,"rt":"Bateria a 1%, desligou-se"}
+    Então a pré-visualização mostra "Sessão cancelada no teste · Equipamento desligou ou ficou sem bateria"
+    E ao confirmar a sessão #2 passa a "Cancelada no teste" com o motivo
+    E o diagnóstico fica guardado com outcome "cancelled"
+    E activeDiagnostics da WO não muda
+
+  Cenário: QR-14 — cancelar uma sessão na Tech
+    Dado a sessão de teste #3 aberta na WO-0042
+    Quando escolho "Cancelar sessão" sem motivo
+    Então a app não deixa confirmar
+    Quando escolho o motivo "Relatório não lido" e confirmo
+    Então a sessão #3 passa a "Cancelada na Tech" com o motivo
+    E fica uma entrada na auditoria
+
+  Cenário: QR-15 — sessão esquecida
+    Dado a sessão de teste #4 aberta ontem às 10:00
+    Quando são 10:00 de hoje
+    Então aparece o alerta "Sessão de teste por fechar · WO-0042 #4"
+
+  Cenário: QR-16 — várias sessões na mesma WO
+    Dado a WO-0042 com a sessão #1 pré importada e a sessão #2 cancelada no teste
+    Quando abro a sessão #3 com a fase "pós" e importo o relatório
+    Então o histórico mostra #1 Importada, #2 Cancelada no teste, #3 Importada
+    E a comparação pré/pós usa as sessões #1 e #3
+```
+
+## Funcionalidade: Código de desbloqueio do equipamento
+
+```gherkin
+# language: pt
+Funcionalidade: Guardar o código de desbloqueio para as próximas intervenções
+  Como dono
+  Quero guardar o PIN, a palavra-passe ou o padrão no equipamento
+  Para o ter à mão sem o deixar visível
+
+  Contexto:
+    Dado o equipamento "Marca A · Modelo X1" do cliente "Cliente A"
+
+  Cenário: COD-01 — guardar na receção
+    Quando abro a WO-0042 para este equipamento e guardo o PIN "482915"
+    Então o equipamento fica com o código do tipo "pin"
+    E o cartão do equipamento mostra "Código: ••••••"
+
+  Cenário: COD-02 — mostrar e ocultar
+    Quando toco em "Mostrar"
+    Então vejo "482915"
+    E não há botão de copiar
+    Quando saio do ecrã e volto
+    Então o código está outra vez escondido
+
+  Cenário: COD-03 — reutilizar na intervenção seguinte
+    Dado que a WO-0042 foi entregue há 3 meses
+    Quando abro a WO-0057 para o mesmo equipamento
+    Então a receção mostra "Código 482915 · Ainda é este?" com a data "guardado a 01/12 (WO-0042)"
+    E ao responder "Sim" o código fica confirmado na WO-0057
+
+  Cenário: COD-04 — padrão
+    Quando escolho o tipo "Padrão" e desenho 1-5-9-6
+    E mais tarde toco em "Mostrar"
+    Então vejo o padrão desenhado na grelha 3 × 3
+    E numa nova WO deste equipamento a pergunta "Ainda é este?" mostra o desenho em vez do texto
+
+  Cenário: COD-05 — nunca nos documentos
+    Quando gero o recibo de entrada
+    Então o PDF diz "Código de desbloqueio fornecido: Sim"
+    E não contém o código
+
+  Cenário: COD-06 — não é apagado sozinho
+    Dado que a WO-0042 foi entregue há 1 ano
+    Então o código continua guardado no equipamento
+
+  Cenário: COD-07 — apagar
+    Quando toco em "Apagar código" e confirmo
+    Então o equipamento deixa de ter código
+```
+
+## Funcionalidade: Encomendas de peças
+
+```gherkin
+# language: pt
+Funcionalidade: Acompanhar as encomendas das peças da WO
+  Como dono
+  Quero ver o estado de cada peça e que a WO avance sozinha quando chegam todas
+  Para saber sempre o que falta e quando começa a garantia do fornecedor
+
+  Contexto:
+    Dado a WO-0042 com o orçamento aprovado com "Ecrã" e "Bateria", ambos a comprar ao "Fornecedor A" (garantia de 12 meses)
+
+  Cenário: ENC-01 — orçamento aprovado com peças a comprar
+    Então as duas peças ficam "Pendente de compra"
+    E a WO fica "Aguarda Peças"
+
+  Cenário: ENC-02 — encomendar e rececionar
+    Quando marco o "Ecrã" como "Encomendada" a 25/11 com o tracking "RR123456789PT"
+    E marco a "Bateria" como "Encomendada"
+    E receciono o "Ecrã" a 28/11
+    Então o "Ecrã" fica "Rececionada" com garantia até 28/11/2027
+    E a WO continua "Aguarda Peças"
+
+  Cenário: ENC-03 — a última peça faz a WO avançar
+    Quando receciono a "Bateria" a 30/11
+    Então a WO passa sozinha para "Aguarda Reparação"
+    E o histórico diz "Todas as peças rececionadas"
+
+  Cenário: ENC-04 — encomenda atrasada
+    Dado a "Bateria" encomendada a 01/11 sem data prevista
+    Quando são 15/11 e ainda não foi rececionada
+    Então aparece o alerta "Encomenda atrasada · Bateria · WO-0042"
+```
+
+## Funcionalidade: Garantias
+
+```gherkin
+# language: pt
+Funcionalidade: Processos de garantia com código, vídeo, RMA e tracking
+  Como dono
+  Quero confirmar o código ao reabrir em garantia e registar todo o RMA com o fornecedor
+  Para verificar a anomalia, provar o defeito e saber o que gastei e recuperei
+
+  Cenário: GAR-01 — garantia mostra o código guardado
+    Dado a WO-0042 entregue dentro da garantia e o equipamento com o PIN "482915" guardado
+    Quando passo a WO a "Em Garantia"
+    Então a app pergunta "É necessário o código de desbloqueio para verificar a anomalia?"
+    E ao responder "Sim" mostra "Código 482915 · Ainda é este?"
+
+  Cenário: GAR-02 — garantia sem código guardado
+    Dado um equipamento sem código guardado
+    Quando passo a WO a "Em Garantia" e respondo "Sim"
+    Então a app pede o código
+    Mas se responder "Não", fica registado "Código não necessário" no histórico da WO
+
+  Cenário: GAR-03 — reclamação exige vídeo
+    Dado o "Ecrã" da WO-0042 do "Fornecedor A" rececionado a 10/01/2026
+    Quando abro "Reclamação ao fornecedor" a 01/12/2026 sem anexar vídeo
+    Então o botão "Guardar" está bloqueado com "Anexe o vídeo enviado ao fornecedor"
+
+  Cenário: GAR-04 — RMA, envio e tracking
+    Dado a reclamação do "Ecrã" com o vídeo anexado
+    Quando registo o RMA "RMA-0815" aberto a 01/12
+    E registo o envio a 02/12 por "Correio registado" com o tracking "RR987654321PT" e portes de 4,50 €
+    Então a reclamação fica "Enviada" com o tracking visível
+    E é criado um movimento pendente de saída de 4,50 € na castros-finance
+
+  Cenário: GAR-05 — avaria confirmada e reembolso dos portes
+    Dado a reclamação "Enviada" do "Ecrã" ao "Fornecedor A" (limite de reembolso dos portes 5,00 €)
+    Quando registo "Avaria confirmada · substituição" a 12/12
+    Então a app pergunta "O fornecedor reembolsa os portes?" e propõe 4,50 €
+    E ao confirmar a 15/12 o custo de garantia desta reclamação fica 0,00 €
+
+  Cenário: GAR-06 — limite do fornecedor
+    Dado uma reclamação ao "Fornecedor B" (limite 3,00 €) com portes de 4,50 € e "Avaria confirmada · reembolso" de 38,50 €
+    Quando confirmo o reembolso dos portes
+    Então o valor aceite é 3,00 €
+    E a reclamação recupera 37,00 € no total
+
+  Cenário: GAR-07 — avaria não confirmada
+    Quando registo "Avaria não confirmada"
+    Então a app não pergunta pelo reembolso dos portes
+    E os 4,50 € de portes ficam como custo de garantia
+
+  Cenário: GAR-08 — exceção dentro de 30 dias
+    Dado uma peça do "Fornecedor B" com garantia até 29/01/2026
+    Quando abro a reclamação a 20/02/2026
+    Então a app mostra "Garantia expirada há 22 dias · Pedir exceção"
+    E a reclamação fica "Pedido de exceção" até registar a decisão do fornecedor
+
+  Cenário: GAR-09 — muito depois do fim da garantia
+    Quando abro a reclamação a 05/03/2026
+    Então a app mostra "Garantia expirada há 35 dias · recusa provável"
+    E deixa criar a reclamação como "Pedido de exceção"
+
+  Cenário: GAR-10 — vídeo grande sem rede
+    Dado que gravei um vídeo de 150 MB sem rede
+    Quando o telemóvel se liga ao Wi-Fi
+    Então o vídeo é enviado para a pasta da WO no Drive
+```
+
+## Funcionalidade: Recomendações
+
+```gherkin
+# language: pt
+Funcionalidade: Registar quem recomendou cada cliente
+  Como dono
+  Quero saber quem me recomenda
+  Para ter estatísticas e retribuir a quem me traz mais clientes
+
+  Cenário: REF-01 — cliente novo recomendado por um cliente
+    Dado o cliente "Cliente A" com 1 recomendação
+    Quando crio o cliente "Cliente C" e respondo que foi recomendado por "Cliente A"
+    Então "Cliente A" passa a ter 2 recomendações
+
+  Cenário: REF-02 — outra pessoa ou canal
+    Quando crio um cliente e escolho "Outra pessoa" com o nome "Pessoa X"
+    Então a ficha mostra "Recomendado por: Pessoa X (não é cliente)"
+
+  Cenário: REF-03 — o cliente lembra-se mais tarde
+    Dado o "Cliente F" registado com "Não sabe"
+    Quando altero "Recomendado por" para "Cliente A"
+    Então "Cliente A" passa a ter 3 recomendações
+    E o histórico da ficha regista a alteração
+
+  Cenário: REF-04 — não pode recomendar-se a si próprio
+    Quando tento escolher o próprio cliente como recomendador
+    Então a app não deixa
+
+  Cenário: REF-05 — ranking e agradecimento
+    Quando abro "Recomendações"
+    Então "Cliente A" aparece em primeiro com 2 clientes, 3 WOs entregues e 260,00 €
+    E a percentagem de boca a boca é 83,3%
+    Quando registo um agradecimento "desconto de 10 € na próxima reparação" ao "Cliente A"
+    Então a ficha do "Cliente A" mostra o agradecimento com a data
+```

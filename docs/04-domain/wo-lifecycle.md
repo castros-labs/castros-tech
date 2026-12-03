@@ -1,0 +1,103 @@
+# Work order lifecycle
+
+> Requirements: RF-TECH-06…15, 78, 82. Parts and orders: [suppliers-and-warranty-claims.md](suppliers-and-warranty-claims.md). Numbering: [castros-hub seq-wo-numbering](https://github.com/castros-labs/castros-hub/blob/main/docs/04-flows/seq-wo-numbering.md).
+
+## States
+
+| State (`status`) | PT-PT label | Meaning |
+|---|---|---|
+| `received` | Receção | Device received, problem and damage recorded |
+| `diagnosing` | Em Diagnóstico | Being diagnosed (pre-repair test usually here) |
+| `awaitingApproval` | Aguarda Aprovação | Quote sent (free), waiting for the client |
+| `awaitingParts` | Aguarda Peças | At least one part is pendente de compra or encomendada |
+| `awaitingRepair` | Aguarda Reparação | All parts received (or taken from stock), waiting for bench time |
+| `repairing` | Em Reparação | Work in progress |
+| `ready` | Pronta | Repaired and **final tests done**, waiting for pick-up |
+| `delivered` | Entregue | Returned to the client after repair (profit date) |
+| `closed` | **Concluída** | Finished **without repair**: always with the note **"Cancelada"** and a **reason** (e.g. client declined the quote, no repair possible, part unavailable, client gave up) |
+| `inWarranty` | Em Garantia | Reopened within the repair warranty |
+
+**Quotes are free:** a closed (cancelled) WO never charges anything. If parts were bought for it, it shows a **negative profit** (see [cancelled WO](pricing-payments-profit.md#cancelled-wo-what-happens-to-the-parts)).
+
+## State diagram
+
+```mermaid
+stateDiagram-v2
+  [*] --> received: Nova WO
+  received --> diagnosing
+  diagnosing --> awaitingApproval: quote issued
+  awaitingApproval --> awaitingParts: approvedOn, parts to buy
+  awaitingApproval --> awaitingRepair: approvedOn, all parts in hand
+  awaitingParts --> awaitingRepair: last part rececionada (automatic)
+  awaitingRepair --> repairing: owner starts
+  repairing --> ready: resolution set
+  ready --> delivered: final price set
+  received --> repairing: skip (simple job)
+  received --> ready: skip (e.g. software, cleaning)
+  diagnosing --> repairing: skip approval (small job)
+  diagnosing --> ready: skip
+
+  received --> closed: Cancelada + motivo
+  diagnosing --> closed: Cancelada + motivo
+  awaitingApproval --> closed: client declined the quote
+  awaitingParts --> closed: part unavailable / gave up
+  awaitingRepair --> closed: Cancelada + motivo
+  repairing --> closed: no repair possible
+  ready --> closed: Cancelada + motivo
+  closed --> received: Reabrir (back to previous state)
+
+  delivered --> inWarranty: within repairWarranty.until
+  inWarranty --> ready: rework done
+  delivered --> [*]
+  closed --> [*]
+
+  note right of closed
+    "Concluída · Cancelada: motivo"
+    no charge (quotes are free)
+    profit = − (parts bought + shipping
+    + return shipping − refunds)
+  end note
+```
+
+## Transition rules
+
+| Rule | Detail |
+|---|---|
+| Forward skips | From any main state to **any later** main state (e.g. `received → ready` for a 5-minute job) |
+| Step back | To the **immediately previous** main state, with a mandatory reason (kept in `statusHistory`) |
+| `→ awaitingApproval` | Requires a quote issued from the [quote window](pricing-payments-profit.md#the-quote-window) (snapshot of lines, labour, total, `sentOn`, channel) |
+| Leaving `awaitingApproval` forward | Sets `quote.approvedOn` (today, editable). Quote lines become WO parts (`planned`, Pendente de compra; stock parts are `received`). The WO goes to **Aguarda Peças** if any part still has to be bought or arrive, otherwise to **Aguarda Reparação** |
+| `awaitingParts → awaitingRepair` | **Automatic** when the last part is received (status history: "Todas as peças rececionadas"). Manual move allowed with a reason |
+| `→ ready` | `resolution` required |
+| `→ delivered` | Final price defined, `deliveredOn = today`, `repairWarranty.until` computed, offers the service-summary PDF and to record the payment |
+| `→ closed` | Reason picked from a list or typed. Parts taken from stock go back to stock. For **each part bought for this WO** the dialog asks: **"Guardar em inventário"** or **"Devolver ao fornecedor"** (then asks the return shipping per return shipment and the refund). The dialog shows the loss calculation before confirming: `peças + portes + portes de devolução − reembolsos`. Stored as `closure = {outcome: "cancelled", reason, closedOn, partsDisposition[], returnShipments[], lossCents}` ([details](pricing-payments-profit.md#cancelled-wo-what-happens-to-the-parts)). If a deposit exists, the app proposes the refund (otherwise alert "Sinal por devolver") |
+| Reabrir (`closed → previous`) | Reverses the closure: the loss leaves `monthlyStats`; parts kept in inventory come back to the WO with their original cost (if still in stock); parts returned to the supplier stay `returned`, and their return shipping and refund stay as WO costs |
+| `→ inWarranty` | Only from `delivered` with `today ≤ repairWarranty.until` (otherwise explicit override). Asks **"É necessário o código de desbloqueio para verificar a anomalia?"** (shows the stored code right away, as text or as the drawn pattern, with "Ainda é este?", or asks for it; "Não" is recorded in the history) ([device-passcode.md](device-passcode.md#warranty-returns)). If a part is at fault, a supplier claim with the **mandatory anomaly video** is opened from the part ([suppliers-and-warranty-claims.md](suppliers-and-warranty-claims.md#claims-rma)). No charge by default. New parts and shipping are **warranty cost** in the re-delivery month. `warrantyReopenCount += 1` |
+| Every transition | `statusHistory += {status, at}` (≤ 50), `lastStatusChangeAt = now`, alerts rescheduled, `monthlyStats` updated on `delivered`, on `closed` (loss on `closedOn`), and on re-delivery after warranty |
+| Offline | Everything works offline except assigning the final number (done at the next sync) |
+
+## Activity — delivering a WO
+
+```mermaid
+flowchart TD
+  A([Owner taps 'Entregar']) --> B{final price set?}
+  B -- no --> B1["Open quote window<br/>(parts with margin + labour)"] --> B
+  B -- yes --> C["Batch: status delivered · deliveredOn today<br/>repairWarranty.until = deliveredOn + days<br/>monthlyStats += revenue, parts cost, shipping, count<br/>statusHistory · alerts"]
+  C --> D{payment.status = paid?}
+  D -- no --> E["Offer 'Registar pagamento'<br/>method → fundingKey → bridge event"]
+  E --> F
+  D -- yes --> F{Generate service summary?}
+  F -- yes --> G["PDF with client prices only<br/>share sheet + Drive queue"]
+  F -- no --> H([Done])
+  G --> H
+  E -. still unpaid .-> I[["Alert 'Entregue por pagar'"]]
+```
+
+## Numbering summary
+
+| Situation | Number |
+|---|---|
+| Created offline | `woNumber = null`, `provisionalNumber = WO-TMP-XXXX` (4 random chars of `0-9A-Z`) |
+| First sync | Transaction: `counters/workOrders.next` n → n+1, `woNumber = WO-` + n zero-padded to 4 (`WO-0042`; `WO-10000` after 9999) |
+| Created online | Same transaction directly at creation |
+| Start value | `counters/workOrders.next` set in onboarding (any value ≥ 1) |

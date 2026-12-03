@@ -1,0 +1,80 @@
+# Screens — app and Hub Tech module
+
+> UI in PT-PT, `pt-PT` formats, light/dark/system theme. Tech accent colour: **blue** (Hub module switcher).
+
+## App navigation (Android)
+
+```mermaid
+flowchart TB
+  subgraph nav["Bottom navigation"]
+    HOJE["Hoje"]
+    BEN["Bancada"]
+    CLI["Clientes"]
+    STK["Stock"]
+    CON["Consumíveis &<br/>Ferramentas"]
+    MORE["Mais"]
+  end
+  FAB(("＋ Nova WO")) --> NEW["Receção wizard<br/>cliente (+ quem recomendou) → equipamento (+ código guardado) → problema/danos → fotos"]
+  HOJE --> FAB
+  HOJE -->|"cada pendente"| BEN
+  BEN --> FAB
+  BEN --> WO["WO detail"]
+  WO --> T1["Resumo<br/>estado · cliente · equipamento · preço"]
+  WO --> T2["Diagnóstico<br/>sessões de teste · importar QR · checklist · comparar"]
+  WO --> T3["Peças"]
+  WO --> T4["Pagamentos"]
+  WO --> T5["Fotos (≤ 20)"]
+  WO --> T6["Documentos<br/>receção · resumo"]
+  WO --> T7["Histórico de estados"]
+  CLI --> CD["Ficha do cliente<br/>WhatsApp · chamada · equipamentos · WOs · recomendado por · recomendações · agradecimentos"]
+  STK --> SI["Artigo · movimentos · entrada de lote"]
+  CON --> CT["Lista por mês · totais · registo de ferramentas"]
+  WO --> T0["Orçamento<br/>custos · margens (interno) · ofertas · concorrência · total múltiplo de 5 € · enviar"]
+  MORE --> DASH["Dashboard do hobby"]
+  MORE --> FOR["Fornecedores"]
+  MORE --> SCN["Ler QR (atalho global)"]
+  MORE --> SET["Definições<br/>origens de dinheiro · métodos · alertas · garantia · condições · segurança · contador"]
+  SET --> PB["Preços de referência<br/>Loja A · Loja B · histórico"]
+```
+
+## Screen inventory (app)
+
+| Screen | Main content | Requirements |
+|---|---|---|
+| **Hoje** (first screen) | Atenção (prontas por levantar, por pagar, sinais por devolver, encomendas atrasadas, peças previstas para hoje, reclamações paradas, sessões de teste abertas, WOs paradas; "Nada pendente" when empty), Bancada summary (Aguarda Reparação highlighted), Este mês vs. mês anterior, Recomendações, Atalhos ([castros-hub 08-daily-dashboards](https://github.com/castros-labs/castros-hub/blob/main/docs/08-daily-dashboards.md)) | RF-TECH-90 |
+| Bancada | Kanban by status (columns scroll horizontally, including **Aguarda Reparação**), filters, badges: stalled, ready N days, unpaid, photos pending, parts late, open supplier claim | RF-TECH-09…11, 53…55, 82, 85 |
+| Receção (wizard) | Client search/create (duplicate warning, **"Quem recomendou os seus serviços?"** for a new client), device pick/create, **unlock code** (stored code with "Ainda é este?" Sim / Alterar / Remover, or new: PIN / palavra-passe / padrão on a 3 × 3 grid, "Sem código"), problem, damage, warranty toggle, intake photos, optional intake PDF | RF-TECH-01…08, 35, 74, 87 |
+| WO · Resumo | Device card with **"Código: •••••• · Mostrar / Ocultar"** (no copy; "Alterar", "Apagar"), status chips with transition rules, quote summary, labour, total, comparison chip, payment status, due, internal profit (negative on a cancelled WO, with the calculation) | RF-TECH-13…15, 24…28, 70, 74…77 |
+| Concluir como cancelada (dialog) | Reason; per bought part "Guardar em inventário" / "Devolver ao fornecedor" ("aplicar a todas"); return shipments grouped by supplier with return shipping and refund; live loss calculation `peças + portes + portes de devolução − reembolsos`; deposit refund prompt | RF-TECH-13, 70 |
+| WO · Orçamento | Lines with model, part type and base cost → client price in whole euros (auto margin or manual %, €, exact price, profile), "Oferta" checkbox with host line, inline prompt for missing or stale shop prices, labour input (20 € default), shipping, total (multiple of 5 €) with the competitor adjustment explained and the comparison chip 🟢/🟡/🔴/⚪. **Internal panel** (cost, margin €/%, profit, Loja A / Loja B totals) can be collapsed. "Enviar por WhatsApp" shows a preview with client prices only | RF-TECH-12, 24, 62…66, 68, 69 |
+| WO · Diagnóstico | **Sessões de teste** (timeline #1, #2… with phase, state Aberta / Importada / Cancelada no teste / Cancelada na Tech, failures or reason), "Nova sessão de teste" (QR + typed code), "Importar relatório", "Cancelar sessão" (reason required), "Correr checklist", versions per phase, pre/post comparison | RF-TECH-40…50, 72, 73 |
+| WO · Peças | List with **order state** chips (Pendente de compra · Encomendada · Rececionada · Instalada), supplier, tracking link, expected date, supplier warranty ("até dd/MM" from reception), add from purchase or stock, shipping-only lines; actions Encomendar / Rececionar / Instalar; **"Reclamação ao fornecedor"** (video required → RMA nº → envio com tracking → resultado → reembolso dos portes; claims never blocked: "Pedido de exceção" when expired, with "recusa provável" after 30 days) | RF-TECH-16…21, 79, 81…84 |
+| Garantia (dialog) | On "Em Garantia": "É necessário o código de desbloqueio para verificar a anomalia?" Sim (show or ask) / Não | RF-TECH-78 |
+| WO · Pagamentos | Deposit, payment, refund; method → funding key; bridge status per payment (pendente / confirmado) | RF-TECH-25…27, 31…33 |
+| WO · Fotos e vídeos | 4 photo kinds + "Vídeo de garantia" (record in app or pick, size, upload state "à espera de Wi-Fi"), local thumbnails | RF-TECH-34, 80 |
+| WO · Documentos | Generate intake / summary (with "Incluir diagnóstico"), versions, share, "desatualizado" badge | RF-TECH-35…39 |
+| Scanner | Camera, multi-part progress "2/3", preview → WO and phase → confirm | RF-TECH-42…47 |
+| Clientes | Search, list with last WO, client page with history, **"Recomendado por"** (Alterar, with history), "Recomendações: n", "Registar agradecimento" | RF-TECH-01…05, 87…89 |
+| Stock | Items, quantity, average cost, value, low-stock badge, "já contabilizado" units kept from cancelled WOs; lot entry; adjustments | RF-TECH-20…22, 71 |
+| Preços de referência | Price book: list by model and part type, last cost and client price, Loja A / Loja B prices with dates, filters (sem referência, desatualizados, acima da concorrência), entry detail with history chart, comparable toggle, merge | RF-TECH-68 |
+| Consumíveis & Ferramentas | Own tab: list by month, filter consumable/tool, totals, tools register, add/edit | RF-TECH-23, 67 |
+| Dashboard | KPIs of [dashboards-alerts](04-domain/dashboards-alerts.md#kpis) | RF-TECH-51…52 |
+| Definições | Pricing (brackets, minimum, cap, rounding steps, default labour, competitor target brackets and ceiling gap, 20 € profit floor, reference shops, stale days, margin profiles), funding sources, method mapping, alert thresholds, default warranty, intake conditions text, biometric, `FLAG_SECURE`, WO counter start (onboarding only); vídeos só em Wi-Fi (on by default) | RF-TECH-24, 32, 59, 60, 62, 63, 65, 69, 80 |
+
+## Hub — Tech module
+
+| Page | Hub-specific capabilities |
+|---|---|
+| Bancada | Kanban with drag-and-drop status change (same guards), dense table view |
+| WO | Same tabs. QR import via **webcam or uploaded image**. PDF generation with `@react-pdf` |
+| Dashboard | Hub Tech dashboard (all KPIs of [dashboards-alerts](04-domain/dashboards-alerts.md)), drill-down (RF-TECH-91) |
+| Clientes | **"Rever clientes inativos"** → GDPR anonymisation (Hub only) |
+| Recomendações | Ranking of referrers (referred clients, delivered WOs, revenue, profit), share by source and "boca a boca", rewards given; CSV export (RF-TECH-89) |
+| Fornecedores | List with **warranty** (e.g. "12 meses", "90 dias", "Sem garantia"), shipping refund limit, default carrier, parts bought, open claims, claim success rate; create/edit/deactivate (RF-TECH-81) |
+| Reclamações | All supplier claims with status, RMA number, tracking, days since the last step, net warranty cost (RF-TECH-86) |
+| Stock, Consumíveis & Ferramentas | Bulk entry, CSV export |
+| Preços de referência | Same as the app, plus bulk editing of shop prices and CSV export |
+| Dashboard | Full charts (12 months), drill-down to WOs |
+| Definições | Same as the app |
+
+Keyboard shortcuts: `W` new WO, `/` search, `G B` bancada, `G D` dashboard.

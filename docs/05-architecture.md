@@ -1,0 +1,129 @@
+# App architecture — Castro's Tech (Flutter)
+
+> Same template and layering as [castros-finance](https://github.com/castros-labs/castros-finance/blob/main/docs/05-architecture.md) (presentation → application → domain; data implements the interfaces). This document covers the Tech-specific components.
+
+## Components
+
+```mermaid
+flowchart TB
+  subgraph presentation["presentation"]
+    BENCH["Bancada (Kanban / list)"]
+    WOUI["WO detail tabs"]
+    SCAN["QR scanner screen"]
+    PAIR["Pairing QR screen"]
+  end
+  subgraph application["application (use cases)"]
+    UC1["CreateWorkOrder · AssignFinalNumber · ChangeStatus"]
+    UC2["AddPart · ConsumeStock · RecordPayment · RecordOverhead"]
+    UC3["ImportDiagnostic · RunChecklist · CompareDiagnostics"]
+    UC4["GenerateDocument · ShareDocument"]
+  end
+  subgraph domain["domain (pure Dart)"]
+    D1["WoStateMachine · Numbering"]
+    D2["PricingEngine (margin, gifts, 5 € totals, competitor step) · CancellationLoss · PaymentStatus · Profit"]
+    D3["StockAverage · SupplierWarranty · RepairWarranty"]
+    D4["Ct1Codec (Base45, CRC32, inflate) · PayloadValidator · Comparison"]
+    D5["WoDocumentBuilder (contract model)"]
+    D6["AlertRules"]
+  end
+  subgraph data["data / infrastructure"]
+    TW["TechWriter (batch builder)"]
+    REPO["Firestore repositories (generated contracts)"]
+    BR["BridgeProducer"]
+    CAT["CatalogCache (published versions)"]
+    PDF["PdfRenderer (package pdf + embedded TTF)"]
+    DRV["DriveUploader + UploadQueue (Drift + WorkManager)"]
+    NOTIF["AlertScheduler"]
+    CAM["mobile_scanner · qr_flutter"]
+  end
+  BENCH & WOUI --> UC1 & UC2
+  SCAN --> UC3
+  PAIR --> UC3
+  WOUI --> UC4
+  UC1 & UC2 & UC3 & UC4 --> domain
+  UC1 & UC2 --> TW
+  TW --> BR
+  UC3 --> CAT
+  UC4 --> PDF --> DRV
+  UC1 & UC2 --> NOTIF
+  SCAN --> CAM
+  PAIR --> CAM
+  TW & REPO & CAT --> FS[("Firestore offline cache")]
+```
+
+## TechWriter
+
+Like the finance Ledger Writer, **one component builds every batch that touches money or counters**:
+
+| Use case | Batch content |
+|---|---|
+| AddPart (purchase) | `parts/{id}` · `workOrders/{wo}.partsCostCents/shippingCostCents += …` · (if delivered) `monthlyStats/{deliveredMonth}` · `bridge/main/events/part-{id}` |
+| ConsumeStock | `parts/{id}` (source stock, cost = q × avg) · `stockItems/{item}.quantityOnHand += −q` · `stockMovements/{id}` · WO cost increments |
+| RecordPayment | `payments/{id}` · `workOrders/{wo}.payment.{paidCents,status}` · `bridge/main/events/wo-{wo}-pay-{n}` |
+| ChangeStatus → delivered | `workOrders/{wo}` (status, deliveredOn, warranty, history) · `monthlyStats/{month}` increments · schedule items |
+| RecordConsumableOrTool | `overheadExpenses/{id}` · `monthlyStats/{month}.overheadCents` · `bridge/main/events/ovh-{id}` (never touches a WO) |
+| IssueQuote / ApproveQuote | `workOrders/{wo}.quote` snapshot (client prices, labour, total) · on approval: parts `planned` with `clientUnitCents` frozen · status change |
+| Edit/undo after a confirmed bridge event | Original movement updated · reversal event `-rev-k` (+ new event) · `audit/` entry |
+
+The `BridgeProducer` reads the event's current status from the cache. If it is `pending`, it overwrites the event; if `confirmed`/`dismissed`, it emits a reversal (RF-TECH-33).
+
+## PricingEngine
+
+A pure Dart function (TypeScript twin in the Hub), tested with `tech-pricing.json`:
+
+```
+quote(lines (+ priceRef per line), shipping, labour?, totalOverride?, settings)
+  -> {lines (client prices), giftHost, partsClient, shippingClient, roundedTotal, adjustments, total, labour,
+      comparison {cheapestShop, competitorTotal, ratio, status}, profit, warnings}
+cancelLoss(parts, shipping, returnShipments) -> {loss, breakdown, stockMovements}
+```
+
+- Margin: degressive marginal brackets, minimum, optional cap, round-up step; per-line overrides (`percent`, `amount`, `price`).
+- Gifts: client price 0, cost added to the host line's base.
+- Totals: lines rounded up to the euro, total up to 5 €, then the competitor adjustment against the cheapest complete reference shop: target from degressive marginal brackets on the shop's total (85/80/75/70%), ceiling = target + 10%; +5 € steps up to the target (never above the ceiling), one −5 € step above the ceiling (never leaving less than the profit floor).
+- `PriceBookRepository` resolves `partKey`, supplies `priceRef` to the engine and is updated in the same `TechWriter` batch as the quote snapshot.
+- Cancellation: `cancelLoss` produces the loss, the stock movements (`costAlreadyExpensed`) and the bridge events for return shipping and refunds.
+- The **client view** and the **internal view** are produced from two separate projections of the result. The client projection (`WoDocumentBuilder`, WhatsApp text) never receives cost or margin fields.
+
+## QR import
+
+- `mobile_scanner` streams barcodes. The scanner screen buffers CT1 parts by `sessionId` for 10 minutes.
+- `Ct1Codec` and `PayloadValidator` are **pure Dart** and run the shared vectors (`qr-codec.json`) plus fuzz tests (random bytes, truncated parts, wrong CRC, oversized inflate).
+- `CatalogCache` keeps every published version it has seen (`testCatalog/published/versions/*` via Firestore cache). Missing versions are fetched on demand.
+
+## PDF
+
+- `package:pdf` + `printing` (share sheet). Fonts: Inter TTF bundled (`assets/fonts/`), logo as a bundled asset `logo-v1`.
+- `WoDocumentBuilder` (domain) produces the contract model. It is validated against `wo-document.schema.json` in debug builds and tests.
+- Golden tests render `contracts/examples/wo-document.*.example.json` and compare with reference PNGs (the Hub does the same with `@react-pdf`).
+
+## Source layout (differences from the template)
+
+```
+lib/
+├── domain/
+│   ├── workorders/        # state machine, numbering, warranty
+│   ├── pricing/           # PricingEngine (margins, gifts, totals, competitor step), cancellation loss, payment status, profit
+│   ├── stock/             # weighted average
+│   ├── diagnostics/       # Ct1Codec, PayloadValidator, Comparison
+│   ├── documents/         # WoDocumentBuilder
+│   └── alerts/
+├── data/
+│   ├── tech_writer.dart
+│   ├── bridge_producer.dart
+│   └── catalog_cache.dart
+└── features/
+    ├── bench/ · workorder/ · quote/ · price_book/ · clients/ · devices/ · stock/ · consumables_tools/
+    ├── scanner/ · pairing/ · checklist/ · documents/
+    └── dashboard/ · settings/ · onboarding/
+```
+
+Boundary lint: no imports from any `finance` package or folder. Bridge events are built only from `contracts/bridge_event.dart`.
+
+## Permissions (Android)
+
+| Permission | Why | When requested |
+|---|---|---|
+| `CAMERA` | QR scanning, photos | First scan or photo |
+| `POST_NOTIFICATIONS` | Alerts | First alert configuration |
+| (none for storage) | Photos via `image_picker` and the app's own cache | — |

@@ -1,0 +1,99 @@
+# Price book and reference shops
+
+> Requirements: RF-TECH-65, 68, 69 · Gherkin: ORC-11…14 · Vectors: `tech-pricing.json` (`quotes[].lines[].priceRef`). How the comparison changes the total: [pricing](pricing-payments-profit.md#totals-multiples-of-5--and-the-competitor-adjustment).
+
+## Why
+
+The owner checks the prices of two reference shops before quoting. Writing them down once, per part and model, turns that habit into data: every quote is compared automatically, and over time the book shows how part costs and shop prices move.
+
+The reference shops sell a **service** (part + labour), so their price is compared with the **final total** of the quote, never with a single part price.
+
+## Reference shops
+
+Configured in Tech settings (`tech/main.pricing.referenceShops`). The public docs and fixtures use generic names; the real shop names exist only in the owner's data.
+
+| `id` | Name (docs / fixtures) | `includesLabor` | Active |
+|---|---|---|---|
+| `shopA` | Loja A | `true` | yes |
+| `shopB` | Loja B | `true` | yes |
+
+More shops can be added later. A shop marked `includesLabor: false` (parts-only sellers) is not used in the total comparison.
+
+## The book is fed by every quote
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor O as Owner
+  participant Q as Quote window
+  participant PB as priceBook (Firestore, offline cache)
+  O->>Q: Adds a part (description, model, part type, cost)
+  Q->>PB: Find entry by partKey
+  alt entry exists
+    PB-->>Q: Entry (last cost, margin profile, shop prices + dates, comparable)
+  else new part
+    Q->>PB: Create entry (comparable = true unless the part type is an accessory)
+  end
+  alt a comparable shop price is missing or older than 60 days
+    Q->>O: Inline prompt "Preço na Loja A / Loja B" (optional, "Saltar")
+    O->>Q: Types the service price (or skips)
+    Q->>PB: competitors.shopX = {priceCents, observedOn} + observation appended
+  end
+  Q->>Q: PricingEngine: total, adjustment to the bracket target, status
+  O->>Q: Enviar orçamento
+  Q->>PB: lastCostCents, lastClientUnitCents, lastMarginProfileId, lastQuotedOn, quoteCount += 1
+```
+
+- **Every part line in a quote** creates or updates an entry, including gifts and parts taken from stock. Gifts update the cost history only; they never ask for shop prices.
+- Updates are written in the same batch as the quote snapshot, so they work offline and sync later.
+- The prompt never blocks: skipping leaves the comparison **incomplete** for that quote.
+
+## Matching a part to an entry
+
+```
+partKey = normalise(deviceCategory) | normalise(model) | partType          when partType ≠ other
+partKey = normalise(deviceCategory) | normalise(model) | normalise(description)   otherwise
+normalise = lower case, accents removed, spaces collapsed, trimmed
+```
+
+| Part type (`partType`) | PT-PT label | `comparable` by default |
+|---|---|---|
+| `display` | Ecrã | yes |
+| `battery` | Bateria | yes |
+| `chargePort` | Conector de carga | yes |
+| `backCover` | Tampa traseira | yes |
+| `camera` | Câmara | yes |
+| `speaker` | Altifalante / auricular | yes |
+| `keyboard` | Teclado | yes |
+| `fan` | Ventoinha | yes |
+| `accessory` | Acessório (adesivo, parafusos, película) | **no** |
+| `other` | Outro (texto livre) | yes |
+
+The owner can change `comparable` per entry. If the app finds a near match (same model and part type, different description), it proposes it instead of creating a duplicate. Two entries can be merged in the Preços screen.
+
+## Data
+
+`tech/main/priceBook/{entryId}` (schema in [castros-hub firestore-schema](https://github.com/castros-labs/castros-hub/blob/main/docs/03-data/firestore-schema.md)):
+
+| Field | Notes |
+|---|---|
+| `partKey`, `deviceCategory`, `model`, `partType`, `description` | Identity of the part |
+| `comparable` | Included in the competitor comparison |
+| `competitors` | Map `shopId → {priceCents, observedOn, note?}`: the latest service price per shop |
+| `lastCostCents`, `lastClientUnitCents`, `lastMarginProfileId`, `lastQuotedOn`, `quoteCount` | Fed by quotes. **Internal only** |
+| `observations/{autoId}` | Append-only history: `{kind: "competitor" \| "cost", shopId?, priceCents, observedOn, woId?}` |
+
+A stale price (`observedOn` older than `referenceStaleAfterDays`, default 60) is still used in the comparison, but is flagged "desatualizado" and triggers the prompt.
+
+## The Preços screen
+
+Reached from Definições → **Preços de referência** (and from the price chip in the quote window).
+
+- List by model and part type with the latest cost, client price, Loja A and Loja B prices, and the ratio "o meu total típico / loja mais barata".
+- Filters: **Sem referência**, **Desatualizados**, **Acima da concorrência** (the last quote for that part was above a shop), part type, device category.
+- Entry detail: editable shop prices, `comparable` toggle, merge, and a line chart of cost and shop prices over time.
+
+## Out of scope
+
+- **No automatic price collection.** Shop websites are not scraped: it would be fragile, could break the shops' terms of use, and needs a backend that the 0 €/month constraint does not allow. Prices are typed by the owner. A future AI agent could suggest prices from a link or screenshot ([castros-hub roadmap](https://github.com/castros-labs/castros-hub/blob/main/docs/07-roadmap.md#future-ideas--ai-agents-exploration)).
+- The book never reaches the client: no shop names or prices appear in PDFs or messages.

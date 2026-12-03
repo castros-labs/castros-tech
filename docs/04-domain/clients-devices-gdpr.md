@@ -1,0 +1,87 @@
+# Clients, devices and GDPR
+
+> Requirements: RF-TECH-01…05, RF-TECH-56…58, RF-TECH-77, RF-TECH-87…89 · Vectors: `tech-referrals.json`. Device unlock codes: [device-passcode.md](device-passcode.md). Privacy context: [castros-hub security §4](https://github.com/castros-labs/castros-hub/blob/main/docs/05-security.md#4-privacy-and-gdpr-repair-clients).
+
+## Clients
+
+| Field | Rule |
+|---|---|
+| `name` | Required. `nameNormalized` = NFD without accents, lower-case, collapsed spaces (same function as the finance categoriser) |
+| `phoneE164` | Optional. Portuguese numbers without a prefix get `+351`. Used for `wa.me/` and `tel:` |
+| `email`, `notes` | Optional |
+| `woCount`, `lastWorkOrderAt` | Maintained on WO creation (`increment`), used for history and anonymisation |
+
+**Duplicate warning** when creating: same `nameNormalized`, **or** same `phoneE164`. The owner can open the existing client or create a new one anyway.
+
+## Referrals ("Quem recomendou?")
+
+Many clients arrive by recommendation. Recording it gives statistics and, later, a way to thank the people who bring the most clients.
+
+| Field (`client.referral`) | Rule |
+|---|---|
+| `source` | `client` (pick an existing client), `person` (someone who is not a client: free-text name), `socialMedia`, `search`, `walkIn`, `returning`, `other` (free text), `unknown` |
+| `referredByClientId` | Required for `client`; cannot be the client itself |
+| `referredByName`, `note` | Free text for `person` / `other` |
+| `recordedAt`, `history[]` | When it was set; every later change is appended (`{at, from, to}`) |
+
+```mermaid
+flowchart TD
+  A([Novo cliente]) --> B["Quem recomendou os seus serviços?<br/>(asked once, can be skipped → Não sabe)"]
+  B --> C{"Resposta"}
+  C -- "Um cliente" --> D["Search clients · pick one<br/>referrer.referralCount += 1"]
+  C -- "Outra pessoa" --> E["Name (free text)"]
+  C -- "Redes sociais / pesquisa / montra / outro" --> F[Source only]
+  C -- "Não sabe" --> G[unknown]
+  D & E & F & G --> H([Client saved])
+  H -. "later: client remembers" .-> I["Ficha do cliente → Recomendado por → Alterar<br/>counters move from old to new referrer · history kept"]
+```
+
+**Statistics** (vector `tech-referrals.json`): direct referrals only (no chains), per referrer: referred clients, their delivered WOs, revenue and profit; ties by revenue. "Boca a boca" share = (client + person) / clients with a known source.
+
+| Vector | Referred clients | Delivered WOs | Revenue | Profit |
+|---|---|---|---|---|
+| Cliente A | 2 | 3 | 260,00 € | 87,67 € |
+| Cliente E | 1 | 1 | 30,00 € | 23,00 € |
+| Cliente B | 1 | 0 | 0,00 € | 0,00 € |
+
+Boca a boca: 5 of 6 clients with a known source = **83,3%**. When Cliente F later says Cliente A recommended them, Cliente A goes to 3 referred clients and the share to 85,7%.
+
+**Thanking referrers**: the client card shows "Recomendações: 3" and "Registar agradecimento" (date + what was given, e.g. "desconto de 10 € na próxima reparação"), kept in `client.referralRewards[]` so the owner knows who was already thanked.
+
+## Devices
+
+`clientId`, `category`, `brand`, `model`, `serialOrImei`, `notes`, `unlockCode` ([device-passcode.md](device-passcode.md)). A device belongs to one client. The WO keeps a `deviceSnapshot`, so later edits to the device do not rewrite old PDFs.
+
+The device history shows all its WOs. A WO delivered less than 90 days ago is flagged "Possível garantia" when a new WO is opened for the same device.
+
+## Anonymisation (Hub only)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor O as Owner
+  participant HUB as Hub (Tech module)
+  participant FS as Firestore
+  participant D as Google Drive
+
+  O->>HUB: Clientes → "Rever clientes inativos"
+  HUB->>FS: clients where lastWorkOrderAt < today − 5 years
+  HUB->>FS: exclude clients with open WOs (status not delivered/closed)
+  HUB-->>O: List (name, last WO, number of WOs)
+  O->>HUB: Select → "Anonimizar" → type ANONIMIZAR
+  loop each client (batched, ≤ 400 writes per batch)
+    HUB->>FS: client {name: "Cliente anonimizado", phoneE164/email/notes deleted, anonymizedAt}
+    HUB->>FS: devices of client {serialOrImei, notes and unlockCode deleted}
+    HUB->>FS: workOrders of client {clientSnapshot: {name: "Cliente anonimizado"}, deviceSnapshot.serialOrImei deleted}
+    HUB->>D: delete PDFs of those WOs (intake receipt, service summary)
+    HUB->>FS: documents {file: null, deletedForGdprAt}
+  end
+  HUB->>FS: audit entry {action: anonymize, targetPath: tech/main/clients/{id}, summary: "n WOs"}
+  HUB-->>O: "n clientes anonimizados"
+```
+
+| Kept | Removed |
+|---|---|
+| WO dates, status, category, brand/model, problem/resolution text, prices, parts, payments, photos of the device, diagnostics, referral links between clients (for statistics) | Client name, phone, email, notes, free-text referral names and reward notes; device serial/IMEI; device unlock code; generated PDFs (they contain personal data) |
+
+Free-text fields (problem, resolution, notes) must not contain client names. The UI hint says "Não escrever dados pessoais neste campo".
