@@ -118,7 +118,7 @@ lib/
     └── dashboard/ · settings/ · onboarding/
 ```
 
-Boundary lint: no imports from any `finance` package or folder. Bridge events are built only from `contracts/bridge_event.dart`.
+Boundary lint (`import_lint` in `analysis_options.yaml`, checked by `dart run tool/check_boundaries.dart`): no imports from any `finance` package or folder. Bridge events are built only from `contracts/bridge_event.dart`.
 
 ## Permissions (Android)
 
