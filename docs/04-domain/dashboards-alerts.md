@@ -1,6 +1,6 @@
 # Dashboards and alerts
 
-> Requirements: RF-TECH-51…55, 65, 68, 70, 73, 85, 86, 89…91 · Daily "Hoje" screens: [castros-hub 08-daily-dashboards](https://github.com/castros-labs/castros-hub/blob/main/docs/08-daily-dashboards.md) · Vectors: `tech-profit.json`, `tech-dates-alerts.json`.
+> Requirements: RF-TECH-51…55, 65, 68, 70, 73, 85, 86, 89…92 · Daily "Hoje" screens: [castros-hub 08-daily-dashboards](https://github.com/castros-labs/castros-hub/blob/main/docs/08-daily-dashboards.md) · Vectors: `tech-profit.json`, `tech-dates-alerts.json`.
 
 ## KPIs
 
@@ -17,7 +17,7 @@
 | WO em aberto por estado | count by status (not delivered/closed) | Query on `status` (index 13) |
 | Taxa de aceitação de orçamentos | approved quotes / quotes issued (closed WOs with reason "recusou orçamento" count as refused) | WOs of the period |
 | Peças na garantia do fornecedor | parts with `until ≥ today` | Parts of the last 3 years |
-| Recomendações | New clients by source this month/year, "boca a boca" share, top referrers (clients, delivered WOs, revenue) | `clients.referral`, `referralCount` + delivered WOs ([referrals](clients-devices-gdpr.md#referrals-quem-recomendou)) |
+| Recomendações | New clients by source this month/year (site and business card included), "boca a boca" share, top referrers (clients, delivered WOs, revenue) | `clients.referral`, `referralCount` + delivered WOs ([referrals](clients-devices-gdpr.md#referrals-quem-recomendou)) |
 | Reclamações ao fornecedor por resolver | claims in Pedido de exceção, RMA aberto or Enviada, oldest first, days since the last step | Parts with a claim |
 | Encomendas em curso | parts Pendente de compra or Encomendada, with expected date and tracking | Parts |
 

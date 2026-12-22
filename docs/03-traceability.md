@@ -95,6 +95,12 @@
 | US-TECH-25 | RF-TECH-59 | Biometria opcional (desligada por defeito), com as mesmas regras da Finance quando at… | TC-TECH-59 | M | — |
 | US-TECH-25 | RF-TECH-60 | FLAG_SECURE opcional (desligado por defeito), para permitir screenshots rápidos de di… | TC-TECH-60 | M | — |
 | US-TECH-25 | RF-TECH-61 | Logs e Crashlytics sem dados de clientes (nomes, telefones, SN/IMEI, descrições). | TC-TECH-61 | U | — |
+| US-TECH-31 | RF-TECH-92 | Pedidos de orçamento no "Hoje", resposta e limpeza aos 90 dias | TC-TECH-92 | I | — |
+| US-TECH-31 | RF-TECH-93 | Conversão em cliente + WO sem duplicar | TC-TECH-93 | I+G | SITE-01, SITE-02 |
+| US-TECH-32 | RF-TECH-94 | `publicTracking` por contacto, repetível e apagado na anonimização | TC-TECH-94 | U+V+I+G | SITE-03…05, `public-tracking.json` |
+| US-TECH-32 | RF-TECH-95 | Link de acompanhamento nas mensagens, sem contacto | TC-TECH-95 | U | — |
+| US-TECH-33 | RF-TECH-96 | Convite de avaliação único por WO | TC-TECH-96 | I+G | SITE-06 |
+| US-TECH-33 | RF-TECH-97 | Origens "Site" e "Cartão de visita" | TC-TECH-97 | U+W | — |
 
 ## Cobertura dos RNF globais relevantes
 
@@ -103,5 +109,5 @@
 | RNF-06 (importação QR < 3 s) | TC-TECH-42 instrumentado com 60 testes |
 | RNF-07 (offline-first) | TC-TECH-06, 07, 21, 25, 68 em modo de avião |
 | RNF-16 (QR não confiável) | TC-TECH-43 + fuzz tests do codec |
-| RNF-19 (minimização/RGPD) | TC-TECH-57, 61, 66 |
+| RNF-19 (minimização/RGPD) | TC-TECH-57, 61, 66, 94 |
 | RNF-24 (fronteiras) | `import_lint`: nenhum import de finance |

@@ -2,10 +2,10 @@
 
 | # | Document | Language | Content |
 |---|---|---|---|
-| 01 | [Requirements](01-requirements.md) | PT | 30 user stories (`US-TECH`), 91 functional requirements (`RF-TECH`) |
-| 02 | [Gherkin](02-gherkin.md) | PT | Quote with margins, gifts and competitor comparison · parts of a cancelled WO · QR report import · unlock code · part orders · warranties and RMA · referrals |
+| 01 | [Requirements](01-requirements.md) | PT | 33 user stories (`US-TECH`), 97 functional requirements (`RF-TECH`) |
+| 02 | [Gherkin](02-gherkin.md) | PT | Quote with margins, gifts and competitor comparison · parts of a cancelled WO · QR report import · unlock code · part orders · warranties and RMA · referrals · public site |
 | 03 | [Traceability](03-traceability.md) | PT | `US → RF → test case` |
-| 04 | [Domain rules](04-domain/) | EN | [WO lifecycle](04-domain/wo-lifecycle.md) · [Quote, margins, payments & profit](04-domain/pricing-payments-profit.md) · [Price book & reference shops](04-domain/price-references.md) · [Device unlock code](04-domain/device-passcode.md) · [Parts & stock](04-domain/parts-and-stock.md) · [Suppliers, orders & warranty claims](04-domain/suppliers-and-warranty-claims.md) · [Consumables & tools](04-domain/consumables-and-tools.md) · [Clients, devices & GDPR](04-domain/clients-devices-gdpr.md) · [Diagnostics](04-domain/diagnostics.md) · [Documents (PDF)](04-domain/documents-pdf.md) · [Dashboards & alerts](04-domain/dashboards-alerts.md) |
+| 04 | [Domain rules](04-domain/) | EN | [WO lifecycle](04-domain/wo-lifecycle.md) · [Quote, margins, payments & profit](04-domain/pricing-payments-profit.md) · [Price book & reference shops](04-domain/price-references.md) · [Device unlock code](04-domain/device-passcode.md) · [Parts & stock](04-domain/parts-and-stock.md) · [Suppliers, orders & warranty claims](04-domain/suppliers-and-warranty-claims.md) · [Consumables & tools](04-domain/consumables-and-tools.md) · [Clients, devices & GDPR](04-domain/clients-devices-gdpr.md) · [Diagnostics](04-domain/diagnostics.md) · [Documents (PDF)](04-domain/documents-pdf.md) · [Dashboards & alerts](04-domain/dashboards-alerts.md) · [Public site](04-domain/public-site.md) |
 | 05 | [App architecture](05-architecture.md) | EN | Flutter components, Tech writer, QR, PDF, offline |
 | 06 | [Screens](06-screens.md) | EN | App and Hub Tech module |
 | 07 | [Seed data](07-seed-data.md) | EN | Labels, defaults, intake conditions |
@@ -18,6 +18,7 @@
 | WO numbering flow | [seq-wo-numbering.md](https://github.com/castros-labs/castros-hub/blob/main/docs/04-flows/seq-wo-numbering.md) |
 | QR import flow + decoding activity | [seq-diagnostic-qr.md](https://github.com/castros-labs/castros-hub/blob/main/docs/04-flows/seq-diagnostic-qr.md) |
 | Bridge (producer side) | [seq-bridge.md](https://github.com/castros-labs/castros-hub/blob/main/docs/04-flows/seq-bridge.md) |
+| Requests, tracking and reviews of the public site | [seq-lead-to-wo.md](https://github.com/castros-labs/castros-hub/blob/main/docs/04-flows/seq-lead-to-wo.md) |
 | Drive uploads + queue | [seq-drive-upload.md](https://github.com/castros-labs/castros-hub/blob/main/docs/04-flows/seq-drive-upload.md) |
 | Contracts (QR, catalog, bridge event, WO document) | [contracts/](https://github.com/castros-labs/castros-hub/tree/main/contracts) |
 
@@ -32,6 +33,7 @@
 | `tech-dates-alerts.json` | Repair warranty dates; stalled / ready / unpaid / deposit alerts; late part orders |
 | `tech-referrals.json` | Referral ranking (clients, delivered WOs, revenue, profit), source share, re-attribution |
 | `tech-warranty.json` | Supplier warranty from reception, claim eligibility (in warranty, exception window, expired), RMA money (return shipping, refunds, shipping refund cap), WO status from parts |
+| `public-tracking.json` | Id of the public tracking document (shared with the site and the Hub) |
 | `qr-codec.json` | CT1 decoding (shared with Castro's Test) |
 
 The figures in these docs come from the reference implementation that produced the vectors.

@@ -1,6 +1,6 @@
 # Clients, devices and GDPR
 
-> Requirements: RF-TECH-01…05, RF-TECH-56…58, RF-TECH-77, RF-TECH-87…89 · Vectors: `tech-referrals.json`. Device unlock codes: [device-passcode.md](device-passcode.md). Privacy context: [castros-hub security §4](https://github.com/castros-labs/castros-hub/blob/main/docs/05-security.md#4-privacy-and-gdpr-repair-clients).
+> Requirements: RF-TECH-01…05, RF-TECH-56…58, RF-TECH-77, RF-TECH-87…89, 97 · Vectors: `tech-referrals.json`. Device unlock codes: [device-passcode.md](device-passcode.md). Privacy context: [castros-hub security §4](https://github.com/castros-labs/castros-hub/blob/main/docs/05-security.md#4-privacy-and-gdpr-repair-clients).
 
 ## Clients
 
@@ -19,7 +19,7 @@ Many clients arrive by recommendation. Recording it gives statistics and, later,
 
 | Field (`client.referral`) | Rule |
 |---|---|
-| `source` | `client` (pick an existing client), `person` (someone who is not a client: free-text name), `socialMedia`, `search`, `walkIn`, `returning`, `other` (free text), `unknown` |
+| `source` | `client` (pick an existing client), `person` (someone who is not a client: free-text name), `socialMedia`, `search`, `businessCard`, `site`, `walkIn`, `returning`, `other` (free text), `unknown` |
 | `referredByClientId` | Required for `client`; cannot be the client itself |
 | `referredByName`, `note` | Free text for `person` / `other` |
 | `recordedAt`, `history[]` | When it was set; every later change is appended (`{at, from, to}`) |
@@ -30,7 +30,7 @@ flowchart TD
   B --> C{"Resposta"}
   C -- "Um cliente" --> D["Search clients · pick one<br/>referrer.referralCount += 1"]
   C -- "Outra pessoa" --> E["Name (free text)"]
-  C -- "Redes sociais / pesquisa / montra / outro" --> F[Source only]
+  C -- "Redes sociais / pesquisa / cartão / site / montra / outro" --> F[Source only]
   C -- "Não sabe" --> G[unknown]
   D & E & F & G --> H([Client saved])
   H -. "later: client remembers" .-> I["Ficha do cliente → Recomendado por → Alterar<br/>counters move from old to new referrer · history kept"]
@@ -73,6 +73,7 @@ sequenceDiagram
     HUB->>FS: client {name: "Cliente anonimizado", phoneE164/email/notes deleted, anonymizedAt}
     HUB->>FS: devices of client {serialOrImei, notes and unlockCode deleted}
     HUB->>FS: workOrders of client {clientSnapshot: {name: "Cliente anonimizado"}, deviceSnapshot.serialOrImei deleted}
+    HUB->>FS: public project: delete publicTracking of those WOs (publicTrackingIds) and their unused review invites
     HUB->>D: delete PDFs of those WOs (intake receipt, service summary)
     HUB->>FS: documents {file: null, deletedForGdprAt}
   end
@@ -82,6 +83,6 @@ sequenceDiagram
 
 | Kept | Removed |
 |---|---|
-| WO dates, status, category, brand/model, problem/resolution text, prices, parts, payments, photos of the device, diagnostics, referral links between clients (for statistics) | Client name, phone, email, notes, free-text referral names and reward notes; device serial/IMEI; device unlock code; generated PDFs (they contain personal data) |
+| WO dates, status, category, brand/model, problem/resolution text, prices, parts, payments, photos of the device, diagnostics, referral links between clients (for statistics) | Client name, phone, email, notes, free-text referral names and reward notes; device serial/IMEI; device unlock code; generated PDFs (they contain personal data); public tracking documents of the site |
 
 Free-text fields (problem, resolution, notes) must not contain client names. The UI hint says "Não escrever dados pessoais neste campo".

@@ -39,7 +39,7 @@
 | `pricing.referenceStaleAfterDays` | 60 |
 | `pricing.marginProfiles` | Examples to edit: "Ecrã aftermarket" 150% · "Bateria" auto · "Conector de carga" amount 5,00 € |
 | `alerts.stalledDays` / `alerts.readyDays` / `alerts.testSessionOpenHours` | 14 / 7 / 24 |
-| `referral.source` | `client` Cliente (escolher na lista) · `person` Outra pessoa (nome) · `socialMedia` Redes sociais · `search` Pesquisa na internet · `walkIn` Passou na rua / montra · `returning` Já era cliente · `other` Outro (texto) · `unknown` Não sabe / não indicou |
+| `referral.source` | `client` Cliente (escolher na lista) · `person` Outra pessoa (nome) · `socialMedia` Redes sociais · `search` Pesquisa na internet · `businessCard` Cartão de visita · `site` Site · `walkIn` Passou na rua / montra · `returning` Já era cliente · `other` Outro (texto) · `unknown` Não sabe / não indicou |
 | `unlockCode.type` | `pin` PIN · `password` Palavra-passe · `pattern` Padrão |
 | `warrantyClaim.status` | `exceptionRequested` Pedido de exceção · `exceptionRefused` Exceção recusada · `rmaOpen` RMA aberto · `shipped` Enviada · `confirmedReplacement` Avaria confirmada: substituição · `confirmedRefund` Avaria confirmada: reembolso · `rejected` Avaria não confirmada |
 | Supplier warranty / exception warning | From the supplier (days or months), counted from `receivedOn` / after expiry a claim starts as an exception request; beyond 30 days (`claimExceptionWindowDays`) it adds "recusa provável" (never blocked) |
@@ -64,10 +64,15 @@ Printed on the Comprovativo de Receção. They are editable in Settings; these a
 5. Atividade de hobby sem fins comerciais. Este documento não tem valor fiscal.
 6. Privacidade: o nome e o contacto são usados apenas para esta reparação e o contacto relacionado. São anonimizados ao fim de 5 anos sem atividade.
 
-## WhatsApp message templates
+## WhatsApp and e-mail message templates
+
+`{link}` is the tracking link, present only when the WO has its final number (S2).
 
 | Use | Template (placeholders filled on the device) |
 |---|---|
+| Reception | "Olá {nome}! O {equipamento} deu entrada com o número {wo}. Pode acompanhar a reparação em {link}, com este número e o seu contacto." |
+| Reply to a request | "Olá {nome}! Recebi o seu pedido de orçamento para o {equipamento}. O orçamento é gratuito. Quando lhe dá jeito trazer o equipamento?" |
+| Review | "Olá {nome}! Obrigado pela confiança. Se quiser deixar a sua opinião sobre a reparação, é só abrir este link: {link de avaliação}" |
 | Quote | "Olá {nome}! O orçamento para o {equipamento} é de {total} ({linhas com preço ao cliente; ofertas indicadas}). O orçamento é gratuito. Avanço com a reparação?" |
-| Ready | "Olá {nome}! O {equipamento} já está pronto ({wo}). Valor: {valor}. Quando der jeito, combinamos a entrega." |
+| Ready | "Olá {nome}! O {equipamento} já está pronto ({wo}). Valor: {valor}. Quando der jeito, combinamos a entrega. {link}" |
 | Reminder unpaid | "Olá {nome}, fica a faltar {valor} da reparação {wo}. Obrigado!" |
