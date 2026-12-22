@@ -44,6 +44,7 @@ Talk to the owner in **European Portuguese (PT-PT)**. Code, comments, commit mes
 - **Secrets and config** only in the git-ignored `env/*.json` (from `dart-defines.example.json`), `key.properties` and keystores. Never read, print or commit them.
 - **No real client data** until the final test passes. Use `docs/07-seed-data.md`: anonymised clients, "Loja A/B" reference shops, "Correio registado".
 - **0 €/month**: Firebase Spark only.
+- **Design**: minimalist, simple and intuitive, following [`castros-hub/brand/README.md`](https://github.com/castros-labs/castros-hub/blob/main/brand/README.md) (logo, black `#050505` and white, Inter, WCAG AA).
 
 ## Commands
 
