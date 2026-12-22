@@ -18,6 +18,7 @@
 | **Quotes & money** | Free quotes built from part costs: automatic **degressive margin** per part (internal only), manual margins and profiles, gift lines ("oferta"), whole-euro prices and **totals in multiples of 5 €**, a **price book** of reference-shop prices fed by every quote and an automatic adjustment towards a target that is a lower share of the shop's price the dearer the repair (85% → 70%, in brackets), never below 20 € profit, labour 20 € by default. Deposits, payments, refunds. Profit counted on the **delivery date** |
 | **Bridge** | Money that passes through personal accounts appears in castros-finance as 1-tap pending items, so the hobby P&L stays here |
 | **Diagnostics** | Mandatory test sessions per WO (pairing QR or typed code) → Castro's Test runs offline → CT1 QR imported into the WO. Versions kept, pre/post comparison, manual checklists |
+| **Public site** (S2) | Quote requests from the [site](https://github.com/castros-labs/castros-site) become a client and a WO in one tap; clients follow the repair online; one review invite per delivered WO |
 | **Documents** | Intake receipt and service summary PDFs, generated offline, shared via WhatsApp/email and copied to Google Drive |
 
 ## Documentation

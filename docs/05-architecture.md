@@ -34,6 +34,7 @@ flowchart TB
     PDF["PdfRenderer (package pdf + embedded TTF)"]
     DRV["DriveUploader + UploadQueue (Drift + WorkManager)"]
     NOTIF["AlertScheduler"]
+    SITE["PublicSiteGateway (second Firebase app)"]
     CAM["mobile_scanner · qr_flutter"]
   end
   BENCH & WOUI --> UC1 & UC2
@@ -48,6 +49,7 @@ flowchart TB
   UC1 & UC2 --> NOTIF
   SCAN --> CAM
   PAIR --> CAM
+  UC1 --> SITE --> FSP[("Firestore, public project")]
   TW & REPO & CAT --> FS[("Firestore offline cache")]
 ```
 
@@ -66,6 +68,12 @@ Like the finance Ledger Writer, **one component builds every batch that touches 
 | Edit/undo after a confirmed bridge event | Original movement updated · reversal event `-rev-k` (+ new event) · `audit/` entry |
 
 The `BridgeProducer` reads the event's current status from the cache. If it is `pending`, it overwrites the event; if `confirmed`/`dismissed`, it emits a reversal (RF-TECH-33).
+
+## PublicSiteGateway (S2)
+
+The only code that touches the site's Firebase project ([rules](04-domain/public-site.md)): reads and deletes `leads`, writes `reviewInvites` and `publicTracking`. `castros_core` opens the second Firebase app (`public`) and signs it in with the same Google credential, from the names `PUBLIC_FIREBASE_*` and `PUBLIC_SITE_URL` in `env/*.json`.
+
+It runs **after** the TechWriter batch is committed and never inside it. The flag `publicTrackingPending`, written in that batch, is its queue. A failure is retried and never shown as an error of the WO.
 
 ## PricingEngine
 

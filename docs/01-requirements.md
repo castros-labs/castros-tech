@@ -20,6 +20,7 @@
 | E8 — Dashboards e alertas | US-TECH-22…23, 30 | RF-TECH-51…55, 90, 91 | R2 (completo: R5) |
 | E9 — RGPD | US-TECH-24 | RF-TECH-56…58 | R5 |
 | E10 — Segurança da app | US-TECH-25 | RF-TECH-59…61 | R2 |
+| E11 — Site público | US-TECH-31…33 | RF-TECH-92…97 | S2 |
 
 ---
 
@@ -50,7 +51,7 @@
 
 | RF | Descrição | Critérios de aceitação |
 |---|---|---|
-| **RF-TECH-87** | Ao criar um cliente, a app pergunta **"Quem recomendou os seus serviços?"**: um cliente existente (pesquisa), outra pessoa (nome), redes sociais, pesquisa na internet, passou na rua/montra, já era cliente, outro (texto) ou "Não sabe". Pode saltar-se. | • Escolher um cliente aumenta as recomendações desse cliente.<br>• Um cliente não pode recomendar-se a si próprio. |
+| **RF-TECH-87** | Ao criar um cliente, a app pergunta **"Quem recomendou os seus serviços?"**: um cliente existente (pesquisa), outra pessoa (nome), redes sociais, pesquisa na internet, cartão de visita, site, passou na rua/montra, já era cliente, outro (texto) ou "Não sabe". Pode saltar-se. | • Escolher um cliente aumenta as recomendações desse cliente.<br>• Um cliente não pode recomendar-se a si próprio. |
 | **RF-TECH-88** | **Alterar mais tarde** na ficha do cliente ("Recomendado por → Alterar"), quando o cliente se lembra depois: os contadores passam do recomendador antigo para o novo e a alteração fica no histórico. | • Passa `reattribution` em `tech-referrals.json`. |
 | **RF-TECH-89** | **Estatísticas e agradecimentos**: ranking dos recomendadores (clientes recomendados, WOs entregues, faturação e lucro dessas WOs), percentagem de clientes por "boca a boca" e por origem; na ficha, "Recomendações: n" e "Registar agradecimento" (data + o que foi dado). | • Passa `expected` em `tech-referrals.json` (Cliente A: 2 clientes, 3 WOs, 260,00 €; boca a boca 83,3%). |
 
@@ -345,3 +346,34 @@
 | **RF-TECH-59** | **Biometria opcional** (desligada por defeito), com as mesmas regras da Finance quando ativa (arranque e > 2 min em segundo plano). | • A definição fica em `tech/main.security.biometricLock`. |
 | **RF-TECH-60** | **`FLAG_SECURE` opcional** (desligado por defeito), para permitir screenshots rápidos de diagnósticos e resumos. | • Mudar a definição aplica-se de imediato. |
 | **RF-TECH-61** | Logs e Crashlytics **sem dados de clientes** (nomes, telefones, SN/IMEI, descrições). | • Mesma regra de lint da Finance. |
+
+## E11 — Site público
+
+Os dados do site estão num projeto Firebase separado ([ADR-0015](https://github.com/castros-labs/castros-hub/blob/main/docs/adr/0015-public-site-separate-project.md)). As regras completas estão em [public-site.md](04-domain/public-site.md) e as páginas no [castros-site](https://github.com/castros-labs/castros-site/tree/main/docs).
+
+### US-TECH-31 — Transformar um pedido do site numa reparação · `S` · S2
+
+**Como** dono, **quero** ver os pedidos de orçamento no "Hoje" e convertê-los com um toque **para** responder depressa e não copiar dados à mão.
+
+| RF | Descrição | Critérios de aceitação |
+|---|---|---|
+| **RF-TECH-92** | **Pedidos de orçamento no "Hoje"**, em primeiro lugar na "Atenção", com resposta pelo contacto escolhido (WhatsApp, chamada ou e-mail), estado recebido/contactado e apagar. Os pedidos com mais de 90 dias são apagados ao abrir a app. | • Um pedido novo aparece sem reabrir a app.<br>• Com o projeto do site em baixo, o "Hoje" abre na mesma e indica que os pedidos não estão disponíveis. |
+| **RF-TECH-93** | **Converter em cliente + WO**: abre a receção já preenchida, com aviso de cliente duplicado e "quem recomendou" preenchido. A WO usa o identificador do pedido, que só é apagado depois de a WO estar confirmada no servidor. | • Repetir uma conversão interrompida abre a WO existente e não cria outra.<br>• O texto do visitante aparece como texto simples. |
+
+### US-TECH-32 — Deixar o cliente acompanhar sem me telefonar · `S` · S2
+
+**Como** dono, **quero** que o estado da WO chegue sozinho ao site **para** o cliente o consultar quando quiser.
+
+| RF | Descrição | Critérios de aceitação |
+|---|---|---|
+| **RF-TECH-94** | **Acompanhamento público**: a cada mudança de estado, atualiza um documento por contacto do cliente, só com o estado, o tipo de equipamento e as datas. As escritas falhadas repetem-se ao abrir a app ou quando a rede volta. Mudar o contacto, apagar a WO ou anonimizar o cliente apaga os documentos antigos. | • Os identificadores coincidem com `public-tracking.json`.<br>• Duas mudanças de estado sem rede deixam no site só a última.<br>• Uma WO provisória não aparece no site.<br>• Depois de anonimizar, a pesquisa não encontra nada. |
+| **RF-TECH-95** | **Link de acompanhamento** (`/acompanhar?wo=WO-0042`) nas mensagens de receção e de equipamento pronto, por WhatsApp e e-mail. | • O link nunca contém o contacto.<br>• Sem número definitivo, a mensagem não leva link. |
+
+### US-TECH-33 — Pedir uma avaliação e saber de onde vêm os clientes · `C` · S2
+
+**Como** dono, **quero** pedir uma avaliação a quem recebeu o equipamento e registar quem chegou pelo cartão ou pelo site **para** ganhar confiança junto de novos clientes e saber o que funciona.
+
+| RF | Descrição | Critérios de aceitação |
+|---|---|---|
+| **RF-TECH-96** | **"Pedir avaliação"** numa WO entregue: cria um convite único e abre o WhatsApp ou o e-mail com o link. Partilhar de novo usa o mesmo link. | • Só existe um convite por WO.<br>• O convite não tem nome nem número da WO.<br>• Nada é enviado sem um toque do dono. |
+| **RF-TECH-97** | **Origens "Site" e "Cartão de visita"** em "Quem recomendou?" (RF-TECH-87) e nas estatísticas (RF-TECH-89). | • Não contam como "boca a boca".<br>• A resposta do formulário preenche a origem do cliente novo. |

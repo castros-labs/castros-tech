@@ -1,6 +1,6 @@
 # Critérios de aceitação em Gherkin
 
-Sete fluxos críticos: **orçamento com margem, ofertas e concorrência**, **peças de uma WO cancelada**, **importação do relatório QR**, **código de desbloqueio**, **encomendas**, **garantias** e **recomendações**. Os valores coincidem com `tech-pricing.json`, `tech-stock.json` e `qr-codec.json` em `castros-hub/contracts/test-vectors/`.
+Oito fluxos críticos: **orçamento com margem, ofertas e concorrência**, **peças de uma WO cancelada**, **importação do relatório QR**, **código de desbloqueio**, **encomendas**, **garantias**, **recomendações** e **site público**. Os valores coincidem com `tech-pricing.json`, `tech-stock.json`, `qr-codec.json` e `public-tracking.json` em `castros-hub/contracts/test-vectors/`.
 
 ## Funcionalidade: Orçamento com margem por peça
 
@@ -464,4 +464,53 @@ Funcionalidade: Registar quem recomendou cada cliente
     E a percentagem de boca a boca é 83,3%
     Quando registo um agradecimento "desconto de 10 € na próxima reparação" ao "Cliente A"
     Então a ficha do "Cliente A" mostra o agradecimento com a data
+```
+
+## Funcionalidade: Site público
+
+```gherkin
+# language: pt
+Funcionalidade: Ligar o site público às reparações
+  Como dono
+  Quero converter pedidos, mostrar o estado e pedir avaliações
+  Para o site trabalhar por mim sem expor clientes
+
+  Contexto:
+    Dado que a app tem sessão no projeto do site
+
+  Cenário: SITE-01 — converter um pedido em WO
+    Dado um pedido do "Cliente A" com o telefone "+351910000001", recomendado por "Cliente B"
+    Quando o converto e confirmo a receção
+    Então são criados o cliente, o equipamento e a WO com número definitivo
+    E a ficha mostra "Recomendado por: Cliente B"
+    E o pedido desaparece do "Hoje"
+
+  Cenário: SITE-02 — a rede falha depois de criar a WO
+    Dado que a WO foi criada mas o pedido não chegou a ser apagado
+    Quando converto o mesmo pedido outra vez
+    Então abre a WO que já existe
+    E não há cliente nem WO repetidos
+    E o pedido é apagado
+
+  Cenário: SITE-03 — o estado chega ao site
+    Dada a "WO-0042" em "Em Reparação", de um cliente com telefone e e-mail
+    Quando a passo para "Pronta"
+    Então os dois documentos públicos passam a "ready"
+    E nenhum tem nome, avaria ou preço
+
+  Cenário: SITE-04 — mudanças de estado sem rede
+    Dado que estou em modo de avião
+    Quando passo a "WO-0042" para "Pronta" e depois para "Entregue"
+    E a rede volta
+    Então o site mostra "Entregue"
+
+  Cenário: SITE-05 — o cliente muda de telefone
+    Quando altero o telefone do cliente para "+351 910 000 002"
+    Então a pesquisa com o número novo encontra a reparação
+    E a pesquisa com o antigo não encontra nada
+
+  Cenário: SITE-06 — pedir avaliação duas vezes
+    Dada uma WO entregue com um convite já enviado
+    Quando carrego outra vez em "Pedir avaliação"
+    Então é partilhado o mesmo link
 ```
