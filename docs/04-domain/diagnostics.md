@@ -61,8 +61,8 @@ flowchart TD
   H --> I
   I -- no --> P["Preview: totals, failures, notes, battery"]
   I -- yes --> PC["Preview: 'Sessão cancelada no teste' + reason<br/>results recorded until then"]
-  P --> J["Batch: diagnostics/{id} {source: qr, outcome: completed, phase, results, rawQr, sha256, testSessionId}<br/>activeDiagnostics.{phase} = id · supersedesId<br/>testSessions/{pt}: imported, diagnosticId<br/>testCatalog/stats/{month}: increment"]
-  PC --> JC["Batch: diagnostics/{id} {outcome: cancelled, cancellation}<br/>activeDiagnostics unchanged<br/>testSessions/{pt}: cancelledInTest<br/>testCatalog/stats/{month}: sessionsCancelled + 1"]
+  P --> J["Batch: diagnostics/{id} {source: qr, outcome: completed, phase, results, rawQr, sha256, testSessionId}<br/>activeDiagnostics.{phase} = id · supersedesId<br/>testSessions/{pt}: imported, diagnosticId<br/>testCatalog/stats/months/{month}: increment"]
+  PC --> JC["Batch: diagnostics/{id} {outcome: cancelled, cancellation}<br/>activeDiagnostics unchanged<br/>testSessions/{pt}: cancelledInTest<br/>testCatalog/stats/months/{month}: sessionsCancelled + 1"]
 ```
 
 Stored results keep **both** `index` and `code`, so they stay readable even if a future catalog renames a test.
