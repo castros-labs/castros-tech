@@ -23,4 +23,9 @@ abstract final class Routes {
       Uri(path: intake, queryParameters: {'cliente': ?clientId, 'equipamento': ?deviceId}).toString();
   static String workOrder(String id) => '/reparacoes/ver/$id';
   static String editWorkOrder(String id) => '/reparacoes/editar/$id';
+  static String quote(String id) => '/reparacoes/orcamento/$id';
+
+  static const priceBook = '/precos';
+  static String price(String id) => Uri(path: '$priceBook/ver', queryParameters: {'peca': id}).toString();
+  static const pricing = '/definicoes/orcamentos';
 }

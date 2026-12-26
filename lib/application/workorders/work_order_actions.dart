@@ -2,7 +2,9 @@ import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/doc.dart';
 
 import '../../domain/refusal.dart';
+import '../../domain/workorders/quote_rules.dart';
 import '../../domain/workorders/work_order_rules.dart';
+import '../quotes/quote_actions.dart';
 import 'work_order_repository.dart';
 
 /// Fields of the form. Empty text is "not given"; the price and the delivery only exist once
@@ -27,18 +29,32 @@ final class WorkOrderActions {
   final DateTime Function() _now;
   final LisbonDate Function() _today;
 
-  /// The work order after the change, for [undo].
-  TechWorkOrder changeStatus(Doc<TechWorkOrder> order, StatusChange change) {
-    final after = WorkOrderRules.apply(order.value, change, at: _now(), today: _today());
-    _repository.update(order, after, history: (add: after.statusHistory.last, remove: null));
-    return after;
+  /// What it did, for [undo]. Going back to "Aguarda Aprovação" also takes back the approval, and
+  /// [parts] are the ones of the work order.
+  QuoteOutcome changeStatus(Doc<TechWorkOrder> order, StatusChange change, {Iterable<Doc<TechPart>> parts = const []}) {
+    final at = _now();
+    final changed = WorkOrderRules.apply(order.value, change, at: at, today: _today());
+    var outcome = (order: changed, parts: const <PartEdit>[]);
+    if (change.to == WoStatus.awaitingApproval && QuoteRules.isApproved(changed)) {
+      QuoteActions.checkKnown(order.value, parts);
+      outcome = QuoteRules.takeBackApproval(changed, parts, at: at);
+    }
+    _repository.update(
+      order,
+      outcome.order,
+      history: (add: changed.statusHistory.last, remove: null),
+      parts: outcome.parts,
+    );
+    return outcome;
   }
 
   /// Takes back the change that turned [before] into [after]. [current] is the one stored now: when
   /// its state changed again meanwhile, nothing is undone.
-  void undo(Doc<TechWorkOrder>? current, {required TechWorkOrder before, required TechWorkOrder after}) {
+  void undo(Doc<TechWorkOrder>? current, {required TechWorkOrder before, required QuoteOutcome outcome}) {
+    final after = outcome.order;
     if (current == null ||
         current.value.status != after.status ||
+        current.value.quote != after.quote ||
         current.value.lastStatusChangeAt != after.lastStatusChangeAt) {
       throw const RefusedException(Refusal.workOrderChanged);
     }
@@ -48,6 +64,14 @@ final class WorkOrderActions {
       statusHistory: before.statusHistory,
       lastStatusChangeAt: before.lastStatusChangeAt,
       resolution: current.value.resolution == after.resolution ? before.resolution : current.value.resolution,
+      quote: before.quote,
+      quoteInternal: before.quoteInternal,
+      quoteDraft: before.quoteDraft,
+      previousQuote: before.previousQuote,
+      partsCostCents: before.partsCostCents,
+      partsClientCents: before.partsClientCents,
+      shippingCostCents: before.shippingCostCents,
+      shippingClientCents: before.shippingClientCents,
       finalPriceCents: before.finalPriceCents,
       laborCents: before.laborCents,
       deliveredOn: before.deliveredOn,
@@ -57,7 +81,15 @@ final class WorkOrderActions {
       closure: before.closure,
       payment: before.payment,
     );
-    _repository.update(current, restored, history: (add: null, remove: after.statusHistory.last));
+    _repository.update(
+      current,
+      restored,
+      history: (add: null, remove: after.statusHistory.last),
+      parts: [
+        for (final (:id, before: old, after: changed) in outcome.parts)
+          (id: id, before: changed, after: old ?? changed.copyWith(deletedAt: _now())),
+      ],
+    );
   }
 
   void edit(Doc<TechWorkOrder> before, WorkOrderDraft draft) {

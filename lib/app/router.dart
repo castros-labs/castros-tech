@@ -10,6 +10,10 @@ import '../features/devices/device_page.dart';
 import '../features/devices/unlock_code_page.dart';
 import '../features/intake/intake_page.dart';
 import '../features/more/more_page.dart';
+import '../features/price_book/price_book_page.dart';
+import '../features/price_book/price_page.dart';
+import '../features/quote/quote_page.dart';
+import '../features/settings/pricing_page.dart';
 import '../features/settings/settings_page.dart';
 import '../features/workorders/work_order_form_page.dart';
 import '../features/workorders/work_order_page.dart';
@@ -47,6 +51,13 @@ GoRouter buildRouter() => GoRouter(
       path: Routes.editWorkOrder(':id'),
       builder: (context, state) => WorkOrderFormPage(state.pathParameters['id']!),
     ),
+    GoRoute(path: Routes.quote(':id'), builder: (context, state) => QuotePage(state.pathParameters['id']!)),
+    GoRoute(path: Routes.priceBook, builder: (context, state) => const PriceBookPage()),
+    GoRoute(
+      path: '${Routes.priceBook}/ver',
+      builder: (context, state) => PricePage(state.uri.queryParameters['peca'] ?? ''),
+    ),
+    GoRoute(path: Routes.pricing, builder: (context, state) => const PricingPage()),
     GoRoute(path: Routes.settings, builder: (context, state) => const SettingsPage()),
     GoRoute(path: Routes.newClient, builder: (context, state) => const ClientFormPage()),
     GoRoute(path: Routes.client(':id'), builder: (context, state) => ClientPage(state.pathParameters['id']!)),

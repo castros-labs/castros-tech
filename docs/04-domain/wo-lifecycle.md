@@ -29,6 +29,9 @@ stateDiagram-v2
   awaitingApproval --> awaitingParts: approvedOn, parts to buy
   awaitingApproval --> awaitingRepair: approvedOn, all parts in hand
   awaitingParts --> awaitingRepair: last part rececionada (automatic)
+  awaitingParts --> awaitingApproval: new quote + motivo
+  awaitingRepair --> awaitingApproval: new quote + motivo
+  repairing --> awaitingApproval: new quote + motivo
   awaitingRepair --> repairing: owner starts
   repairing --> ready: resolution set
   ready --> delivered: final price set
@@ -69,11 +72,14 @@ stateDiagram-v2
 | Step back | To the **immediately previous** main state, with a mandatory reason (kept in `statusHistory`). From `delivered` to `ready` it clears `deliveredOn` and `repairWarranty.until`. From `inWarranty` to `delivered` it takes 1 from `warrantyReopenCount`. After a return in warranty the path is only `inWarranty → ready → delivered` |
 | Undo | Every change offers "Desfazer" for a few seconds: the WO goes back to what it was and the entry leaves the history. Not offered again once another change arrived |
 | Two devices | If both change the state, both entries stay in the history and the last one to reach the server is the state of the WO. Other fields: only those that changed are written |
-| `→ awaitingApproval` | Requires a quote issued from the [quote window](pricing-payments-profit.md#the-quote-window) (snapshot of lines, labour, total, `sentOn`, channel) |
-| Leaving `awaitingApproval` forward | Sets `quote.approvedOn` (today, editable). Quote lines become WO parts (`planned`, Pendente de compra; stock parts are `received`). The WO goes to **Aguarda Peças** if any part still has to be bought or arrive, otherwise to **Aguarda Reparação** |
-| `awaitingParts → awaitingRepair` | **Automatic** when the last part is received (status history: "Todas as peças rececionadas"). Manual move allowed with a reason |
+| `→ awaitingApproval` | Requires a quote issued from the [quote window](pricing-payments-profit.md#the-quote-window) (snapshot of lines, labour, total, `sentOn`, channel). Choosing the state opens the window. Correcting a quote still waiting changes neither the state nor the history |
+| New quote | Up to `repairing`. If one was already approved it needs a reason, the history keeps `Novo orçamento (antes 70 €): motivo`, and the approved one is kept in `previousQuote` with the state it had. The price and the parts of the WO stay as approved until the client answers |
+| Client declines | `closed` with the reason "Cliente recusou o orçamento" already chosen or, when there is a `previousQuote`, **"Repor o aprovado"**: that quote and that state come back |
+| Approval taken back | A step back to `awaitingApproval` clears `approvedOn` and the final price. Parts not bought yet leave the WO; parts that arrived stay as a cost, marked `isDropped`, until a quote with them is approved |
+| Leaving `awaitingApproval` forward | Sets `quote.approvedOn` (today, editable). Quote lines become WO parts (`planned`, Pendente de compra; "Já a tenho" and stock parts are `received`), and the total becomes the final price. A WO that was in this state without a quote can also move on. The WO goes to **Aguarda Peças** if any part still has to be bought or arrive, otherwise to **Aguarda Reparação** |
+| `awaitingParts → awaitingRepair` | **Automatic** when the last part is received (status history: "Todas as peças rececionadas"), with "Desfazer". Manual move allowed with a reason |
 | `→ ready` | `resolution` required |
-| `→ delivered` | Final price defined (multiple of 5 €, 0 allowed; typed by hand until the quote window exists), `deliveredOn = today` (editable), `repairWarranty.until` computed, offers the service-summary PDF and to record the payment |
+| `→ delivered` | Final price defined (multiple of 5 €, 0 allowed): the approved total, which can be changed, or typed by hand when there was no quote. `deliveredOn = today` (editable), `repairWarranty.until` computed, offers the service-summary PDF and to record the payment |
 | `→ closed` | Only for a WO that was never delivered. Reason picked from a list or typed. Parts taken from stock go back to stock. For **each part bought for this WO** the dialog asks: **"Guardar em inventário"** or **"Devolver ao fornecedor"** (then asks the return shipping per return shipment and the refund). The dialog shows the loss calculation before confirming: `peças + portes + portes de devolução − reembolsos`. Stored as `closure = {outcome: "cancelled", reason, closedOn, partsDisposition[], returnShipments[], lossCents}` ([details](pricing-payments-profit.md#cancelled-wo-what-happens-to-the-parts)). If a deposit exists, the app proposes the refund (otherwise alert "Sinal por devolver") |
 | Reabrir (`closed → previous`) | Reverses the closure: the loss leaves `monthlyStats`; parts kept in inventory come back to the WO with their original cost (if still in stock); parts returned to the supplier stay `returned`, and their return shipping and refund stay as WO costs |
 | `→ inWarranty` | Only from `delivered` with `today ≤ repairWarranty.until` (otherwise explicit override). Asks **"É necessário o código de desbloqueio para verificar a anomalia?"** (shows the stored code right away, as text or as the drawn pattern, with "Ainda é este?", or asks for it; "Não" is recorded in the history) ([device-passcode.md](device-passcode.md#warranty-returns)). If a part is at fault, a supplier claim with the **mandatory anomaly video** is opened from the part ([suppliers-and-warranty-claims.md](suppliers-and-warranty-claims.md#claims-rma)). No charge by default. New parts and shipping are **warranty cost** in the re-delivery month. `warrantyReopenCount += 1` |

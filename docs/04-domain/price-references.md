@@ -1,6 +1,6 @@
 # Price book and reference shops
 
-> Requirements: RF-TECH-65, 68, 69 · Gherkin: ORC-11…14 · Vectors: `tech-pricing.json` (`quotes[].lines[].priceRef`). How the comparison changes the total: [pricing](pricing-payments-profit.md#totals-multiples-of-5--and-the-competitor-adjustment).
+> Requirements: RF-TECH-65, 68, 69 · Gherkin: ORC-11…14, ORC-24 · Vectors: `tech-pricing.json` (`quotes[].lines[].priceRef`). How the comparison changes the total: [pricing](pricing-payments-profit.md#totals-multiples-of-5--and-the-competitor-adjustment).
 
 ## Why
 
@@ -30,28 +30,29 @@ sequenceDiagram
   O->>Q: Adds a part (description, model, part type, cost)
   Q->>PB: Find entry by partKey
   alt entry exists
-    PB-->>Q: Entry (last cost, margin profile, shop prices + dates, comparable)
+    PB-->>Q: Entry (last cost, last margin, shop prices + dates, comparable)
   else new part
     Q->>PB: Create entry (comparable = true unless the part type is an accessory)
   end
   alt a comparable shop price is missing or older than 60 days
-    Q->>O: Inline prompt "Preço na Loja A / Loja B" (optional, "Saltar")
-    O->>Q: Types the service price (or skips)
+    Q->>O: Inline prompt "Preço na Loja A / Loja B" (optional)
+    O->>Q: Types the service price (or leaves it empty)
     Q->>PB: competitors.shopX = {priceCents, observedOn} + observation appended
   end
   Q->>Q: PricingEngine: total, adjustment to the bracket target, status
   O->>Q: Enviar orçamento
-  Q->>PB: lastCostCents, lastClientUnitCents, lastMarginProfileId, lastQuotedOn, quoteCount += 1
+  Q->>PB: lastCostCents, lastClientUnitCents, lastMargin, lastStatus, lastQuotedOn, quotedIn ∪ {WO}
 ```
 
 - **Every part line in a quote** creates or updates an entry, including gifts and parts taken from stock. Gifts update the cost history only; they never ask for shop prices.
 - Updates are written in the same batch as the quote snapshot, so they work offline and sync later.
+- **The id of an entry is its `partKey`** (with `/` as `-`), so the same part created on two devices without a connection is one entry. Prices are merged shop by shop.
 - The prompt never blocks: skipping leaves the comparison **incomplete** for that quote.
 
 ## Matching a part to an entry
 
 ```
-partKey = normalise(deviceCategory) | normalise(model) | partType          when partType ≠ other
+partKey = normalise(deviceCategory) | normalise(model) | partType                  when partType is not accessory or other
 partKey = normalise(deviceCategory) | normalise(model) | normalise(description)   otherwise
 normalise = lower case, accents removed, spaces collapsed, trimmed
 ```
@@ -69,7 +70,9 @@ normalise = lower case, accents removed, spaces collapsed, trimmed
 | `accessory` | Acessório (adesivo, parafusos, película) | **no** |
 | `other` | Outro (texto livre) | yes |
 
-The owner can change `comparable` per entry. If the app finds a near match (same model and part type, different description), it proposes it instead of creating a duplicate. Two entries can be merged in the Preços screen.
+`accessory` and `other` use the description because very different parts share the type (a film and an adhesive).
+
+The owner can change `comparable` per entry. The app proposes the parts already used in the same model. Two entries can be merged in the Preços screen of the Hub.
 
 ## Data
 
@@ -80,18 +83,19 @@ The owner can change `comparable` per entry. If the app finds a near match (same
 | `partKey`, `deviceCategory`, `model`, `partType`, `description` | Identity of the part |
 | `comparable` | Included in the competitor comparison |
 | `competitors` | Map `shopId → {priceCents, observedOn, note?}`: the latest service price per shop |
-| `lastCostCents`, `lastClientUnitCents`, `lastMarginProfileId`, `lastQuotedOn`, `quoteCount` | Fed by quotes. **Internal only** |
-| `observations/{autoId}` | Append-only history: `{kind: "competitor" \| "cost", shopId?, priceCents, observedOn, woId?}` |
+| `lastCostCents`, `lastClientUnitCents`, `lastMargin`, `lastStatus`, `lastQuotedOn` | Fed by quotes. **Internal only**. `lastStatus` is the comparison of the last quote, for the filter "Acima da concorrência" |
+| `quotedIn` | Ids of the WOs quoted with it (`arrayUnion`): a quote sent twice counts once |
+| `observations/{id}` | Append-only history, one a day: `cost-{woId}-{date}` and `{shopId}-{date}`. `{kind: "competitor" \| "cost", shopId?, priceCents, observedOn, woId?}` |
 
 A stale price (`observedOn` older than `referenceStaleAfterDays`, default 60) is still used in the comparison, but is flagged "desatualizado" and triggers the prompt.
 
 ## The Preços screen
 
-Reached from Definições → **Preços de referência** (and from the price chip in the quote window).
+Reached from Mais → **Preços de referência**.
 
 - List by model and part type with the latest cost, client price, Loja A and Loja B prices, and the ratio "o meu total típico / loja mais barata".
-- Filters: **Sem referência**, **Desatualizados**, **Acima da concorrência** (the last quote for that part was above a shop), part type, device category.
-- Entry detail: editable shop prices, `comparable` toggle, merge, and a line chart of cost and shop prices over time.
+- Filters: **Sem referência**, **Desatualizados**, **Acima da concorrência** (the last quote with that part was above a shop). By part type and device category, in the Hub.
+- Entry detail: editable shop prices and `comparable` toggle. In the Hub also merge, and a line chart of cost and shop prices over time.
 
 ## Out of scope
 
