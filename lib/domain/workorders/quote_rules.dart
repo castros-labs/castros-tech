@@ -1,6 +1,7 @@
 import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/doc.dart';
 
+import '../payments/payment_rules.dart';
 import '../price_book/price_book_rules.dart';
 import '../refusal.dart';
 import 'work_order_rules.dart';
@@ -121,7 +122,11 @@ abstract final class QuoteRules {
       shippingCostCents: shippingCost,
     );
     return (
-      order: WorkOrderRules.enter(after, to ?? (isWaiting ? WoStatus.awaitingParts : WoStatus.awaitingRepair), at: at),
+      order: WorkOrderRules.enter(
+        PaymentRules.withSummary(after),
+        to ?? (isWaiting ? WoStatus.awaitingParts : WoStatus.awaitingRepair),
+        at: at,
+      ),
       parts: _changed(edits),
     );
   }
@@ -133,14 +138,16 @@ abstract final class QuoteRules {
     if (quote == null || quote.approvedOn == null) return (order: order, parts: const []);
     final edits = _leaveOut({for (final part in parts) part.id: part.value}, at);
     return (
-      order: order.copyWith(
-        quote: quote.copyWith(approvedOn: null),
-        finalPriceCents: null,
-        laborCents: null,
-        shippingClientCents: null,
-        partsClientCents: Money.zero,
-        partsCostCents: _droppedCost(edits),
-        shippingCostCents: Money.zero,
+      order: PaymentRules.withSummary(
+        order.copyWith(
+          quote: quote.copyWith(approvedOn: null),
+          finalPriceCents: null,
+          laborCents: null,
+          shippingClientCents: null,
+          partsClientCents: Money.zero,
+          partsCostCents: _droppedCost(edits),
+          shippingCostCents: Money.zero,
+        ),
       ),
       parts: _changed(edits),
     );

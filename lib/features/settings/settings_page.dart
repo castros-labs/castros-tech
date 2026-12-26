@@ -64,6 +64,12 @@ class _NumberingSection extends ConsumerWidget {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => context.push(Routes.pricing),
         ),
+        ListTile(
+          title: const Text('Origens de dinheiro'),
+          subtitle: const Text('Onde entra cada método de pagamento'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.push(Routes.funding),
+        ),
       ],
     );
   }

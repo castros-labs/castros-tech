@@ -18,6 +18,7 @@ import '../../app/widgets/unlock_code_card.dart';
 import '../../app/widgets/work_order_tiles.dart';
 import '../../domain/workorders/work_order_rules.dart';
 import '../../domain/workorders/quote_rules.dart';
+import 'payment_section.dart';
 import 'quote_section.dart';
 import 'status_flow.dart';
 
@@ -90,6 +91,7 @@ class _WorkOrderPageState extends ConsumerState<WorkOrderPage> {
             _Client(order.value),
             _Device(order),
             QuoteSection(order),
+            PaymentSection(order),
             _Work(order.value),
             _History(order.value),
           ],

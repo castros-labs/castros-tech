@@ -9,6 +9,8 @@ enum Refusal {
   workOrderChanged,
   workOrderInProgress,
   numberingStarted,
+  refundTooHigh,
+  hasPayments,
 }
 
 final class RefusedException implements Exception {

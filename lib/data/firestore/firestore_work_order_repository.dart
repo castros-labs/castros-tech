@@ -6,14 +6,20 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../application/price_book/price_book_repository.dart';
 import '../../application/workorders/work_order_repository.dart';
+import '../../domain/bridge/bridge_rules.dart';
+import '../../domain/payments/payment_rules.dart';
 import '../../domain/refusal.dart';
 import '../../domain/workorders/quote_rules.dart';
+import 'bridge_producer.dart';
 import 'firestore_price_book_repository.dart';
 import 'tech_store.dart';
 
 /// `tech/main/workOrders` and their counter.
 class FirestoreWorkOrderRepository implements WorkOrderRepository {
   const FirestoreWorkOrderRepository(this._store);
+
+  /// Told to the owner instead of the code when the rules refuse a payment.
+  static const paymentRefused = 'payment-confirmed-meanwhile';
 
   static const _maxAttempts = 5;
   static final _random = Random();
@@ -33,6 +39,7 @@ class FirestoreWorkOrderRepository implements WorkOrderRepository {
 
   final TechStore _store;
 
+  BridgeProducer get _bridge => BridgeProducer(_store);
   CollectionReference<Map<String, dynamic>> get _orders => _store.collection('workOrders');
   CollectionReference<Map<String, dynamic>> get _clients => _store.collection('clients');
   CollectionReference<Map<String, dynamic>> get _devices => _store.collection('devices');
@@ -139,6 +146,60 @@ class FirestoreWorkOrderRepository implements WorkOrderRepository {
     });
   }
 
+  @override
+  Stream<DocList<BridgeEvent>> watchEvents(String orderId) => _bridge.watch(orderId);
+
+  @override
+  void savePayment(Doc<TechWorkOrder> before, String id, TechWorkOrder after, List<BridgeWrite> events) {
+    final fields = _paymentFields(id, after);
+    _store.commit((batch) {
+      batch.update(_orders.doc(before.id), fields);
+      for (final event in events) {
+        _bridge.addToBatch(batch, event);
+      }
+    }, refusedAs: paymentRefused);
+  }
+
+  @override
+  Future<void> reversePayment(
+    String orderId,
+    String id, {
+    required TechPayment before,
+    required TechPayment after,
+    required List<BridgeWrite> events,
+  }) => _transaction((transaction) async {
+    final document = _orders.doc(orderId);
+    final order = _store.read(await transaction.get(document), TechWorkOrder.fromJson)?.value;
+    // The answer to the last attempt was lost.
+    if (order?.payments?[id] == after) return;
+    if (order == null || order.payments?[id] != before) throw const RefusedException(Refusal.workOrderChanged);
+    transaction.update(document, _paymentFields(id, PaymentRules.withPayment(order, id, after)));
+    for (final event in events) {
+      _bridge.addToTransaction(transaction, event);
+      if (event.kind == BridgeWriteKind.reversal) {
+        transaction.set(
+          _store.newAuditEntry,
+          _store.auditEntry(
+            _bridge.document(event.event.eventId),
+            'Estorno de um movimento já confirmado',
+            action: 'bridgeReversal',
+          ),
+        );
+      }
+    }
+  });
+
+  static Map<String, Object?> _paymentFields(String id, TechWorkOrder after) {
+    final json = _checked(after);
+    return {
+      'payments.$id': TechStore.withTimestamps(
+        (json['payments']! as Map<String, Object?>)[id]! as Map<String, Object?>,
+      ),
+      'payment': json['payment'],
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+  }
+
   /// When another device moved the counter meanwhile, the rules refuse this one before Firestore says
   /// that it read an old counter, so the SDK does not try again: this does.
   @override
@@ -158,10 +219,24 @@ class FirestoreWorkOrderRepository implements WorkOrderRepository {
     // Another device was faster, or the answer to the last attempt was lost.
     if (!order.exists || order.data()!['woNumber'] != null) return;
     final counter = await transaction.get(_counter);
+    final payments = _store.read(order, TechWorkOrder.fromJson)?.value.payments ?? const {};
+    final events = [
+      for (final payment in payments.values) _bridge.read(await transaction.get(_bridge.document(payment.eventId))),
+    ];
     final number = counter.exists ? counter.data()!['next'] as int : 1;
+    final woNumber = 'WO-${'$number'.padLeft(4, '0')}';
     _moveCounter(transaction, counter, number + 1);
+    // Those that Finance did not see yet show the final number.
+    for (final (index, payment) in payments.values.indexed) {
+      if (events[index]?.status != BridgeEventStatus.pending) continue;
+      transaction.update(_bridge.document(payment.eventId), {
+        'description': BridgeRules.describe(woNumber, payment),
+        'reference.woNumber': woNumber,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
     transaction.update(_orders.doc(id), {
-      'woNumber': 'WO-${'$number'.padLeft(4, '0')}',
+      'woNumber': woNumber,
       'numberStatus': TechNumberStatus.definitive.wire,
       'updatedAt': FieldValue.serverTimestamp(),
     });
@@ -194,6 +269,10 @@ class FirestoreWorkOrderRepository implements WorkOrderRepository {
     if (found.docs.isEmpty) return;
     if (found.docs.single.data()['status'] != TechWorkOrderStatus.received.wire) {
       throw const RefusedException(Refusal.workOrderInProgress);
+    }
+    final payments = _store.read(found.docs.single, TechWorkOrder.fromJson)?.value.payments ?? const {};
+    if (payments.values.any((payment) => payment.annulledAt == null)) {
+      throw const RefusedException(Refusal.hasPayments);
     }
     // Left from an approval that was taken back.
     final parts = await _store.fromServer(_parts(id));

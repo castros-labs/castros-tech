@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/castros_core.dart';
@@ -10,6 +11,7 @@ import '../application/clients/client_actions.dart';
 import '../application/clients/client_repository.dart';
 import '../application/devices/device_actions.dart';
 import '../application/devices/device_repository.dart';
+import '../application/payments/payment_actions.dart';
 import '../application/price_book/price_book_actions.dart';
 import '../application/price_book/price_book_repository.dart';
 import '../application/quotes/quote_actions.dart';
@@ -24,7 +26,9 @@ import '../data/firestore/firestore_price_book_repository.dart';
 import '../data/firestore/firestore_settings_repository.dart';
 import '../data/firestore/firestore_work_order_repository.dart';
 import '../data/firestore/tech_store.dart';
+import '../domain/payments/funding_rules.dart';
 import '../domain/pricing/pricing.dart';
+import 'strings.dart';
 
 /// Composition root: the only place that knows which repositories are used.
 final _storeProvider = Provider<TechStore>((ref) {
@@ -71,6 +75,9 @@ final workOrderActionsProvider = Provider<WorkOrderActions>(
 final quoteActionsProvider = Provider<QuoteActions>(
   (ref) => QuoteActions(ref.watch(_workOrderRepositoryProvider), _now, today),
 );
+final paymentActionsProvider = Provider<PaymentActions>(
+  (ref) => PaymentActions(ref.watch(_workOrderRepositoryProvider), _now, Random()),
+);
 final priceBookActionsProvider = Provider<PriceBookActions>(
   (ref) => PriceBookActions(ref.watch(_priceBookRepositoryProvider), today),
 );
@@ -88,6 +95,11 @@ final workOrdersProvider = StreamProvider<DocList<TechWorkOrder>>(
 /// Parts of one work order, while its page is open.
 final partsProvider = StreamProvider.autoDispose.family<DocList<TechPart>, String>(
   (ref, orderId) => _perSession(ref, _workOrderRepositoryProvider, (r) => r.watchParts(orderId)),
+);
+
+/// What castros-finance did with the payments of one work order, while its page is open.
+final bridgeEventsProvider = StreamProvider.autoDispose.family<DocList<BridgeEvent>, String>(
+  (ref, orderId) => _perSession(ref, _workOrderRepositoryProvider, (r) => r.watchEvents(orderId)),
 );
 final priceBookProvider = StreamProvider<DocList<TechPriceBookEntry>>(
   (ref) => _perSession(ref, _priceBookRepositoryProvider, (r) => r.watchEntries()),
@@ -121,7 +133,27 @@ final pricingProvider = Provider<TechPricing>((ref) => ref.watch(_settingsProvid
 final setPricingProvider = Provider<void Function(TechPricing pricing)>(
   (ref) => ref.watch(_settingsRepositoryProvider).setPricing,
 );
-final writeErrorsProvider = StreamProvider<String>((ref) => ref.watch(_storeProvider).writeErrors);
+
+/// Where the money goes to and comes from: the defaults until the owner changes something.
+final fundingProvider = Provider<Funding>((ref) {
+  final settings = ref.watch(_settingsProvider).value;
+  return (
+    sources: settings?.fundingSources ?? FundingRules.defaults.sources,
+    methods: settings?.paymentMethodFunding ?? FundingRules.defaults.methods,
+  );
+});
+final setFundingProvider = Provider<void Function(Funding funding)>(
+  (ref) => ref.watch(_settingsRepositoryProvider).setFunding,
+);
+final writeErrorsProvider = StreamProvider<String>(
+  (ref) => ref
+      .watch(_storeProvider)
+      .writeErrors
+      .map(
+        (code) =>
+            code == FirestoreWorkOrderRepository.paymentRefused ? TechStrings.paymentRefused : CoreStrings.writeRefused,
+      ),
+);
 
 /// Optional protection (RF-TECH-59, 60). `tech/main.security`, with a copy on this phone: the app is
 /// locked as soon as it opens, before there is a session or a connection.

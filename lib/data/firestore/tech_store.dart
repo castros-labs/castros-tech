@@ -12,15 +12,15 @@ class TechStore extends DomainStore {
 
   /// The copy on the phone changes at once; the commit itself only ends when the server answers, so
   /// nothing waits for it. Sent twice after a lost answer, it leaves the same: there are no
-  /// increments here.
-  void commit(void Function(WriteBatch batch) fill) {
+  /// increments here. When the rules refuse it, [refusedAs] tells the owner why instead of the code.
+  void commit(void Function(WriteBatch batch) fill, {String? refusedAs}) {
     final batch = db.batch();
     fill(batch);
     unawaited(
       batch.commit().catchError((Object error) {
         final code = error is FirebaseException ? error.code : error.runtimeType.toString();
         debugPrint('tech: write refused ($code)');
-        addWriteError(code);
+        addWriteError(code == 'permission-denied' ? refusedAs ?? code : code);
       }),
     );
   }

@@ -54,15 +54,15 @@
 | US-TECH-10 | RF-TECH-23 | Aba "Consumíveis & Ferramentas" | TC-TECH-23 | I | — |
 | US-TECH-10 | RF-TECH-67 | Gestão na aba | TC-TECH-67 | I | — |
 | US-TECH-11 | RF-TECH-24 | Mão de obra 20,00 € por defeito; absorve o arredondamento e o ajuste; total escrito à mão… | TC-TECH-24 | U+V+G | ORC-11, `tech-pricing.json` |
-| US-TECH-12 | RF-TECH-25 | Pagamento | TC-TECH-25 | I | — |
-| US-TECH-12 | RF-TECH-26 | Estado do pagamento | TC-TECH-26 | U+V | `tech-pricing.json` |
-| US-TECH-12 | RF-TECH-27 | Reembolso (ex. | TC-TECH-27 | U+I+V | `tech-pricing.json` |
-| US-TECH-13 | RF-TECH-28 | Lucro por WO (interno); numa WO cancelada, − prejuízo | TC-TECH-28 | U+V | `tech-pricing.json` |
+| US-TECH-12 | RF-TECH-25 | Pagamento | TC-TECH-25 | U+I+V+G | PAG-01…04, PAG-10, `tech-payments.json` |
+| US-TECH-12 | RF-TECH-26 | Estado do pagamento | TC-TECH-26 | U+V+G | PAG-02, `tech-pricing.json`, `tech-payments.json` |
+| US-TECH-12 | RF-TECH-27 | Reembolso (ex. | TC-TECH-27 | U+I+V+G | PAG-04, PAG-05, `tech-payments.json` |
+| US-TECH-13 | RF-TECH-28 | Lucro por WO (interno); numa WO cancelada, − prejuízo | TC-TECH-28 | U+V+G | PAG-11, `tech-pricing.json`, `tech-payments.json` |
 | US-TECH-13 | RF-TECH-29 | Lucro mensal e anual contado pela data de entrega | TC-TECH-29 | U+I+V | `tech-profit.json` |
 | US-TECH-13 | RF-TECH-30 | monthlyStats/{YYYY-MM} é mantido com increment() (inclui closedLossCents) | TC-TECH-30 | I | — |
-| US-TECH-14 | RF-TECH-31 | Gera eventos bridge/main/events com ID determinístico para | TC-TECH-31 | U+I | — |
-| US-TECH-14 | RF-TECH-32 | Origens de dinheiro (fundingSources) configuráveis nas definições da Tech (ex. | TC-TECH-32 | I | — |
-| US-TECH-14 | RF-TECH-33 | Alterar ou anular um movimento cujo evento já foi confirmado gera um estorno (-rev-k)… | TC-TECH-33 | I | — |
+| US-TECH-14 | RF-TECH-31 | Gera eventos bridge/main/events com ID determinístico para | TC-TECH-31 | U+I+V+G | PAG-06, PAG-09, `tech-payments.json` |
+| US-TECH-14 | RF-TECH-32 | Origens de dinheiro (fundingSources) configuráveis nas definições da Tech (ex. | TC-TECH-32 | I+G | PAG-12 |
+| US-TECH-14 | RF-TECH-33 | Alterar ou anular um movimento cujo evento já foi confirmado gera um estorno (-rev-k)… | TC-TECH-33 | U+I+V+G | PAG-07, PAG-08, `tech-payments.json` |
 | US-TECH-15 | RF-TECH-34 | Tipos: Entrada/Danos, Durante, Saída, Fatura do fornecedor | TC-TECH-34 | W+I | — |
 | US-TECH-16 | RF-TECH-35 | PDF Comprovativo de Receção (opcional) | TC-TECH-35 | S | — |
 | US-TECH-17 | RF-TECH-36 | PDF Resumo de Reparação | TC-TECH-36 | S | — |

@@ -28,4 +28,5 @@ abstract final class Routes {
   static const priceBook = '/precos';
   static String price(String id) => Uri(path: '$priceBook/ver', queryParameters: {'peca': id}).toString();
   static const pricing = '/definicoes/orcamentos';
+  static const funding = '/definicoes/origens';
 }

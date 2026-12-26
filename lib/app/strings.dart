@@ -1,6 +1,7 @@
 import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/castros_core.dart';
 
+import '../domain/payments/payment_rules.dart';
 import '../domain/refusal.dart';
 
 /// Texts used by more than one screen (docs/07-seed-data.md).
@@ -21,6 +22,38 @@ abstract final class TechStrings {
     Refusal.workOrderChanged => 'A reparação foi alterada entretanto.',
     Refusal.workOrderInProgress => 'Esta reparação já avançou e não pode ser eliminada. Conclua-a como cancelada.',
     Refusal.numberingStarted => 'A numeração já começou e não pode ser alterada.',
+    Refusal.refundTooHigh => 'O cliente ficaria com mais dinheiro devolvido do que pagou.',
+    Refusal.hasPayments => 'Esta reparação tem dinheiro registado. Anule primeiro os movimentos.',
+  };
+
+  /// The rules refused it whole: the event had been confirmed while this phone was offline.
+  static const paymentRefused =
+      'O movimento não foi alterado: a Finance já o tinha tratado. Abra-o e corrija-o outra vez.';
+
+  static const paymentKinds = {
+    TechPaymentKind.deposit: 'Sinal',
+    TechPaymentKind.payment: 'Pagamento',
+    TechPaymentKind.refund: 'Reembolso',
+  };
+
+  static const paymentMethods = {
+    TechPaymentMethod.cash: 'Numerário',
+    TechPaymentMethod.mbway: 'MB Way',
+    TechPaymentMethod.transfer: 'Transferência',
+  };
+
+  static const paymentStatuses = {
+    TechPaymentStatus.unpaid: 'Por pagar',
+    TechPaymentStatus.partial: 'Pago em parte',
+    TechPaymentStatus.paid: 'Pago',
+    TechPaymentStatus.settled: 'Sem valor a cobrar',
+    TechPaymentStatus.depositToRefund: 'Sinal por devolver',
+  };
+
+  static const Map<BridgeEventStatus?, String> bridgeStatuses = {
+    BridgeEventStatus.pending: 'Finance: por confirmar',
+    BridgeEventStatus.confirmed: 'Finance: confirmado',
+    BridgeEventStatus.dismissed: 'Finance: ignorado',
   };
 
   static const categories = {
@@ -79,13 +112,24 @@ abstract final class TechStrings {
   static String readyMessage(TechWorkOrder order) {
     // Back from a warranty return, that price was already of the first delivery.
     final price = order.deliveredOn == null ? order.finalPriceCents : null;
+    final (status: _, :paid, deposit: _, :due) = PaymentRules.summary(order);
     return [
       'Olá ${order.clientSnapshot.name}! O ${snapshotName(order.deviceSnapshot)} já está pronto',
       '(${order.woNumber ?? order.provisionalNumber}).',
-      if (price != null) 'Valor: ${PtFormat.money(price)}.',
+      if (price != null && due != null)
+        !paid.isPositive
+            ? 'Valor: ${PtFormat.money(price)}.'
+            : due.isPositive
+            ? 'Falta pagar: ${PtFormat.money(due)}.'
+            : 'Já está pago.',
       'Quando der jeito, combinamos a entrega.',
     ].join(' ');
   }
+
+  /// Only what is missing: nothing else of the accounts goes in it.
+  static String reminderMessage(TechWorkOrder order, Money due) =>
+      'Olá ${order.clientSnapshot.name}, fica a faltar ${PtFormat.money(due)} da reparação '
+      '${order.woNumber ?? order.provisionalNumber}. Obrigado!';
 
   /// "70 €". Client prices have no cents.
   static String euros(Money amount) =>
