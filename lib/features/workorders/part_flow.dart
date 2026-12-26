@@ -10,6 +10,7 @@ import '../../app/widgets/work_order_undo.dart';
 import '../../application/parts/part_actions.dart';
 import '../../domain/bridge/bridge_rules.dart';
 import '../../domain/parts/part_rules.dart';
+import '../../domain/workorders/quote_rules.dart';
 import '../../domain/refusal.dart';
 import 'part_dialogs.dart';
 import 'purchase_page.dart';
@@ -111,7 +112,7 @@ Future<void> setPartInstalled(
 Future<void> addExtraPart(BuildContext context, WidgetRef ref, Doc<TechWorkOrder> order) async {
   final draft = await showDialog<ExtraDraft>(
     context: context,
-    builder: (context) => ExtraPartDialog(order.value.deviceSnapshot),
+    builder: (context) => ExtraPartDialog(order.value.deviceSnapshot, canQuote: QuoteRules.canIssue(order.value)),
   );
   if (draft == null || !context.mounted) return;
   await _run(context, ref, order.id, (actions, now) => actions.addExtra(now, draft));

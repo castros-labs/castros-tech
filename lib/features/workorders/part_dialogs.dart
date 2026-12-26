@@ -50,9 +50,12 @@ class _ArrivalDialogState extends State<ArrivalDialog> {
 
 /// A part outside the quote: a fault found later, or one replaced in warranty.
 class ExtraPartDialog extends StatefulWidget {
-  const ExtraPartDialog(this.device, {super.key});
+  const ExtraPartDialog(this.device, {required this.canQuote, super.key});
 
   final TechDeviceSnapshot device;
+
+  /// A repair that is ready or in warranty takes no new quote.
+  final bool canQuote;
 
   @override
   State<ExtraPartDialog> createState() => _ExtraPartDialogState();
@@ -101,7 +104,11 @@ class _ExtraPartDialogState extends State<ExtraPartDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Fica fora do orçamento: é um custo seu. Para a cobrar, emita um orçamento novo.'),
+          Text(
+            widget.canQuote
+                ? 'Fica fora do orçamento: é um custo seu. Para a cobrar, emita um orçamento novo.'
+                : 'É um custo seu: não é cobrada ao cliente.',
+          ),
           const SizedBox(height: 16),
           DropdownButtonFormField<TechPartType>(
             initialValue: _type,
