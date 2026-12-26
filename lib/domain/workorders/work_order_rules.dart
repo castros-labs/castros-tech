@@ -1,5 +1,6 @@
 import 'package:castros_contracts/castros_contracts.dart';
 
+import '../payments/payment_rules.dart';
 import '../refusal.dart';
 
 typedef WoStatus = TechWorkOrderStatus;
@@ -196,7 +197,7 @@ abstract final class WorkOrderRules {
       );
       after = withPrice(after, change.finalPrice ?? order.finalPriceCents!);
     }
-    return after.copyWith(payment: _payment(after));
+    return PaymentRules.withSummary(after);
   }
 
   /// [order] in the state [to], with its entry in the history and nothing else changed.
@@ -214,22 +215,7 @@ abstract final class WorkOrderRules {
       finalPriceCents: price,
       laborCents: price - order.partsClientCents - (order.shippingClientCents ?? Money.zero),
     );
-    return after.copyWith(payment: _payment(after));
-  }
-
-  /// `tech-pricing.json`, paymentStatus.
-  static TechPaymentState _payment(TechWorkOrder order) {
-    final paid = order.payment.paidCents;
-    final price = order.finalPriceCents;
-    return order.payment.copyWith(
-      status: order.status == WoStatus.closed
-          ? (paid.isZero ? TechPaymentStatus.settled : TechPaymentStatus.depositToRefund)
-          : price != null && paid.cents >= price.cents
-          ? TechPaymentStatus.paid
-          : paid.isZero
-          ? TechPaymentStatus.unpaid
-          : TechPaymentStatus.partial,
-    );
+    return PaymentRules.withSummary(after);
   }
 
   /// Counted from [on], when there is one.

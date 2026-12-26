@@ -11,6 +11,7 @@ import '../../app/routes.dart';
 import '../../app/strings.dart';
 import '../../app/widgets/device_icon.dart';
 import '../../app/widgets/work_order_tiles.dart';
+import '../../domain/payments/payment_rules.dart';
 import '../../domain/workorders/work_order_rules.dart';
 
 /// The workbench: work orders by state (RF-TECH-11).
@@ -40,7 +41,10 @@ class _BenchPageState extends ConsumerState<BenchPage> {
   _View _view = _View.open;
   DeviceCategory? _category;
 
-  bool get _isSearching => _query.text.trim().isNotEmpty;
+  /// Only what is still to be paid, whatever the tab (RF-TECH-51).
+  bool _isReceivable = false;
+
+  bool get _isEverywhere => _isReceivable || _query.text.trim().isNotEmpty;
 
   @override
   void dispose() {
@@ -55,14 +59,14 @@ class _BenchPageState extends ConsumerState<BenchPage> {
 
   /// A search looks everywhere, also in what is finished.
   List<WoStatus> get _states => [
-    if (_isSearching || _view == _View.open) ..._openStates,
-    if (_isSearching || _view == _View.delivered) WoStatus.delivered,
-    if (_isSearching || _view == _View.closed) WoStatus.closed,
+    if (_isEverywhere || _view == _View.open) ..._openStates,
+    if (_isEverywhere || _view == _View.delivered) WoStatus.delivered,
+    if (_isEverywhere || _view == _View.closed) WoStatus.closed,
   ];
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Bancada'), actions: [_categoryFilter()]),
+    appBar: AppBar(title: const Text('Bancada'), actions: [_filter()]),
     floatingActionButton: FloatingActionButton.extended(
       onPressed: () => _open(Routes.newWorkOrder()),
       icon: const Icon(Icons.add),
@@ -77,6 +81,7 @@ class _BenchPageState extends ConsumerState<BenchPage> {
         final found = [
           ...orders.docs.where(
             (order) =>
+                (!_isReceivable || PaymentRules.receivable(order.value) != null) &&
                 (_category == null || order.value.deviceSnapshot.category == _category) &&
                 WorkOrderRules.matches(order.value, _query.text, clientName: clientName(order.value)),
           ),
@@ -100,7 +105,7 @@ class _BenchPageState extends ConsumerState<BenchPage> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
               child: _SearchField(controller: _query, onChanged: () => setState(() {})),
             ),
-            if (!_isSearching)
+            if (!_isEverywhere)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: SizedBox(
@@ -130,6 +135,22 @@ class _BenchPageState extends ConsumerState<BenchPage> {
                   ),
                 ),
               ),
+            if (_isReceivable)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: InputChip(
+                    avatar: const Icon(Icons.payments_outlined),
+                    label: Text(
+                      'Por receber: '
+                      '${PtFormat.money(Money.sum(found.map((order) => PaymentRules.receivable(order.value)!)))}',
+                    ),
+                    onDeleted: () => setState(() => _isReceivable = false),
+                    deleteButtonTooltipMessage: 'Todas as reparações',
+                  ),
+                ),
+              ),
             InvalidNotice(orders.invalid),
             Expanded(
               child: rows.isEmpty
@@ -147,11 +168,17 @@ class _BenchPageState extends ConsumerState<BenchPage> {
     ),
   );
 
-  Widget _categoryFilter() => PopupMenuButton<DeviceCategory>(
-    icon: Badge(isLabelVisible: _category != null, child: const Icon(Icons.filter_list)),
-    tooltip: 'Filtrar por categoria',
+  Widget _filter() => PopupMenuButton<DeviceCategory?>(
+    icon: Badge(isLabelVisible: _isReceivable || _category != null, child: const Icon(Icons.filter_list)),
+    tooltip: 'Filtrar',
     onSelected: (category) => setState(() => _category = category == _category ? null : category),
     itemBuilder: (context) => [
+      CheckedPopupMenuItem(
+        onTap: () => setState(() => _isReceivable = !_isReceivable),
+        checked: _isReceivable,
+        child: const Text('Por receber'),
+      ),
+      const PopupMenuDivider(),
       for (final MapEntry(key: category, value: label) in TechStrings.categories.entries)
         CheckedPopupMenuItem(value: category, checked: category == _category, child: Text(label)),
     ],

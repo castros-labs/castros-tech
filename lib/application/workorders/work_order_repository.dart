@@ -1,6 +1,7 @@
 import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/doc.dart';
 
+import '../../domain/bridge/bridge_rules.dart';
 import '../../domain/workorders/quote_rules.dart';
 import '../price_book/price_book_repository.dart';
 
@@ -38,6 +39,23 @@ abstract interface class WorkOrderRepository {
     List<PriceBookWrite> book,
   });
 
+  /// Events for castros-finance of a work order (`bridge/main/events`).
+  Stream<DocList<BridgeEvent>> watchEvents(String orderId);
+
+  /// Writes the payment [id] of [after] and its [events] together. The other payments are not
+  /// touched: another device may have added some.
+  void savePayment(Doc<TechWorkOrder> before, String id, TechWorkOrder after, List<BridgeWrite> events);
+
+  /// A correction of what castros-finance already dealt with: only on the server, and only while the
+  /// payment there is still [before]. Offline it throws `RefusedException(needsConnection)`.
+  Future<void> reversePayment(
+    String orderId,
+    String id, {
+    required TechPayment before,
+    required TechPayment after,
+    required List<BridgeWrite> events,
+  });
+
   /// Gives the final number. Nothing happens when it already has one or was deleted. Offline it
   /// throws `RefusedException(needsConnection)`, like the other three below.
   Future<void> assignNumber(String id);
@@ -47,6 +65,6 @@ abstract interface class WorkOrderRepository {
   Future<int?> nextNumber();
   Future<void> setFirstNumber(int number);
 
-  /// Only one that is still in the first state.
+  /// Only one that is still in the first state and has no money received.
   Future<void> delete(String id);
 }

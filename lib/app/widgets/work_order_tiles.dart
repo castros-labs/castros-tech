@@ -2,6 +2,7 @@ import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/castros_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/payments/payment_rules.dart';
 import '../../domain/workorders/work_order_rules.dart';
 import '../providers.dart';
 import '../strings.dart';
@@ -23,6 +24,10 @@ class StateAge extends StatelessWidget {
         ? 'parada $ago'
         : WorkOrderRules.isWaitingPickUp(order, day)
         ? 'pronta $ago'
+        : PaymentRules.isOverdue(order)
+        ? 'por pagar'
+        : PaymentRules.summary(order).status == TechPaymentStatus.depositToRefund
+        ? 'sinal por devolver'
         : null;
     return Text.rich(
       TextSpan(

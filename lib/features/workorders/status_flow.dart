@@ -12,9 +12,11 @@ import '../../app/strings.dart';
 import '../../app/widgets/feedback.dart';
 import '../../app/widgets/stored_code.dart';
 import '../../app/widgets/work_order_undo.dart';
+import '../../domain/payments/payment_rules.dart';
 import '../../domain/refusal.dart';
 import '../../domain/workorders/quote_rules.dart';
 import '../../domain/workorders/work_order_rules.dart';
+import 'payment_flow.dart';
 import 'status_dialogs.dart';
 
 /// Takes [order] to the state [to], asking first for what that state needs (RF-TECH-09, 13…15, 78).
@@ -141,9 +143,22 @@ Future<bool> _run(
     outcome = change(current, ref.read(partsProvider(asked.id)).value?.docs ?? const []);
   });
   if (done && context.mounted && outcome.order.status != current!.value.status) {
+    await _askForMoney(context, ref, asked.id, outcome.order);
+    if (!context.mounted) return done;
     offerUndo(context, asked.id, before: current.value, outcome: outcome);
   }
   return done;
+}
+
+/// The moments when money usually changes hands: the delivery, and the end without a repair.
+Future<void> _askForMoney(BuildContext context, WidgetRef ref, String orderId, TechWorkOrder after) async {
+  final (status: _, :paid, deposit: _, :due) = PaymentRules.summary(after);
+  final intro = after.status == WoStatus.delivered && due != null && due.isPositive
+      ? 'A reparação foi entregue. O cliente pagou?'
+      : after.status == WoStatus.closed && paid.isPositive
+      ? 'O cliente tinha pago ${PtFormat.money(paid)}. Já devolveu?'
+      : null;
+  if (intro != null) await recordPayment(context, ref, orderId, after, intro: intro);
 }
 
 /// "Em Garantia": inside the period or by exception, and whether the unlock code is needed.

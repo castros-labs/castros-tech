@@ -14,7 +14,7 @@ class AppShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.listen(writeErrorsProvider, (_, error) {
-      if (error.hasValue) showMessage(context, CoreStrings.writeRefused);
+      if (error.value case final message?) showMessage(context, message);
     });
     // The bench is the first screen; clients and devices also have to be on the phone before they are
     // needed without a connection.

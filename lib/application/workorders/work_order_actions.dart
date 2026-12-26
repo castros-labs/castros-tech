@@ -1,6 +1,7 @@
 import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/doc.dart';
 
+import '../../domain/payments/payment_rules.dart';
 import '../../domain/refusal.dart';
 import '../../domain/workorders/quote_rules.dart';
 import '../../domain/workorders/work_order_rules.dart';
@@ -58,7 +59,7 @@ final class WorkOrderActions {
         current.value.lastStatusChangeAt != after.lastStatusChangeAt) {
       throw const RefusedException(Refusal.workOrderChanged);
     }
-    // Only what the change wrote: the rest may have been edited since.
+    // Only what the change wrote: the rest may have been edited since, and payments recorded.
     final restored = current.value.copyWith(
       status: before.status,
       statusHistory: before.statusHistory,
@@ -79,11 +80,10 @@ final class WorkOrderActions {
       repairWarranty: before.repairWarranty,
       warrantyReopenCount: before.warrantyReopenCount,
       closure: before.closure,
-      payment: before.payment,
     );
     _repository.update(
       current,
-      restored,
+      PaymentRules.withSummary(restored),
       history: (add: null, remove: after.statusHistory.last),
       parts: [
         for (final (:id, before: old, after: changed) in outcome.parts)

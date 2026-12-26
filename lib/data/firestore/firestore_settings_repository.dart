@@ -3,6 +3,7 @@ import 'package:castros_core/store.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../application/settings/settings_repository.dart';
+import '../../domain/payments/funding_rules.dart';
 import 'tech_store.dart';
 
 /// `tech/main`.
@@ -40,10 +41,18 @@ class FirestoreSettingsRepository implements SettingsRepository {
   });
 
   @override
-  void setPricing(TechPricing pricing) => _store.commit(
+  void setPricing(TechPricing pricing) => _set({'pricing': TechPricing.fromJson(pricing.toJson()).toJson()});
+
+  @override
+  void setFunding(Funding funding) => _set({
+    'fundingSources': [for (final source in funding.sources) TechFundingSource.fromJson(source.toJson()).toJson()],
+    'paymentMethodFunding': funding.methods.toJson(),
+  });
+
+  void _set(Map<String, Object?> fields) => _store.commit(
     (batch) => batch.set(_store.main, {
       'schemaVersion': 1,
-      'pricing': TechPricing.fromJson(pricing.toJson()).toJson(),
+      ...fields,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true)),
   );

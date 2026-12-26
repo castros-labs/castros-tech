@@ -13,6 +13,7 @@ import '../features/more/more_page.dart';
 import '../features/price_book/price_book_page.dart';
 import '../features/price_book/price_page.dart';
 import '../features/quote/quote_page.dart';
+import '../features/settings/funding_page.dart';
 import '../features/settings/pricing_page.dart';
 import '../features/settings/settings_page.dart';
 import '../features/workorders/work_order_form_page.dart';
@@ -58,6 +59,7 @@ GoRouter buildRouter() => GoRouter(
       builder: (context, state) => PricePage(state.uri.queryParameters['peca'] ?? ''),
     ),
     GoRoute(path: Routes.pricing, builder: (context, state) => const PricingPage()),
+    GoRoute(path: Routes.funding, builder: (context, state) => const FundingPage()),
     GoRoute(path: Routes.settings, builder: (context, state) => const SettingsPage()),
     GoRoute(path: Routes.newClient, builder: (context, state) => const ClientFormPage()),
     GoRoute(path: Routes.client(':id'), builder: (context, state) => ClientPage(state.pathParameters['id']!)),
