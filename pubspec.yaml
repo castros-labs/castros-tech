@@ -1,5 +1,5 @@
 name: castros_tech
-description: Castro's Tech, the repair workshop app of the castros-labs ecosystem (Android).
+description: castro's tech, the repair workshop app of the castros-labs ecosystem (Android).
 publish_to: none
 version: 0.1.0+1
 
@@ -24,6 +24,7 @@ dependencies:
       url: https://github.com/castros-labs/castros-hub.git
       path: packages/castros_core
       ref: core-v0.4.2
+  cloud_firestore: 7.3.0 # same version as castros_core
   flutter_riverpod: 3.5.0
   go_router: 18.2.1
   material_ui: 1.14.0

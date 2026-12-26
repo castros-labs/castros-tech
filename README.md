@@ -1,6 +1,6 @@
-# Castro's Tech
+# castro's tech
 
-> Repair hobby app of the **castros-labs** ecosystem. Android (Flutter) app plus the Tech module of [Castro's Hub](https://github.com/castros-labs/castros-hub): work orders, clients, parts, stock, payments, offline diagnostics via QR and an **isolated** profit & loss.
+> Repair hobby app of the **castros-labs** ecosystem. Android (Flutter) app plus the Tech module of [castro's hub](https://github.com/castros-labs/castros-hub): work orders, clients, parts, stock, payments, offline diagnostics via QR and an **isolated** profit & loss.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Status](https://img.shields.io/badge/status-specification-orange)

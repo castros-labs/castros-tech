@@ -4,7 +4,7 @@ Talk to the owner in **European Portuguese (PT-PT)**. Code, comments, commit mes
 
 ## What this repo is
 
-- **Castro's Tech**: Flutter (Android) app for the repair hobby: work orders (WO), clients, devices, quotes, parts and suppliers, RMA, stock, isolated accounting, diagnostics QR import, PDFs.
+- **castro's tech**: Flutter (Android) app for the repair hobby: work orders (WO), clients, devices, quotes, parts and suppliers, RMA, stock, isolated accounting, diagnostics QR import, PDFs.
 - It uses the same layers as castros-finance (`docs/05-architecture.md` lists only the differences).
 - Shared code comes from two packages in `castros-hub/packages` ([ADR-0011](https://github.com/castros-labs/castros-hub/blob/main/docs/adr/0011-shared-dart-packages.md)):
   - `castros_contracts`: generated models, `Money`, CT1 codec, CTP1 pairing.

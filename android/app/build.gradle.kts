@@ -37,7 +37,7 @@ android {
         }
         create("prod") {
             dimension = "env"
-            resValue("string", "app_name", "Castro\\'s Tech")
+            resValue("string", "app_name", "castro\\'s tech")
         }
     }
 

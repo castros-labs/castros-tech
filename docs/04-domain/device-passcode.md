@@ -12,16 +12,16 @@ On the device (`devices/{id}.unlockCode`), shared by all WOs of that device:
 
 | Field | Content |
 |---|---|
-| `type` | `pin`, `password` or `pattern` (a pattern is stored as the dot sequence on a 3 × 3 grid, e.g. `1-5-9-6`) |
+| `type` | `pin`, `password` or `pattern` (a pattern is stored as the dot sequence on a 3 × 3 grid numbered by rows, e.g. `1-5-9-6`: 4 to 9 dots, each one once; a line over a free dot takes it, so 1 → 3 is `1-2-3`) |
 | `value` | The code |
-| `updatedAt`, `updatedInWo` | When and in which WO it was last confirmed or changed |
+| `updatedAt`, `updatedInWo` | When and in which WO it was last confirmed or changed (`updatedInWo` arrives with the WOs) |
 
 Protection that stays in place:
 
 | Control | Detail |
 |---|---|
 | Access | Firestore rules: owner only (Google encrypts the database at rest) |
-| On screen | In the WO device card it is shown as "••••••" until "Mostrar" is tapped; "Ocultar" hides it again; leaving the screen hides it. The "Ainda é este?" question at intake and on warranty shows it directly, because the owner is confirming it with the client. If the app's biometric lock is on (Settings → Segurança), the app is already behind biometrics |
+| On screen | In the WO device card it is shown as "••••••" until "Mostrar" is tapped; "Ocultar" hides it again; leaving the screen or the app hides it. The "Ainda é este?" question at intake and on warranty shows it directly, because the owner is confirming it with the client. If the app's biometric lock is on (Settings → Segurança), the app is already behind biometrics |
 | No copy | No copy button, the field is not selectable (the owner reads it and types it) |
 | Never leaves | Not in PDFs, WhatsApp texts, notifications, CSV exports, search results, logs or crash reports |
 | Backups | Included like the rest of the data: use the backup passphrase ([castros-hub backups](https://github.com/castros-labs/castros-hub/blob/main/docs/06-operations/backups.md)) |

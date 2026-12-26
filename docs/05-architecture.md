@@ -1,4 +1,4 @@
-# App architecture — Castro's Tech (Flutter)
+# App architecture — castro's tech (Flutter)
 
 > Same template and layering as [castros-finance](https://github.com/castros-labs/castros-finance/blob/main/docs/05-architecture.md) (presentation → application → domain; data implements the interfaces). This document covers the Tech-specific components.
 
@@ -52,6 +52,14 @@ flowchart TB
   UC1 --> SITE --> FSP[("Firestore, public project")]
   TW & REPO & CAT --> FS[("Firestore offline cache")]
 ```
+
+## Reference data (clients, devices, settings)
+
+- `TechStore` extends `DomainStore` of `castros_core` ([README](https://github.com/castros-labs/castros-hub/blob/main/packages/castros_core/README.md)): the phone keeps every client and device and asks the server only for what changed. **Every write sets `updatedAt`, and every delete also sets `tech/main.lastDeletionAt`**, in the same batch.
+- A change writes only the fields that changed since the form was opened, so what another device changed meanwhile stays.
+- Writes do not wait for the server. A refusal is told to the owner with one message, and only its error code is logged (RF-TECH-61).
+- Search, duplicates and recommendations are pure Dart (`domain/clients`), over the copy on the phone.
+- `security` is in `tech/main`, with a copy in the preferences of the phone: the lock must hold before there is a session or a connection. Signing out turns the copy off.
 
 ## TechWriter
 
@@ -110,13 +118,16 @@ cancelLoss(parts, shipping, returnShipments) -> {loss, breakdown, stockMovements
 ```
 lib/
 ├── domain/
+│   ├── clients/ · devices/   # search, duplicates, recommendations, unlock pattern
 │   ├── workorders/        # state machine, numbering, warranty
 │   ├── pricing/           # PricingEngine (margins, gifts, totals, competitor step), cancellation loss, payment status, profit
 │   ├── stock/             # weighted average
 │   ├── diagnostics/       # Ct1Codec, PayloadValidator, Comparison
 │   ├── documents/         # WoDocumentBuilder
 │   └── alerts/
+├── application/           # use cases and repository interfaces: no Firestore, no screens
 ├── data/
+│   ├── firestore/         # TechStore and the repositories
 │   ├── tech_writer.dart
 │   ├── bridge_producer.dart
 │   └── catalog_cache.dart

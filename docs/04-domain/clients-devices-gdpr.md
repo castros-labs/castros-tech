@@ -1,39 +1,45 @@
 # Clients, devices and GDPR
 
-> Requirements: RF-TECH-01…05, RF-TECH-56…58, RF-TECH-77, RF-TECH-87…89, 97 · Vectors: `tech-referrals.json`. Device unlock codes: [device-passcode.md](device-passcode.md). Privacy context: [castros-hub security §4](https://github.com/castros-labs/castros-hub/blob/main/docs/05-security.md#4-privacy-and-gdpr-repair-clients).
+> Requirements: RF-TECH-01…05, RF-TECH-56…58, RF-TECH-77, RF-TECH-87…89, 97 · Vectors: `tech-referrals.json`, `phone-numbers.json` · Contract: `tech-setup.schema.json`. Device unlock codes: [device-passcode.md](device-passcode.md). Privacy context: [castros-hub security §4](https://github.com/castros-labs/castros-hub/blob/main/docs/05-security.md#4-privacy-and-gdpr-repair-clients).
 
 ## Clients
 
 | Field | Rule |
 |---|---|
 | `name` | Required. `nameNormalized` = NFD without accents, lower-case, collapsed spaces (same function as the finance categoriser) |
-| `phoneE164` | Optional. Portuguese numbers without a prefix get `+351`. Used for `wa.me/` and `tel:` |
+| `phoneE164` | Optional. `normalizePhone` of `castros_contracts` (vector `phone-numbers.json`): 9 digits starting with 2, 3 or 9 get `+351`, `00` becomes `+`, any other number needs its country code. Used for `wa.me/` and `tel:` |
 | `email`, `notes` | Optional |
 | `woCount`, `lastWorkOrderAt` | Maintained on WO creation (`increment`), used for history and anonymisation |
 
 **Duplicate warning** when creating: same `nameNormalized`, **or** same `phoneE164`. The owner can open the existing client or create a new one anyway.
 
+**Search** runs on the clients kept on the phone: every word of the query must be in `nameNormalized`, or its digits in the phone.
+
+**Deleting** is for mistakes: a client that never had a WO and recommended nobody, or a device that never had a WO. The server is asked, so it needs a connection. The client takes its devices along, in the same batch, with `tech/main.lastDeletionAt` and an audit entry without names. A client with repairs is anonymised instead (below).
+
 ## Referrals ("Quem recomendou?")
 
 Many clients arrive by recommendation. Recording it gives statistics and, later, a way to thank the people who bring the most clients.
 
-| Field (`client.referral`) | Rule |
+| Field (`client.referral.answer`) | Rule |
 |---|---|
 | `source` | `client` (pick an existing client), `person` (someone who is not a client: free-text name), `socialMedia`, `search`, `businessCard`, `site`, `walkIn`, `returning`, `other` (free text), `unknown` |
 | `referredByClientId` | Required for `client`; cannot be the client itself |
 | `referredByName`, `note` | Free text for `person` / `other` |
-| `recordedAt`, `history[]` | When it was set; every later change is appended (`{at, from, to}`) |
+| `referral.recordedAt`, `referral.history[]` | When the answer was set; every later change is appended (`{at, from, to}`, the last 50) |
+
+The number of recommendations is **counted from the answers**. There is no stored counter: two devices changing the same client could leave it wrong, and the app already has every client on the phone.
 
 ```mermaid
 flowchart TD
   A([Novo cliente]) --> B["Quem recomendou os seus serviços?<br/>(asked once, can be skipped → Não sabe)"]
   B --> C{"Resposta"}
-  C -- "Um cliente" --> D["Search clients · pick one<br/>referrer.referralCount += 1"]
+  C -- "Um cliente" --> D["Search clients · pick one"]
   C -- "Outra pessoa" --> E["Name (free text)"]
   C -- "Redes sociais / pesquisa / cartão / site / montra / outro" --> F[Source only]
   C -- "Não sabe" --> G[unknown]
   D & E & F & G --> H([Client saved])
-  H -. "later: client remembers" .-> I["Ficha do cliente → Recomendado por → Alterar<br/>counters move from old to new referrer · history kept"]
+  H -. "later: client remembers" .-> I["Ficha do cliente → Recomendado por → Alterar<br/>history kept · counts for the new referrer"]
 ```
 
 **Statistics** (vector `tech-referrals.json`): direct referrals only (no chains), per referrer: referred clients, their delivered WOs, revenue and profit; ties by revenue. "Boca a boca" share = (client + person) / clients with a known source.
@@ -50,7 +56,7 @@ Boca a boca: 5 of 6 clients with a known source = **83,3%**. When Cliente F late
 
 ## Devices
 
-`clientId`, `category`, `brand`, `model`, `serialOrImei`, `notes`, `unlockCode` ([device-passcode.md](device-passcode.md)). A device belongs to one client. The WO keeps a `deviceSnapshot`, so later edits to the device do not rewrite old PDFs.
+`clientId`, `category`, `brand`, `model`, `serialOrImei`, `notes`, `unlockCode` ([device-passcode.md](device-passcode.md)). The category is required, and so is a brand or a model, to recognise it in a list. A device always belongs to the same client. The WO keeps a `deviceSnapshot`, so later edits to the device do not rewrite old PDFs.
 
 The device history shows all its WOs. A WO delivered less than 90 days ago is flagged "Possível garantia" when a new WO is opened for the same device.
 
