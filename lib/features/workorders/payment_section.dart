@@ -43,7 +43,7 @@ class PaymentSection extends ConsumerWidget {
                 due == null && status == TechPaymentStatus.partial
                     ? 'Sinal recebido'
                     : TechStrings.paymentStatuses[status]!,
-                style: Theme.of(context).textTheme.titleMedium
+                style: Theme.of(context).textTheme.bodyLarge
                     ?.copyWith(color: isWarning ? Theme.of(context).colorScheme.error : null),
               ),
             ),
@@ -95,7 +95,7 @@ class PaymentSection extends ConsumerWidget {
                   label: Text(
                     isClosed
                         ? 'Registar reembolso'
-                        : WorkOrderRules.isOpen(order.value.status) && order.value.status != WoStatus.ready
+                        : PaymentRules.takesDeposit(order.value)
                         ? 'Registar sinal'
                         : 'Registar pagamento',
                   ),

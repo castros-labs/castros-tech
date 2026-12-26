@@ -45,7 +45,7 @@ class _PaymentDialogState extends State<PaymentDialog> {
       _before?.kind ??
       (_isClosed
           ? TechPaymentKind.refund
-          : WorkOrderRules.isOpen(widget.order.status) && widget.order.status != WoStatus.ready
+          : PaymentRules.takesDeposit(widget.order)
           ? TechPaymentKind.deposit
           : TechPaymentKind.payment);
   late TechPaymentMethod? _method = _before?.method;
@@ -161,6 +161,7 @@ class _Choice<T extends Object> extends StatelessWidget {
           Text(label, style: textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant)),
           Wrap(
             spacing: 8,
+            runSpacing: 4,
             children: [
               for (final MapEntry(key: option, value: text) in options.entries)
                 ChoiceChip(

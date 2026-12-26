@@ -48,6 +48,12 @@ abstract final class PaymentRules {
   static TechWorkOrder withPayment(TechWorkOrder order, String id, TechPayment payment) =>
       withSummary(order.copyWith(payments: {...?order.payments, id: payment}));
 
+  /// What comes in before the repair is ready is a deposit.
+  static bool takesDeposit(TechWorkOrder order) =>
+      order.deliveredOn == null &&
+      order.status != TechWorkOrderStatus.ready &&
+      order.status != TechWorkOrderStatus.closed;
+
   /// Repaired and not paid in full yet: what is owed. Null when nothing is (RF-TECH-51).
   static Money? receivable(TechWorkOrder order) => switch (order.status) {
     TechWorkOrderStatus.ready || TechWorkOrderStatus.delivered || TechWorkOrderStatus.inWarranty => switch (summary(
