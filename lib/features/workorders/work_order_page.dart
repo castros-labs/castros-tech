@@ -17,6 +17,8 @@ import '../../app/widgets/section_title.dart';
 import '../../app/widgets/unlock_code_card.dart';
 import '../../app/widgets/work_order_tiles.dart';
 import '../../domain/workorders/work_order_rules.dart';
+import '../../domain/workorders/quote_rules.dart';
+import 'quote_section.dart';
 import 'status_flow.dart';
 
 /// A work order: its state and what to do next, the client, the device and the work done.
@@ -87,6 +89,7 @@ class _WorkOrderPageState extends ConsumerState<WorkOrderPage> {
             _State(order),
             _Client(order.value),
             _Device(order),
+            QuoteSection(order),
             _Work(order.value),
             _History(order.value),
           ],
@@ -101,9 +104,11 @@ class _State extends ConsumerWidget {
 
   final Doc<TechWorkOrder> order;
 
-  static String _action(WoStatus from, WoStatus to) => switch (to) {
+  String _action(WoStatus to) => switch (to) {
     WoStatus.ready => 'Marcar como Pronta',
     WoStatus.delivered => 'Entregar',
+    WoStatus.awaitingApproval when order.value.quoteDraft != null => 'Continuar orçamento',
+    WoStatus.awaitingApproval when order.value.quote == null => 'Emitir orçamento',
     _ => 'Passar a ${TechStrings.statuses[to]}',
   };
 
@@ -149,6 +154,7 @@ class _State extends ConsumerWidget {
     final value = order.value;
     final TechWorkOrder(:status, :closure, :warrantyReopenCount) = value;
     final next = WorkOrderRules.next(value);
+    final isPending = status == WoStatus.awaitingApproval && QuoteRules.isPending(value);
     final phone = ref.watch(clientsProvider).value?.find(value.clientId)?.value.phoneE164;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -169,11 +175,14 @@ class _State extends ConsumerWidget {
             spacing: 12,
             runSpacing: 8,
             children: [
-              if (next != null)
-                FilledButton(
-                  onPressed: () => changeStatus(context, ref, order, next),
-                  child: Text(_action(status, next)),
+              if (isPending) ...[
+                FilledButton(onPressed: () => approveQuote(context, ref, order), child: const Text('Cliente aprovou')),
+                FilledButton.tonal(
+                  onPressed: () => declineQuote(context, ref, order),
+                  child: const Text('Cliente recusou'),
                 ),
+              ] else if (next != null)
+                FilledButton(onPressed: () => changeStatus(context, ref, order, next), child: Text(_action(next))),
               if (status == WoStatus.closed)
                 FilledButton(
                   onPressed: () => changeStatus(context, ref, order, WorkOrderRules.beforeClosing(value)),

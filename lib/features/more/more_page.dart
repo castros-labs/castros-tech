@@ -13,6 +13,12 @@ class MorePage extends StatelessWidget {
     body: ListView(
       children: [
         ListTile(
+          leading: const Icon(Icons.sell_outlined),
+          title: const Text('Preços de referência'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.push(Routes.priceBook),
+        ),
+        ListTile(
           leading: const Icon(Icons.settings_outlined),
           title: const Text(CoreStrings.settings),
           trailing: const Icon(Icons.chevron_right),

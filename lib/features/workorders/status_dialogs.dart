@@ -123,7 +123,12 @@ class _ResolutionDialogState extends State<ResolutionDialog> {
 
 /// "Concluída" is always cancelled, with a reason (RF-TECH-13).
 class ClosureDialog extends StatefulWidget {
-  const ClosureDialog({super.key});
+  const ClosureDialog({super.key, this.reason, this.hasParts = false});
+
+  final TechClosureReason? reason;
+
+  /// Parts were quoted or bought for it.
+  final bool hasParts;
 
   @override
   State<ClosureDialog> createState() => _ClosureDialogState();
@@ -132,7 +137,7 @@ class ClosureDialog extends StatefulWidget {
 class _ClosureDialogState extends State<ClosureDialog> {
   final _form = GlobalKey<FormState>();
   final _note = TextEditingController();
-  TechClosureReason? _reason;
+  late TechClosureReason? _reason = widget.reason;
 
   @override
   void dispose() {
@@ -154,12 +159,17 @@ class _ClosureDialogState extends State<ClosureDialog> {
         : null,
     children: [
       const Text('Terminou sem reparação. O orçamento é gratuito e nada é cobrado.'),
+      if (widget.hasParts) ...[
+        const SizedBox(height: 8),
+        const Text('As peças ficam registadas na reparação. Dizer o destino delas e o prejuízo ainda não é possível.'),
+      ],
       const SizedBox(height: 16),
       Form(
         key: _form,
         child: Column(
           children: [
             DropdownButtonFormField<TechClosureReason>(
+              initialValue: _reason,
               isExpanded: true,
               decoration: const InputDecoration(labelText: 'Motivo'),
               items: [
@@ -190,6 +200,49 @@ class _ClosureDialogState extends State<ClosureDialog> {
           ],
         ),
       ),
+    ],
+  );
+}
+
+/// Day the client accepted the quote.
+class ApprovalDialog extends StatefulWidget {
+  const ApprovalDialog(this.quote, {super.key, this.to});
+
+  final TechQuote quote;
+  final WoStatus? to;
+
+  @override
+  State<ApprovalDialog> createState() => _ApprovalDialogState();
+}
+
+class _ApprovalDialogState extends State<ApprovalDialog> {
+  late LisbonDate _on = today();
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('O cliente aprovou'),
+    scrollable: true,
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Orçamento de ${TechStrings.euros(widget.quote.totalCents)}. '
+          '${widget.quote.lines.isEmpty ? 'O valor fica' : 'O valor e os preços das peças ficam'} fechados.',
+        ),
+        if (widget.to case final to?) Text('A reparação passa a ${TechStrings.statuses[to]}.'),
+        const SizedBox(height: 8),
+        DateField(
+          label: 'Aprovado a',
+          value: _on,
+          first: widget.quote.sentOn,
+          onChanged: (on) => setState(() => _on = on),
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text(CoreStrings.cancel)),
+      FilledButton(onPressed: () => Navigator.pop(context, _on), child: const Text('Aprovado')),
     ],
   );
 }

@@ -10,6 +10,9 @@ import '../application/clients/client_actions.dart';
 import '../application/clients/client_repository.dart';
 import '../application/devices/device_actions.dart';
 import '../application/devices/device_repository.dart';
+import '../application/price_book/price_book_actions.dart';
+import '../application/price_book/price_book_repository.dart';
+import '../application/quotes/quote_actions.dart';
 import '../application/settings/settings_repository.dart';
 import '../application/workorders/intake_actions.dart';
 import '../application/workorders/numbering.dart';
@@ -17,9 +20,11 @@ import '../application/workorders/work_order_actions.dart';
 import '../application/workorders/work_order_repository.dart';
 import '../data/firestore/firestore_client_repository.dart';
 import '../data/firestore/firestore_device_repository.dart';
+import '../data/firestore/firestore_price_book_repository.dart';
 import '../data/firestore/firestore_settings_repository.dart';
 import '../data/firestore/firestore_work_order_repository.dart';
 import '../data/firestore/tech_store.dart';
+import '../domain/pricing/pricing.dart';
 
 /// Composition root: the only place that knows which repositories are used.
 final _storeProvider = Provider<TechStore>((ref) {
@@ -35,6 +40,9 @@ final _deviceRepositoryProvider = Provider<DeviceRepository>(
 );
 final _workOrderRepositoryProvider = Provider<WorkOrderRepository>(
   (ref) => FirestoreWorkOrderRepository(ref.watch(_storeProvider)),
+);
+final _priceBookRepositoryProvider = Provider<PriceBookRepository>(
+  (ref) => FirestorePriceBookRepository(ref.watch(_storeProvider)),
 );
 final _settingsRepositoryProvider = Provider<SettingsRepository>(
   (ref) => FirestoreSettingsRepository(ref.watch(_storeProvider)),
@@ -60,6 +68,12 @@ final intakeActionsProvider = Provider<IntakeActions>(
 final workOrderActionsProvider = Provider<WorkOrderActions>(
   (ref) => WorkOrderActions(ref.watch(_workOrderRepositoryProvider), _now, today),
 );
+final quoteActionsProvider = Provider<QuoteActions>(
+  (ref) => QuoteActions(ref.watch(_workOrderRepositoryProvider), _now, today),
+);
+final priceBookActionsProvider = Provider<PriceBookActions>(
+  (ref) => PriceBookActions(ref.watch(_priceBookRepositoryProvider), today),
+);
 
 final clientsProvider = StreamProvider<DocList<TechClient>>(
   (ref) => _perSession(ref, _clientRepositoryProvider, (r) => r.watchClients()),
@@ -69,6 +83,14 @@ final devicesProvider = StreamProvider<DocList<TechDevice>>(
 );
 final workOrdersProvider = StreamProvider<DocList<TechWorkOrder>>(
   (ref) => _perSession(ref, _workOrderRepositoryProvider, (r) => r.watchWorkOrders()),
+);
+
+/// Parts of one work order, while its page is open.
+final partsProvider = StreamProvider.autoDispose.family<DocList<TechPart>, String>(
+  (ref, orderId) => _perSession(ref, _workOrderRepositoryProvider, (r) => r.watchParts(orderId)),
+);
+final priceBookProvider = StreamProvider<DocList<TechPriceBookEntry>>(
+  (ref) => _perSession(ref, _priceBookRepositoryProvider, (r) => r.watchEntries()),
 );
 
 /// Number of the next work order, asked to the server each time the settings open.
@@ -92,6 +114,12 @@ final numberingProvider = Provider<void>((ref) {
 });
 final _settingsProvider = StreamProvider<TechSettings>(
   (ref) => _perSession(ref, _settingsRepositoryProvider, (r) => r.watchSettings()),
+);
+
+/// Rules of the quotes: the defaults until the owner changes something.
+final pricingProvider = Provider<TechPricing>((ref) => ref.watch(_settingsProvider).value?.pricing ?? Pricing.defaults);
+final setPricingProvider = Provider<void Function(TechPricing pricing)>(
+  (ref) => ref.watch(_settingsRepositoryProvider).setPricing,
 );
 final writeErrorsProvider = StreamProvider<String>((ref) => ref.watch(_storeProvider).writeErrors);
 

@@ -87,6 +87,57 @@ abstract final class TechStrings {
     ].join(' ');
   }
 
+  /// "70 €". Client prices have no cents.
+  static String euros(Money amount) =>
+      amount.cents % 100 == 0 && amount.cents.abs() < 100000 ? '${amount.cents ~/ 100}\u00A0€' : PtFormat.money(amount);
+
+  /// Message with the quote. It is built from [TechQuote], which has no cost, margin or shop.
+  static String quoteMessage(TechWorkOrder order, TechQuote quote) {
+    final lines = [
+      for (final line in quote.lines)
+        [
+          if (line.quantity > 1) '${line.quantity} ×',
+          line.description,
+          line.isGift ? 'oferta' : euros(line.clientUnitCents * line.quantity),
+        ].join(' '),
+      if (quote.shippingCents.isPositive) 'portes ${euros(quote.shippingCents)}',
+      if (quote.laborCents.isPositive) 'mão de obra ${euros(quote.laborCents)}',
+      if (quote.laborCents.isNegative) 'desconto ${euros(quote.laborCents.abs())}',
+    ];
+    return [
+      'Olá ${order.clientSnapshot.name}! O orçamento para o ${snapshotName(order.deviceSnapshot)}',
+      'é de ${euros(quote.totalCents)}${lines.isEmpty ? '' : ' (${lines.join(', ')})'}.',
+      'O orçamento é gratuito. Avanço com a reparação?',
+    ].join(' ');
+  }
+
+  static const quoteChannels = {
+    TechQuoteChannel.whatsapp: 'WhatsApp',
+    TechQuoteChannel.call: 'Chamada',
+    TechQuoteChannel.inPerson: 'Presencial',
+  };
+
+  static const partTypes = {
+    TechPartType.display: 'Ecrã',
+    TechPartType.battery: 'Bateria',
+    TechPartType.chargePort: 'Conector de carga',
+    TechPartType.backCover: 'Tampa traseira',
+    TechPartType.camera: 'Câmara',
+    TechPartType.speaker: 'Altifalante / auricular',
+    TechPartType.keyboard: 'Teclado',
+    TechPartType.fan: 'Ventoinha',
+    TechPartType.accessory: 'Acessório',
+    TechPartType.other: 'Outro',
+  };
+
+  static const totalNotMultipleOf5 = 'O total tem de ser múltiplo de 5 €';
+
+  /// 8761 → "87,6%".
+  static String percent(int basisPoints) {
+    final tenths = Money(basisPoints).ratio(1, 10).cents;
+    return '${tenths ~/ 10}${tenths % 10 == 0 ? '' : ',${tenths % 10}'}%';
+  }
+
   static const codeTypes = {
     TechUnlockCodeType.pin: 'PIN',
     TechUnlockCodeType.password: 'Palavra-passe',

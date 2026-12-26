@@ -11,19 +11,30 @@ import '../../app/routes.dart';
 import '../../app/strings.dart';
 import '../../app/widgets/feedback.dart';
 import '../../app/widgets/stored_code.dart';
+import '../../app/widgets/work_order_undo.dart';
 import '../../domain/refusal.dart';
+import '../../domain/workorders/quote_rules.dart';
 import '../../domain/workorders/work_order_rules.dart';
 import 'status_dialogs.dart';
 
 /// Takes [order] to the state [to], asking first for what that state needs (RF-TECH-09, 13…15, 78).
 Future<void> changeStatus(BuildContext context, WidgetRef ref, Doc<TechWorkOrder> order, WoStatus to) async {
   final value = order.value;
+  switch (WorkOrderRules.check(value, StatusChange(to), today: today())) {
+    // "Aguarda Aprovação" starts with the quote.
+    case StatusIssue.needsQuote:
+      unawaited(context.push(Routes.quote(order.id)));
+      return;
+    case StatusIssue.needsApproval:
+      return approveQuote(context, ref, order, to: to);
+    default:
+  }
   var askForCode = false;
   final StatusChange? change;
   if (value.status == WoStatus.closed) {
     change = StatusChange(to);
   } else if (to == WoStatus.closed) {
-    change = await showDialog<StatusChange>(context: context, builder: (context) => const ClosureDialog());
+    change = await _askClosure(context, order.value);
   } else if (value.status == WoStatus.delivered && to == WoStatus.inWarranty) {
     final answer = await _askReturn(context, ref, order);
     askForCode = answer?.askForCode ?? false;
@@ -38,34 +49,101 @@ Future<void> changeStatus(BuildContext context, WidgetRef ref, Doc<TechWorkOrder
     change = StatusChange(to);
   }
   if (change == null || !context.mounted) return;
-  // The question may have been open for a while: the change is made on what is stored now.
-  final current = ref.read(workOrdersProvider).value?.find(order.id);
   final accepted = change;
-  late final TechWorkOrder after;
-  final done = await attempt(context, () async {
-    if (current == null || current.value.status != value.status) {
-      throw const RefusedException(Refusal.workOrderChanged);
-    }
-    after = ref.read(workOrderActionsProvider).changeStatus(current, accepted);
-  });
+  final done = await _run(
+    context,
+    ref,
+    order,
+    (current, parts) => ref.read(workOrderActionsProvider).changeStatus(current, accepted, parts: parts),
+  );
   if (!done || !context.mounted) return;
-  _offerUndo(context, order.id, before: current!.value, after: after);
   if (askForCode) unawaited(context.push(Routes.unlockCode(value.deviceId, workOrderId: order.id)));
 }
 
-/// It outlives the page, so it keeps nothing of it.
-void _offerUndo(BuildContext context, String id, {required TechWorkOrder before, required TechWorkOrder after}) {
-  final container = ProviderScope.containerOf(context, listen: false);
-  final messenger = ScaffoldMessenger.of(context);
-  showUndo(context, '${WorkOrderRules.number(after)}: ${TechStrings.statuses[after.status]}', () {
-    try {
-      container
-          .read(workOrderActionsProvider)
-          .undo(container.read(workOrdersProvider).value?.find(id), before: before, after: after);
-    } on RefusedException catch (refused) {
-      messenger.showSnackBar(SnackBar(content: Text(TechStrings.refusal(refused.refusal))));
+/// The client accepted the quote. [to] skips waiting for the parts.
+Future<void> approveQuote(BuildContext context, WidgetRef ref, Doc<TechWorkOrder> order, {WoStatus? to}) async {
+  final on = await showDialog<LisbonDate>(
+    context: context,
+    builder: (context) => ApprovalDialog(order.value.quote!, to: to),
+  );
+  if (on == null || !context.mounted) return;
+  await _run(
+    context,
+    ref,
+    order,
+    (current, parts) => ref.read(quoteActionsProvider).approve(current, parts, on: on, to: to),
+  );
+}
+
+/// The client did not accept it: back to the one approved before, or the end of the work order.
+Future<void> declineQuote(BuildContext context, WidgetRef ref, Doc<TechWorkOrder> order) async {
+  final previous = order.value.previousQuote;
+  if (previous != null) {
+    final total = TechStrings.euros(previous.quote.totalCents);
+    final isPutBack = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('O cliente recusou o novo orçamento'),
+        content: Text(
+          'Pode repor o orçamento aprovado antes, de $total: a reparação volta a '
+          '${TechStrings.statuses[previous.status]}. Ou terminá-la como cancelada.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Terminar')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Repor o aprovado')),
+        ],
+      ),
+    );
+    if (isPutBack == null || !context.mounted) return;
+    if (isPutBack) {
+      await _run(context, ref, order, (current, _) => ref.read(quoteActionsProvider).putBack(current));
+      return;
     }
+  }
+  final change = await _askClosure(context, order.value, reason: TechClosureReason.quoteDeclined);
+  if (change == null || !context.mounted) return;
+  await _run(context, ref, order, (current, _) => ref.read(workOrderActionsProvider).changeStatus(current, change));
+}
+
+/// A part arrived, or did not after all.
+Future<void> receivePart(
+  BuildContext context,
+  WidgetRef ref,
+  Doc<TechWorkOrder> order,
+  String partId, {
+  required bool isHere,
+}) => _run(
+  context,
+  ref,
+  order,
+  (current, parts) => ref.read(quoteActionsProvider).receive(current, parts, partId, isHere: isHere),
+);
+
+Future<StatusChange?> _askClosure(BuildContext context, TechWorkOrder order, {TechClosureReason? reason}) =>
+    showDialog<StatusChange>(
+      context: context,
+      builder: (context) => ClosureDialog(reason: reason, hasParts: !order.partsCostCents.isZero),
+    );
+
+/// The question may have been open for a while: the change is made on what is stored now.
+Future<bool> _run(
+  BuildContext context,
+  WidgetRef ref,
+  Doc<TechWorkOrder> asked,
+  QuoteOutcome Function(Doc<TechWorkOrder> current, List<Doc<TechPart>> parts) change,
+) async {
+  final current = ref.read(workOrdersProvider).value?.find(asked.id);
+  late final QuoteOutcome outcome;
+  final done = await attempt(context, () async {
+    if (current == null || current.value.status != asked.value.status || current.value.quote != asked.value.quote) {
+      throw const RefusedException(Refusal.workOrderChanged);
+    }
+    outcome = change(current, ref.read(partsProvider(asked.id)).value?.docs ?? const []);
   });
+  if (done && context.mounted && outcome.order.status != current!.value.status) {
+    offerUndo(context, asked.id, before: current.value, outcome: outcome);
+  }
+  return done;
 }
 
 /// "Em Garantia": inside the period or by exception, and whether the unlock code is needed.
