@@ -1,6 +1,6 @@
-# Requisitos — Castro's Tech (`US-TECH` / `RF-TECH`)
+# Requisitos — castro's tech (`US-TECH` / `RF-TECH`)
 
-> Âmbito: a app Android **Castro's Tech** e o **módulo Tech do Castro's Hub**. Um requisito sem indicação aplica-se aos dois. Os RNF globais (`RNF-01…32`) e os requisitos transversais (`RF-HUB`) estão no [castros-hub](https://github.com/castros-labs/castros-hub/tree/main/docs/01-requirements). Os requisitos da app de testes e do catálogo estão no [castros-test](https://github.com/castros-labs/castros-test/tree/main/docs).
+> Âmbito: a app Android **castro's tech** e o **módulo Tech do castro's hub**. Um requisito sem indicação aplica-se aos dois. Os RNF globais (`RNF-01…32`) e os requisitos transversais (`RF-HUB`) estão no [castros-hub](https://github.com/castros-labs/castros-hub/tree/main/docs/01-requirements). Os requisitos da app de testes e do catálogo estão no [castros-test](https://github.com/castros-labs/castros-test/tree/main/docs).
 >
 > **Prioridade:** `M` Must · `S` Should · `C` Could. As regras detalhadas estão em [04-domain](04-domain/).
 >
@@ -32,8 +32,8 @@
 
 | RF | Descrição | Critérios de aceitação |
 |---|---|---|
-| **RF-TECH-01** | **Cliente**: nome (obrigatório), telefone (E.164, opcional), email (opcional), notas. **Sem NIF.** | • O telefone aceita "912 345 678" e guarda "+351912345678". |
-| **RF-TECH-02** | **Pesquisa normalizada** (sem acentos nem maiúsculas) por nome ou telefone. Aviso de **possível duplicado** ao criar (mesmo `nameNormalized` ou mesmo telefone). | • "joao" encontra "João". Criar um "Joao" com o mesmo telefone mostra "Já existe: João". |
+| **RF-TECH-01** | **Cliente**: nome (obrigatório), telefone (E.164, opcional), email (opcional), notas. **Sem NIF.** | • O telefone aceita "912 345 678" e guarda "+351912345678".<br>• Um número de outro país precisa do indicativo ("+34 600 000 001"). Um que não se percebe é recusado, com explicação.<br>• Passa `phone-numbers.json`.<br>• **Eliminar** só com rede e só um cliente que nunca teve WO nem recomendou ninguém; leva os equipamentos dele. Fica no registo de alterações, sem nomes. |
+| **RF-TECH-02** | **Pesquisa normalizada** (sem acentos nem maiúsculas) por nome ou telefone. Aviso de **possível duplicado** ao criar (mesmo `nameNormalized` ou mesmo telefone). | • "joao" encontra "João". Criar um "Joao" com o mesmo telefone mostra "Já existe: João", com "Abrir" e "Criar na mesma". |
 | **RF-TECH-03** | Atalhos de **WhatsApp** (`wa.me/<número>`) e **chamada** (`tel:`) na ficha do cliente e na WO. | • Sem telefone, os atalhos não aparecem. |
 
 ### US-TECH-02 — Equipamentos reutilizáveis com histórico · `M` · R2
@@ -42,7 +42,7 @@
 
 | RF | Descrição | Critérios de aceitação |
 |---|---|---|
-| **RF-TECH-04** | **Equipamento**: cliente, categoria (`Acessório`, `Telemóvel`, `Portátil`, `Desktop`, `Tablet`, `Smartwatch`, `Consola`, `Outros`), marca, modelo, SN/IMEI (opcional), notas. | • A categoria define o perfil de testes ou a checklist sugerida (E7). |
+| **RF-TECH-04** | **Equipamento**: cliente, categoria (`Acessório`, `Telemóvel`, `Portátil`, `Desktop`, `Tablet`, `Smartwatch`, `Consola`, `Outros`), marca, modelo, SN/IMEI (opcional), notas. | • A categoria define o perfil de testes ou a checklist sugerida (E7).<br>• A categoria é obrigatória, e também a marca ou o modelo.<br>• Fica sempre no mesmo cliente. **Eliminar** só com rede e só um equipamento que nunca teve WO. |
 | **RF-TECH-05** | **Histórico** do equipamento e do cliente: lista de WOs (estado, datas, valor, resolução). | • Um equipamento com uma WO há menos de 90 dias mostra "Possível garantia: WO-0042". |
 
 ### US-TECH-29 — Saber quem me recomenda · `S` · R2
@@ -52,7 +52,7 @@
 | RF | Descrição | Critérios de aceitação |
 |---|---|---|
 | **RF-TECH-87** | Ao criar um cliente, a app pergunta **"Quem recomendou os seus serviços?"**: um cliente existente (pesquisa), outra pessoa (nome), redes sociais, pesquisa na internet, cartão de visita, site, passou na rua/montra, já era cliente, outro (texto) ou "Não sabe". Pode saltar-se. | • Escolher um cliente aumenta as recomendações desse cliente.<br>• Um cliente não pode recomendar-se a si próprio. |
-| **RF-TECH-88** | **Alterar mais tarde** na ficha do cliente ("Recomendado por → Alterar"), quando o cliente se lembra depois: os contadores passam do recomendador antigo para o novo e a alteração fica no histórico. | • Passa `reattribution` em `tech-referrals.json`. |
+| **RF-TECH-88** | **Alterar mais tarde** na ficha do cliente ("Recomendado por → Alterar"), quando o cliente se lembra depois: a recomendação passa do recomendador antigo para o novo e a alteração fica no histórico. As recomendações são **contadas a partir das respostas dos clientes**, nunca guardadas num contador, que dois aparelhos podiam deixar errado. | • Passa `reattribution` em `tech-referrals.json`. |
 | **RF-TECH-89** | **Estatísticas e agradecimentos**: ranking dos recomendadores (clientes recomendados, WOs entregues, faturação e lucro dessas WOs), percentagem de clientes por "boca a boca" e por origem; na ficha, "Recomendações: n" e "Registar agradecimento" (data + o que foi dado). | • Passa `expected` em `tech-referrals.json` (Cliente A: 2 clientes, 3 WOs, 260,00 €; boca a boca 83,3%). |
 
 ## E2 — Ciclo de vida da WO
@@ -343,7 +343,7 @@
 
 | RF | Descrição | Critérios de aceitação |
 |---|---|---|
-| **RF-TECH-59** | **Biometria opcional** (desligada por defeito), com as mesmas regras da Finance quando ativa (arranque e > 2 min em segundo plano). | • A definição fica em `tech/main.security.biometricLock`. |
+| **RF-TECH-59** | **Biometria opcional** (desligada por defeito), com as mesmas regras da Finance quando ativa (arranque e > 2 min em segundo plano). | • A definição fica em `tech/main.security.biometricLock`, com uma cópia no telemóvel para valer logo ao abrir, mesmo sem rede.<br>• Para a ligar, a app pede primeiro a impressão digital ou o PIN. |
 | **RF-TECH-60** | **`FLAG_SECURE` opcional** (desligado por defeito), para permitir screenshots rápidos de diagnósticos e resumos. | • Mudar a definição aplica-se de imediato. |
 | **RF-TECH-61** | Logs e Crashlytics **sem dados de clientes** (nomes, telefones, SN/IMEI, descrições). | • Mesma regra de lint da Finance. |
 

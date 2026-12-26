@@ -1,19 +1,54 @@
 import 'package:go_router/go_router.dart';
 
-import '../features/home/home_page.dart';
+import '../features/bench/bench_page.dart';
+import '../features/clients/client_form_page.dart';
+import '../features/clients/client_page.dart';
+import '../features/clients/clients_page.dart';
+import '../features/clients/referral_page.dart';
+import '../features/devices/device_form_page.dart';
+import '../features/devices/device_page.dart';
+import '../features/devices/unlock_code_page.dart';
+import '../features/more/more_page.dart';
 import '../features/settings/settings_page.dart';
-
-abstract final class Routes {
-  static const home = '/';
-  static const settings = '/definicoes';
-}
+import 'routes.dart';
+import 'shell.dart';
 
 /// The router sits under the biometric lock and the owner gate (castros_core), so no route is
 /// reachable without an active owner session.
 GoRouter buildRouter() => GoRouter(
   initialLocation: Routes.home,
   routes: [
-    GoRoute(path: Routes.home, builder: (context, state) => const HomePage()),
+    StatefulShellRoute.indexedStack(
+      builder: (context, state, navigation) => AppShell(navigation),
+      branches: [
+        StatefulShellBranch(
+          routes: [GoRoute(path: Routes.bench, builder: (context, state) => const BenchPage())],
+        ),
+        StatefulShellBranch(
+          routes: [GoRoute(path: Routes.clients, builder: (context, state) => const ClientsPage())],
+        ),
+        StatefulShellBranch(
+          routes: [GoRoute(path: Routes.more, builder: (context, state) => const MorePage())],
+        ),
+      ],
+    ),
     GoRoute(path: Routes.settings, builder: (context, state) => const SettingsPage()),
+    GoRoute(path: Routes.newClient, builder: (context, state) => const ClientFormPage()),
+    GoRoute(path: Routes.client(':id'), builder: (context, state) => ClientPage(state.pathParameters['id']!)),
+    GoRoute(
+      path: Routes.editClient(':id'),
+      builder: (context, state) => ClientFormPage(id: state.pathParameters['id']),
+    ),
+    GoRoute(path: Routes.referral(':id'), builder: (context, state) => ReferralPage(state.pathParameters['id']!)),
+    GoRoute(
+      path: Routes.newDevice(':client'),
+      builder: (context, state) => DeviceFormPage(clientId: state.pathParameters['client']),
+    ),
+    GoRoute(path: Routes.device(':id'), builder: (context, state) => DevicePage(state.pathParameters['id']!)),
+    GoRoute(
+      path: Routes.editDevice(':id'),
+      builder: (context, state) => DeviceFormPage(id: state.pathParameters['id']),
+    ),
+    GoRoute(path: Routes.unlockCode(':id'), builder: (context, state) => UnlockCodePage(state.pathParameters['id']!)),
   ],
 );

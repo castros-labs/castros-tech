@@ -49,7 +49,7 @@
 | Videos | ≤ 200 MB each, ≤ 5 per WO, upload on Wi-Fi only (setting `uploads.videosWifiOnly: true`) |
 | `defaultRepairWarrantyDays` | 90 |
 | `security.biometricLock` / `security.flagSecure` | false / false |
-| `branding` | `{ name: "Castro's Tech", logoAsset: "logo-v1" }` |
+| `branding` | `{ name: "castro's tech", logoAsset: "logo-v1" }` |
 | `counters/workOrders.next` | 1 (configurable in onboarding) |
 | Photos per WO | 20 (constant) |
 

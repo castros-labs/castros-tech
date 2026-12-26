@@ -48,13 +48,106 @@ import_lint:
       target: "package:castros_tech/**/*.dart"
       from: "package:castros_finance/**/*.dart"
       except: []
+    # Use cases do not know Firestore or the screens (docs/05-architecture.md).
+    application_no_firestore:
+      target: "package:castros_tech/application/**/*.dart"
+      from: "package:cloud_firestore/**/*.dart"
+      except: []
+    application_no_features:
+      target: "package:castros_tech/application/**/*.dart"
+      from: "package:castros_tech/features/**/*.dart"
+      except: []
+    application_no_data:
+      target: "package:castros_tech/application/**/*.dart"
+      from: "package:castros_tech/data/**/*.dart"
+      except: []
+    features_no_firestore:
+      target: "package:castros_tech/features/**/*.dart"
+      from: "package:cloud_firestore/**/*.dart"
+      except: []
+    features_no_data:
+      target: "package:castros_tech/features/**/*.dart"
+      from: "package:castros_tech/data/**/*.dart"
+      except: []
     # features/x never imports features/y (shared widgets live in app/widgets). Add a pair of
     # rules for each new feature.
-    home_not_settings:
-      target: "package:castros_tech/features/home/**/*.dart"
+    bench_not_clients:
+      target: "package:castros_tech/features/bench/**/*.dart"
+      from: "package:castros_tech/features/clients/**/*.dart"
+      except: []
+    bench_not_devices:
+      target: "package:castros_tech/features/bench/**/*.dart"
+      from: "package:castros_tech/features/devices/**/*.dart"
+      except: []
+    bench_not_more:
+      target: "package:castros_tech/features/bench/**/*.dart"
+      from: "package:castros_tech/features/more/**/*.dart"
+      except: []
+    bench_not_settings:
+      target: "package:castros_tech/features/bench/**/*.dart"
       from: "package:castros_tech/features/settings/**/*.dart"
       except: []
-    settings_not_home:
+    clients_not_bench:
+      target: "package:castros_tech/features/clients/**/*.dart"
+      from: "package:castros_tech/features/bench/**/*.dart"
+      except: []
+    clients_not_devices:
+      target: "package:castros_tech/features/clients/**/*.dart"
+      from: "package:castros_tech/features/devices/**/*.dart"
+      except: []
+    clients_not_more:
+      target: "package:castros_tech/features/clients/**/*.dart"
+      from: "package:castros_tech/features/more/**/*.dart"
+      except: []
+    clients_not_settings:
+      target: "package:castros_tech/features/clients/**/*.dart"
+      from: "package:castros_tech/features/settings/**/*.dart"
+      except: []
+    devices_not_bench:
+      target: "package:castros_tech/features/devices/**/*.dart"
+      from: "package:castros_tech/features/bench/**/*.dart"
+      except: []
+    devices_not_clients:
+      target: "package:castros_tech/features/devices/**/*.dart"
+      from: "package:castros_tech/features/clients/**/*.dart"
+      except: []
+    devices_not_more:
+      target: "package:castros_tech/features/devices/**/*.dart"
+      from: "package:castros_tech/features/more/**/*.dart"
+      except: []
+    devices_not_settings:
+      target: "package:castros_tech/features/devices/**/*.dart"
+      from: "package:castros_tech/features/settings/**/*.dart"
+      except: []
+    more_not_bench:
+      target: "package:castros_tech/features/more/**/*.dart"
+      from: "package:castros_tech/features/bench/**/*.dart"
+      except: []
+    more_not_clients:
+      target: "package:castros_tech/features/more/**/*.dart"
+      from: "package:castros_tech/features/clients/**/*.dart"
+      except: []
+    more_not_devices:
+      target: "package:castros_tech/features/more/**/*.dart"
+      from: "package:castros_tech/features/devices/**/*.dart"
+      except: []
+    more_not_settings:
+      target: "package:castros_tech/features/more/**/*.dart"
+      from: "package:castros_tech/features/settings/**/*.dart"
+      except: []
+    settings_not_bench:
       target: "package:castros_tech/features/settings/**/*.dart"
-      from: "package:castros_tech/features/home/**/*.dart"
+      from: "package:castros_tech/features/bench/**/*.dart"
+      except: []
+    settings_not_clients:
+      target: "package:castros_tech/features/settings/**/*.dart"
+      from: "package:castros_tech/features/clients/**/*.dart"
+      except: []
+    settings_not_devices:
+      target: "package:castros_tech/features/settings/**/*.dart"
+      from: "package:castros_tech/features/devices/**/*.dart"
+      except: []
+    settings_not_more:
+      target: "package:castros_tech/features/settings/**/*.dart"
+      from: "package:castros_tech/features/more/**/*.dart"
       except: []

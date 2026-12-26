@@ -466,6 +466,50 @@ Funcionalidade: Registar quem recomendou cada cliente
     Então a ficha do "Cliente A" mostra o agradecimento com a data
 ```
 
+## Funcionalidade: Clientes e equipamentos
+
+```gherkin
+# language: pt
+Funcionalidade: Registar clientes e equipamentos
+  Como dono
+  Quero encontrar ou criar um cliente em segundos, mesmo sem rede
+  Para a receção ser rápida e sem repetidos
+
+  Cenário: CLI-01 — telefone de Portugal e de outro país
+    Quando crio o "Cliente A" com o telefone "910 000 001"
+    Então fica guardado "+351910000001"
+    E a ficha mostra "WhatsApp" e "Ligar"
+    Quando crio o "Cliente B" com o telefone "600 000 001"
+    Então a app pede o indicativo do país e não guarda
+
+  Cenário: CLI-02 — cliente repetido
+    Dado o "Cliente A" com o telefone "+351910000001"
+    Quando crio outro cliente com o telefone "910000001"
+    Então aparece "Já existe: Cliente A", com "Abrir" e "Criar na mesma"
+    Quando toco em "Abrir"
+    Então vejo a ficha do "Cliente A" e nada foi criado
+
+  Cenário: CLI-03 — pesquisa
+    Dado o cliente "João A" com o telefone "+351910000001"
+    Então as pesquisas "joao" e "910 000" encontram-no
+
+  Cenário: CLI-04 — sem rede
+    Dado que estou em modo de avião
+    Quando crio um cliente e um equipamento e fecho a app
+    E a rede volta e abro a app
+    Então os dois estão no servidor, uma só vez
+
+  Cenário: CLI-05 — eliminar
+    Dado que o "Cliente A" recomendou o "Cliente B"
+    Quando tento eliminar o "Cliente A"
+    Então a app recusa e explica porquê
+    Quando elimino o "Cliente B", que nunca teve WO, e confirmo
+    Então o cliente e os equipamentos dele desaparecem de todos os aparelhos
+    E o registo de alterações não tem o nome dele
+    Quando estou sem rede
+    Então nenhum cliente nem equipamento pode ser eliminado
+```
+
 ## Funcionalidade: Site público
 
 ```gherkin

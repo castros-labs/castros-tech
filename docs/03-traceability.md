@@ -1,16 +1,16 @@
-# Matriz de rastreabilidade — Castro's Tech
+# Matriz de rastreabilidade — castro's tech
 
 > Tipos: **U** unitário (domínio) · **V** vetor partilhado · **W** widget · **I** integração (emulador) · **S** snapshot/golden (PDF) · **E** smoke E2E no Hub · **G** Gherkin · **M** manual. Cada RF tem pelo menos o caso `TC-TECH-NN`. A ordem segue os épicos (os IDs são estáveis).
 
 | US | RF | Resumo | Caso de teste | Tipo | Gherkin / vetor |
 |---|---|---|---|---|---|
-| US-TECH-01 | RF-TECH-01 | Cliente: nome (obrigatório), telefone (E.164, opcional), email (opcional), notas | TC-TECH-01 | I | — |
-| US-TECH-01 | RF-TECH-02 | Pesquisa normalizada (sem acentos nem maiúsculas) por nome ou telefone | TC-TECH-02 | U+I | — |
+| US-TECH-01 | RF-TECH-01 | Cliente: nome (obrigatório), telefone (E.164, opcional), email (opcional), notas | TC-TECH-01 | U+I+V+G | CLI-01, CLI-04, CLI-05, `phone-numbers.json` |
+| US-TECH-01 | RF-TECH-02 | Pesquisa normalizada (sem acentos nem maiúsculas) por nome ou telefone | TC-TECH-02 | U+I+G | CLI-02, CLI-03 |
 | US-TECH-01 | RF-TECH-03 | Atalhos de WhatsApp (wa.me/<número>) e chamada (tel:) na ficha do cliente e na WO. | TC-TECH-03 | W | — |
-| US-TECH-02 | RF-TECH-04 | Equipamento | TC-TECH-04 | I | — |
+| US-TECH-02 | RF-TECH-04 | Equipamento | TC-TECH-04 | I+G | CLI-05 |
 | US-TECH-02 | RF-TECH-05 | Histórico do equipamento e do cliente: lista de WOs (estado, datas, valor, resolução). | TC-TECH-05 | I | — |
 | US-TECH-29 | RF-TECH-87 | "Quem recomendou?" ao criar um cliente | TC-TECH-87 | W+I+G | REF-01, REF-02, REF-04 |
-| US-TECH-29 | RF-TECH-88 | Alterar o recomendador mais tarde (contadores e histórico) | TC-TECH-88 | U+V+G | REF-03, `tech-referrals.json` |
+| US-TECH-29 | RF-TECH-88 | Alterar o recomendador mais tarde (contagem e histórico) | TC-TECH-88 | U+V+G | REF-03, `tech-referrals.json` |
 | US-TECH-29 | RF-TECH-89 | Ranking de recomendadores, boca a boca e agradecimentos | TC-TECH-89 | U+V+G | REF-05, `tech-referrals.json` |
 | US-TECH-03 | RF-TECH-06 | Nova WO | TC-TECH-06 | W+I | — |
 | US-TECH-03 | RF-TECH-07 | Numeração | TC-TECH-07 | U+I | — |

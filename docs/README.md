@@ -1,4 +1,4 @@
-# Documentation — Castro's Tech
+# Documentation — castro's tech
 
 | # | Document | Language | Content |
 |---|---|---|---|

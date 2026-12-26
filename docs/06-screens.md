@@ -11,7 +11,6 @@ flowchart TB
     BEN["Bancada"]
     CLI["Clientes"]
     STK["Stock"]
-    CON["Consumíveis &<br/>Ferramentas"]
     MORE["Mais"]
   end
   FAB(("＋ Nova WO")) --> NEW["Receção wizard<br/>cliente (+ quem recomendou) → equipamento (+ código guardado) → problema/danos → fotos"]
@@ -28,6 +27,7 @@ flowchart TB
   WO --> T7["Histórico de estados"]
   CLI --> CD["Ficha do cliente<br/>WhatsApp · chamada · equipamentos · WOs · recomendado por · recomendações · agradecimentos"]
   STK --> SI["Artigo · movimentos · entrada de lote"]
+  MORE --> CON["Consumíveis &<br/>Ferramentas"]
   CON --> CT["Lista por mês · totais · registo de ferramentas"]
   WO --> T0["Orçamento<br/>custos · margens (interno) · ofertas · concorrência · total múltiplo de 5 € · enviar"]
   MORE --> DASH["Dashboard do hobby"]
@@ -36,6 +36,8 @@ flowchart TB
   MORE --> SET["Definições<br/>origens de dinheiro · métodos · alertas · garantia · condições · segurança · contador"]
   SET --> PB["Preços de referência<br/>Loja A · Loja B · histórico"]
 ```
+
+Five destinations: six do not fit on a phone with a large font. **Today the app has Bancada, Clientes and Mais** and opens on Clientes; Hoje and Stock join with their slices of R2, and Bancada says that the repairs come next.
 
 ## Screen inventory (app)
 
@@ -55,10 +57,11 @@ flowchart TB
 | WO · Fotos e vídeos | 4 photo kinds + "Vídeo de garantia" (record in app or pick, size, upload state "à espera de Wi-Fi"), local thumbnails | RF-TECH-34, 80 |
 | WO · Documentos | Generate intake / summary (with "Incluir diagnóstico"), versions, share, "desatualizado" badge | RF-TECH-35…39 |
 | Scanner | Camera, multi-part progress "2/3", preview → WO and phase → confirm | RF-TECH-42…47 |
-| Clientes | Search, list with last WO, client page with history, **"Recomendado por"** (Alterar, with history), "Recomendações: n", "Registar agradecimento" | RF-TECH-01…05, 87…89 |
+| Clientes | Search, list with last WO, client page with history, **"Recomendado por"** (Alterar, with history), "Recomendações: n", "Registar agradecimento"; "Eliminar cliente" in the menu | RF-TECH-01…05, 87…89 |
+| Equipamento | Category, client, SN/IMEI, notes, unlock code ("••••••" · Mostrar · Alterar · Apagar); "Eliminar equipamento" in the menu | RF-TECH-04, 74…77 |
 | Stock | Items, quantity, average cost, value, low-stock badge, "já contabilizado" units kept from cancelled WOs; lot entry; adjustments | RF-TECH-20…22, 71 |
 | Preços de referência | Price book: list by model and part type, last cost and client price, Loja A / Loja B prices with dates, filters (sem referência, desatualizados, acima da concorrência), entry detail with history chart, comparable toggle, merge | RF-TECH-68 |
-| Consumíveis & Ferramentas | Own tab: list by month, filter consumable/tool, totals, tools register, add/edit | RF-TECH-23, 67 |
+| Consumíveis & Ferramentas | In "Mais": list by month, filter consumable/tool, totals, tools register, add/edit | RF-TECH-23, 67 |
 | Dashboard | KPIs of [dashboards-alerts](04-domain/dashboards-alerts.md#kpis) | RF-TECH-51…52 |
 | Definições | Pricing (brackets, minimum, cap, rounding steps, default labour, competitor target brackets and ceiling gap, 20 € profit floor, reference shops, stale days, margin profiles), funding sources, method mapping, alert thresholds, default warranty, intake conditions text, biometric, `FLAG_SECURE`, WO counter start (onboarding only); vídeos só em Wi-Fi (on by default) | RF-TECH-24, 32, 59, 60, 62, 63, 65, 69, 80 |
 
