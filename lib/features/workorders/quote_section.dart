@@ -11,9 +11,8 @@ import '../../app/widgets/contact_buttons.dart';
 import '../../app/widgets/quote_views.dart';
 import '../../app/widgets/section_title.dart';
 import '../../domain/workorders/quote_rules.dart';
-import 'status_flow.dart';
 
-/// The quote of a work order and, once approved, its parts.
+/// The quote of a work order.
 class QuoteSection extends ConsumerWidget {
   const QuoteSection(this.order, {super.key});
 
@@ -27,17 +26,16 @@ class QuoteSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final TechWorkOrder(:quote, :quoteInternal, :quoteDraft, :previousQuote) = order.value;
-    final parts = [...QuoteRules.current(ref.watch(partsProvider(order.id)).value?.docs ?? const [])];
     // The first quote already is the next step of a diagnosis, at the top of the page.
     final canIssue =
         QuoteRules.canIssue(order.value) && (quote != null || order.value.status != TechWorkOrderStatus.diagnosing);
-    if (quote == null && !canIssue && parts.isEmpty) return const SizedBox.shrink();
+    if (quote == null && !canIssue) return const SizedBox.shrink();
     final isPending = QuoteRules.isPending(order.value);
     final phone = ref.watch(clientsProvider).value?.find(order.value.clientId)?.value.phoneE164;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionTitle('Orçamento e peças'),
+        const SectionTitle('Orçamento'),
         if (quote != null) ...[
           ClientQuoteView(quote),
           Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 8), child: Text(_dates(quote))),
@@ -56,7 +54,6 @@ class QuoteSection extends ConsumerWidget {
             clientParts: Money.sum(quote.lines.map((line) => line.clientUnitCents * line.quantity)),
             pricing: ref.watch(pricingProvider),
           ),
-        for (final part in parts) _PartTile(order, part),
         if (canIssue)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -87,36 +84,6 @@ class QuoteSection extends ConsumerWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-class _PartTile extends ConsumerWidget {
-  const _PartTile(this.order, this.part);
-
-  final Doc<TechWorkOrder> order;
-  final Doc<TechPart> part;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final TechPart(:description, :quantity, :receivedOn, :isDropped) = part.value;
-    final isMissing = QuoteRules.isMissing(part.value);
-    final isDone = order.value.deliveredOn != null || order.value.closure != null;
-    return ListTile(
-      leading: Icon(isMissing ? Icons.shopping_cart_outlined : Icons.inventory_2_outlined),
-      title: Text(quantity == 1 ? description : '$quantity × $description'),
-      subtitle: Text(
-        [
-          if (receivedOn != null) 'Cá desde ${PtFormat.date(receivedOn)}' else 'Por comprar',
-          if (isDropped ?? false) 'Ficou fora do orçamento: não é cobrada',
-        ].join('\n'),
-      ),
-      trailing: isDone
-          ? null
-          : TextButton(
-              onPressed: () => receivePart(context, ref, order, part.id, isHere: isMissing),
-              child: Text(isMissing ? 'Chegou' : 'Não chegou'),
-            ),
     );
   }
 }

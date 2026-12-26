@@ -1,0 +1,144 @@
+import 'package:castros_contracts/castros_contracts.dart';
+import 'package:castros_core/castros_core.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/providers.dart';
+import '../../app/strings.dart';
+import '../../app/widgets/date_field.dart';
+import '../../domain/parts/part_rules.dart';
+
+/// The day a part arrived: the supplier warranty starts on it (RF-TECH-18).
+class ArrivalDialog extends StatefulWidget {
+  const ArrivalDialog(this.part, {super.key});
+
+  final TechPart part;
+
+  @override
+  State<ArrivalDialog> createState() => _ArrivalDialogState();
+}
+
+class _ArrivalDialogState extends State<ArrivalDialog> {
+  LisbonDate _on = today();
+
+  @override
+  Widget build(BuildContext context) {
+    final until = PartRules.warrantyUntil(_on, widget.part.warranty);
+    return AlertDialog(
+      title: Text('Chegou: ${TechStrings.partName(widget.part)}'),
+      scrollable: true,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DateField(
+            label: 'Chegou a',
+            value: _on,
+            first: widget.part.orderedOn,
+            onChanged: (on) => setState(() => _on = on),
+          ),
+          Text(until == null ? 'Sem garantia do fornecedor.' : 'Garantia do fornecedor até ${PtFormat.date(until)}.'),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text(CoreStrings.cancel)),
+        FilledButton(onPressed: () => Navigator.pop(context, _on), child: const Text(TechStrings.save)),
+      ],
+    );
+  }
+}
+
+/// A part outside the quote: a fault found later, or one replaced in warranty.
+class ExtraPartDialog extends StatefulWidget {
+  const ExtraPartDialog(this.device, {super.key});
+
+  final TechDeviceSnapshot device;
+
+  @override
+  State<ExtraPartDialog> createState() => _ExtraPartDialogState();
+}
+
+class _ExtraPartDialogState extends State<ExtraPartDialog> {
+  final _form = GlobalKey<FormState>();
+  final _description = TextEditingController();
+  final _quantity = TextEditingController(text: '1');
+  TechPartType? _type;
+  Money? _cost;
+
+  @override
+  void dispose() {
+    _description.dispose();
+    _quantity.dispose();
+    super.dispose();
+  }
+
+  void _changeType(TechPartType? type) {
+    // A description still as proposed follows the type.
+    if (_description.text.trim().isEmpty || _description.text == TechStrings.partTypes[_type]) {
+      _description.text = type == TechPartType.other ? '' : TechStrings.partTypes[type] ?? '';
+    }
+    _type = type;
+  }
+
+  void _save() {
+    if (!_form.currentState!.validate()) return;
+    Navigator.pop<ExtraDraft>(context, (
+      type: _type!,
+      description: _description.text.trim(),
+      model: TechStrings.snapshotName(widget.device),
+      quantity: int.parse(_quantity.text),
+      unitCost: _cost!,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Adicionar peça'),
+    scrollable: true,
+    content: Form(
+      key: _form,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('Fica fora do orçamento: é um custo seu. Para a cobrar, emita um orçamento novo.'),
+          const SizedBox(height: 16),
+          DropdownButtonFormField<TechPartType>(
+            initialValue: _type,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Tipo de peça'),
+            items: [
+              for (final MapEntry(key: type, value: label) in TechStrings.partTypes.entries)
+                DropdownMenuItem(value: type, child: Text(label)),
+            ],
+            onChanged: _changeType,
+            validator: (type) => type == null ? 'Escolha o tipo.' : null,
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _description,
+            maxLength: 80,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(labelText: 'Descrição', counterText: ''),
+            validator: (text) => (text ?? '').trim().isEmpty ? TechStrings.required : null,
+          ),
+          const SizedBox(height: 12),
+          EuroField(label: 'Custo de cada uma', onChanged: (cost) => _cost = cost),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _quantity,
+            maxLength: 2,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: const InputDecoration(labelText: 'Quantidade', counterText: ''),
+            validator: (text) => (int.tryParse(text ?? '') ?? 0) < 1 ? 'Indique 1 ou mais.' : null,
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text(CoreStrings.cancel)),
+      FilledButton(onPressed: _save, child: const Text(TechStrings.save)),
+    ],
+  );
+}

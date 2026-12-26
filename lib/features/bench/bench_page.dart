@@ -11,6 +11,7 @@ import '../../app/routes.dart';
 import '../../app/strings.dart';
 import '../../app/widgets/device_icon.dart';
 import '../../app/widgets/work_order_tiles.dart';
+import '../../domain/parts/part_rules.dart';
 import '../../domain/payments/payment_rules.dart';
 import '../../domain/workorders/work_order_rules.dart';
 
@@ -44,7 +45,10 @@ class _BenchPageState extends ConsumerState<BenchPage> {
   /// Only what is still to be paid, whatever the tab (RF-TECH-51).
   bool _isReceivable = false;
 
-  bool get _isEverywhere => _isReceivable || _query.text.trim().isNotEmpty;
+  /// Only those with an order that is late, also one of a repair already finished (RF-TECH-85).
+  bool _isLate = false;
+
+  bool get _isEverywhere => _isReceivable || _isLate || _query.text.trim().isNotEmpty;
 
   @override
   void dispose() {
@@ -82,6 +86,7 @@ class _BenchPageState extends ConsumerState<BenchPage> {
           ...orders.docs.where(
             (order) =>
                 (!_isReceivable || PaymentRules.receivable(order.value) != null) &&
+                (!_isLate || PartRules.hasLateOrder(order.value, today())) &&
                 (_category == null || order.value.deviceSnapshot.category == _category) &&
                 WorkOrderRules.matches(order.value, _query.text, clientName: clientName(order.value)),
           ),
@@ -151,6 +156,19 @@ class _BenchPageState extends ConsumerState<BenchPage> {
                   ),
                 ),
               ),
+            if (_isLate)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: InputChip(
+                    avatar: const Icon(Icons.local_shipping_outlined),
+                    label: const Text('Encomendas atrasadas'),
+                    onDeleted: () => setState(() => _isLate = false),
+                    deleteButtonTooltipMessage: 'Todas as reparações',
+                  ),
+                ),
+              ),
             InvalidNotice(orders.invalid),
             Expanded(
               child: rows.isEmpty
@@ -169,7 +187,7 @@ class _BenchPageState extends ConsumerState<BenchPage> {
   );
 
   Widget _filter() => PopupMenuButton<DeviceCategory?>(
-    icon: Badge(isLabelVisible: _isReceivable || _category != null, child: const Icon(Icons.filter_list)),
+    icon: Badge(isLabelVisible: _isReceivable || _isLate || _category != null, child: const Icon(Icons.filter_list)),
     tooltip: 'Filtrar',
     onSelected: (category) => setState(() => _category = category == _category ? null : category),
     itemBuilder: (context) => [
@@ -177,6 +195,11 @@ class _BenchPageState extends ConsumerState<BenchPage> {
         onTap: () => setState(() => _isReceivable = !_isReceivable),
         checked: _isReceivable,
         child: const Text('Por receber'),
+      ),
+      CheckedPopupMenuItem(
+        onTap: () => setState(() => _isLate = !_isLate),
+        checked: _isLate,
+        child: const Text('Encomendas atrasadas'),
       ),
       const PopupMenuDivider(),
       for (final MapEntry(key: category, value: label) in TechStrings.categories.entries)

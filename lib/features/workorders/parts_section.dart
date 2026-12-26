@@ -1,0 +1,219 @@
+import 'package:castros_contracts/castros_contracts.dart';
+import 'package:castros_core/castros_core.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/providers.dart';
+import '../../app/strings.dart';
+import '../../app/widgets/contact_buttons.dart';
+import '../../app/widgets/section_title.dart';
+import '../../domain/bridge/bridge_rules.dart';
+import '../../domain/parts/part_rules.dart';
+import '../../domain/suppliers/supplier_rules.dart';
+import 'part_flow.dart';
+
+/// The parts of a work order, from the purchase to the installation (RF-TECH-16, 18, 82, 85).
+class PartsSection extends ConsumerWidget {
+  const PartsSection(this.order, {super.key});
+
+  final Doc<TechWorkOrder> order;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final parts = [...PartRules.current(ref.watch(partsProvider(order.id)).value?.docs ?? const [])];
+    final canAdd = PartRules.canAddExtra(order.value);
+    if (parts.isEmpty && !canAdd) return const SizedBox.shrink();
+    final toBuy = partsToBuy(parts);
+    // Listened to from here, so that a correction already knows what Finance did.
+    final events = parts.any((part) => part.value.bridgeEventId != null)
+        ? ref.watch(bridgeEventsProvider(order.id)).value
+        : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionTitle('Peças'),
+        for (final part in parts)
+          // One element of the screen reader each, with its own place.
+          Semantics(container: true, child: _PartTile(order, part, events?.find(part.value.bridgeEventId)?.value)),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              if (toBuy.isNotEmpty && canAdd && order.value.status != TechWorkOrderStatus.awaitingParts)
+                FilledButton.tonalIcon(
+                  onPressed: () => buyParts(context, ref, order.id, toBuy),
+                  icon: const Icon(Icons.shopping_cart_outlined),
+                  label: const Text('Encomendar peças'),
+                ),
+              if (canAdd)
+                OutlinedButton.icon(
+                  onPressed: () => addExtraPart(context, ref, order),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Adicionar peça'),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PartTile extends ConsumerWidget {
+  const _PartTile(this.order, this.part, this.event);
+
+  final Doc<TechWorkOrder> order;
+  final Doc<TechPart> part;
+  final BridgeEvent? event;
+
+  static const _icons = {
+    TechPartState.planned: Icons.shopping_cart_outlined,
+    TechPartState.ordered: Icons.local_shipping_outlined,
+    TechPartState.received: Icons.inventory_2_outlined,
+    TechPartState.installed: Icons.build_circle_outlined,
+  };
+
+  String get _state {
+    final TechPart(:state, :orderedOn, :receivedOn, :installedOn, :supplierName) = part.value;
+    return [
+      switch (state) {
+        TechPartState.planned => 'Pendente de compra',
+        TechPartState.ordered => 'Encomendada a ${PtFormat.date(orderedOn!)}',
+        TechPartState.received => 'Rececionada a ${PtFormat.date(receivedOn!)}',
+        TechPartState.installed => 'Instalada a ${PtFormat.date(installedOn!)}',
+      },
+      ?supplierName,
+    ].join(' · ');
+  }
+
+  /// "Prevista para 05/12/2026". A late one is bold, not only coloured.
+  TextSpan? _arrival(BuildContext context) {
+    final open = order.value.openOrders?[part.id];
+    if (part.value.state != TechPartState.ordered || open == null) return null;
+    final isLate = PartRules.isLate(open, today());
+    final expectedOn = open.expectedOn;
+    if (expectedOn == null && !isLate) return null;
+    final when = expectedOn == null
+        ? 'encomendada ${TechStrings.daysAgo(open.orderedOn.daysUntil(today()))}'
+        : 'prevista para ${PtFormat.date(expectedOn)}';
+    return TextSpan(
+      text: isLate ? '\nAtrasada: $when' : '\nP${when.substring(1)}',
+      style: isLate ? TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.w600) : null,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final TechPart(:state, :orderRef, :trackingNumber, :warranty, :warrantyUntil) = part.value;
+    final isHere = PartRules.isHere(part.value);
+    final tracking = state == TechPartState.ordered ? trackingNumber : null;
+    final link = SupplierRules.link(tracking);
+    final notes = [
+      if (state == TechPartState.ordered && orderRef != null) 'Encomenda $orderRef',
+      if (tracking != null && link == null) 'Tracking $tracking',
+      if (isHere && PartRules.isBought(part.value))
+        if (warrantyUntil != null)
+          today().isAfter(warrantyUntil)
+              ? 'Garantia do fornecedor terminou a ${PtFormat.date(warrantyUntil)}'
+              : 'Garantia do fornecedor até ${PtFormat.date(warrantyUntil)}'
+        else if (warranty == null)
+          'Sem garantia do fornecedor',
+      if (PartRules.isDropped(part.value)) 'Ficou fora do orçamento: não é cobrada',
+      if (part.value.isWarrantyWork ?? false)
+        'Usada em garantia: não é cobrada'
+      else if (PartRules.isExtra(part.value))
+        'Fora do orçamento: não é cobrada',
+      if (BridgeRules.isTold(part.value)) ?TechStrings.bridgeStatuses[event?.status],
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListTile(
+          leading: Icon(_icons[state]),
+          title: Text(TechStrings.partName(part.value)),
+          subtitle: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: _state),
+                ?_arrival(context),
+                for (final note in notes) TextSpan(text: '\n$note'),
+              ],
+            ),
+          ),
+          trailing: _menu(context, ref),
+        ),
+        if (state == TechPartState.ordered)
+          Padding(
+            // Aligned with the text of the tile.
+            padding: const EdgeInsetsDirectional.fromSTEB(56, 0, 16, 8),
+            child: Wrap(
+              spacing: 8,
+              children: [
+                FilledButton.tonal(
+                  onPressed: () => receivePart(context, ref, order.id, part),
+                  child: const Text('Chegou'),
+                ),
+                if (link != null)
+                  TextButton(onPressed: () => openOutside(context, link), child: const Text('Seguir encomenda'))
+                else if (tracking != null)
+                  TextButton(
+                    onPressed: () async {
+                      await Clipboard.setData(ClipboardData(text: tracking));
+                      if (context.mounted) showMessage(context, 'Tracking copiado');
+                    },
+                    child: const Text('Copiar tracking'),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget? _menu(BuildContext context, WidgetRef ref) {
+    final isBought = PartRules.isBought(part.value);
+    final state = part.value.state;
+    final isHere = PartRules.isHere(part.value);
+    final canBuy = !isBought && (isHere || PartRules.canAddExtra(order.value));
+    if (!isBought && !canBuy && !PartRules.canRemove(part.value)) return null;
+    return PopupMenuButton<void>(
+      tooltip: 'Opções da peça',
+      itemBuilder: (_) => [
+        if (canBuy)
+          PopupMenuItem(
+            onTap: () => buyParts(context, ref, order.id, [part]),
+            child: Text(isHere ? 'Registar compra' : 'Encomendar'),
+          ),
+        if (isBought) ...[
+          PopupMenuItem(
+            onTap: () => correctPurchase(context, ref, order.id, part),
+            child: const Text('Corrigir compra'),
+          ),
+          PopupMenuItem(
+            onTap: () => cancelPurchase(context, ref, order.id, part),
+            child: Text(isHere ? 'Anular compra' : 'Anular encomenda'),
+          ),
+        ],
+        if (state == TechPartState.received)
+          PopupMenuItem(
+            onTap: () => putPartBack(context, ref, order.id, part.id),
+            child: const Text('Afinal não chegou'),
+          ),
+        if (isHere)
+          PopupMenuItem(
+            onTap: () =>
+                setPartInstalled(context, ref, order.id, part.id, isInstalled: state != TechPartState.installed),
+            child: Text(state == TechPartState.installed ? 'Não foi instalada' : 'Foi instalada'),
+          ),
+        if (PartRules.canRemove(part.value))
+          PopupMenuItem(
+            onTap: () => removePart(context, ref, order.id, part.id),
+            child: const Text('Tirar da reparação'),
+          ),
+      ],
+    );
+  }
+}

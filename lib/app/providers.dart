@@ -11,11 +11,14 @@ import '../application/clients/client_actions.dart';
 import '../application/clients/client_repository.dart';
 import '../application/devices/device_actions.dart';
 import '../application/devices/device_repository.dart';
+import '../application/parts/part_actions.dart';
 import '../application/payments/payment_actions.dart';
 import '../application/price_book/price_book_actions.dart';
 import '../application/price_book/price_book_repository.dart';
 import '../application/quotes/quote_actions.dart';
 import '../application/settings/settings_repository.dart';
+import '../application/suppliers/supplier_actions.dart';
+import '../application/suppliers/supplier_repository.dart';
 import '../application/workorders/intake_actions.dart';
 import '../application/workorders/numbering.dart';
 import '../application/workorders/work_order_actions.dart';
@@ -24,6 +27,7 @@ import '../data/firestore/firestore_client_repository.dart';
 import '../data/firestore/firestore_device_repository.dart';
 import '../data/firestore/firestore_price_book_repository.dart';
 import '../data/firestore/firestore_settings_repository.dart';
+import '../data/firestore/firestore_supplier_repository.dart';
 import '../data/firestore/firestore_work_order_repository.dart';
 import '../data/firestore/tech_store.dart';
 import '../domain/payments/funding_rules.dart';
@@ -47,6 +51,9 @@ final _workOrderRepositoryProvider = Provider<WorkOrderRepository>(
 );
 final _priceBookRepositoryProvider = Provider<PriceBookRepository>(
   (ref) => FirestorePriceBookRepository(ref.watch(_storeProvider)),
+);
+final _supplierRepositoryProvider = Provider<SupplierRepository>(
+  (ref) => FirestoreSupplierRepository(ref.watch(_storeProvider)),
 );
 final _settingsRepositoryProvider = Provider<SettingsRepository>(
   (ref) => FirestoreSettingsRepository(ref.watch(_storeProvider)),
@@ -78,6 +85,12 @@ final quoteActionsProvider = Provider<QuoteActions>(
 final paymentActionsProvider = Provider<PaymentActions>(
   (ref) => PaymentActions(ref.watch(_workOrderRepositoryProvider), _now, Random()),
 );
+final partActionsProvider = Provider<PartActions>(
+  (ref) => PartActions(ref.watch(_workOrderRepositoryProvider), _now, today),
+);
+final supplierActionsProvider = Provider<SupplierActions>(
+  (ref) => SupplierActions(ref.watch(_supplierRepositoryProvider)),
+);
 final priceBookActionsProvider = Provider<PriceBookActions>(
   (ref) => PriceBookActions(ref.watch(_priceBookRepositoryProvider), today),
 );
@@ -92,12 +105,16 @@ final workOrdersProvider = StreamProvider<DocList<TechWorkOrder>>(
   (ref) => _perSession(ref, _workOrderRepositoryProvider, (r) => r.watchWorkOrders()),
 );
 
+final suppliersProvider = StreamProvider<DocList<TechSupplier>>(
+  (ref) => _perSession(ref, _supplierRepositoryProvider, (r) => r.watchSuppliers()),
+);
+
 /// Parts of one work order, while its page is open.
 final partsProvider = StreamProvider.autoDispose.family<DocList<TechPart>, String>(
   (ref, orderId) => _perSession(ref, _workOrderRepositoryProvider, (r) => r.watchParts(orderId)),
 );
 
-/// What castros-finance did with the payments of one work order, while its page is open.
+/// What castros-finance did with the payments and purchases of one work order, while its page is open.
 final bridgeEventsProvider = StreamProvider.autoDispose.family<DocList<BridgeEvent>, String>(
   (ref, orderId) => _perSession(ref, _workOrderRepositoryProvider, (r) => r.watchEvents(orderId)),
 );
@@ -151,7 +168,7 @@ final writeErrorsProvider = StreamProvider<String>(
       .writeErrors
       .map(
         (code) =>
-            code == FirestoreWorkOrderRepository.paymentRefused ? TechStrings.paymentRefused : CoreStrings.writeRefused,
+            code == FirestoreWorkOrderRepository.eventRefused ? TechStrings.eventRefused : CoreStrings.writeRefused,
       ),
 );
 

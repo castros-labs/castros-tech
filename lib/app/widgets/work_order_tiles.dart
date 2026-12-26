@@ -2,14 +2,15 @@ import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/castros_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/parts/part_rules.dart';
 import '../../domain/payments/payment_rules.dart';
 import '../../domain/workorders/work_order_rules.dart';
 import '../providers.dart';
 import '../strings.dart';
 import 'device_icon.dart';
 
-/// "parada há 16 dias" and "pronta há 8 dias" (RF-TECH-53, 54), or how long it has been in its state.
-/// The two warnings are bold, not only coloured.
+/// "encomenda atrasada", "parada há 16 dias" or "pronta há 8 dias" (RF-TECH-53, 54, 85), or how long
+/// it has been in its state. The warnings are bold, not only coloured.
 class StateAge extends StatelessWidget {
   const StateAge(this.order, {super.key, this.prefix = ''});
 
@@ -20,7 +21,9 @@ class StateAge extends StatelessWidget {
   Widget build(BuildContext context) {
     final day = today();
     final ago = TechStrings.daysAgo(WorkOrderRules.daysInState(order, day));
-    final warning = WorkOrderRules.isStalled(order, day)
+    final warning = PartRules.hasLateOrder(order, day)
+        ? 'encomenda atrasada'
+        : WorkOrderRules.isStalled(order, day)
         ? 'parada $ago'
         : WorkOrderRules.isWaitingPickUp(order, day)
         ? 'pronta $ago'

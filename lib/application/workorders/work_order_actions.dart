@@ -1,6 +1,7 @@
 import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/doc.dart';
 
+import '../../domain/parts/part_rules.dart';
 import '../../domain/payments/payment_rules.dart';
 import '../../domain/refusal.dart';
 import '../../domain/workorders/quote_rules.dart';
@@ -31,14 +32,22 @@ final class WorkOrderActions {
   final LisbonDate Function() _today;
 
   /// What it did, for [undo]. Going back to "Aguarda Aprovação" also takes back the approval, and
-  /// [parts] are the ones of the work order.
-  QuoteOutcome changeStatus(Doc<TechWorkOrder> order, StatusChange change, {Iterable<Doc<TechPart>> parts = const []}) {
+  /// a repair that is ready has the parts that were here installed. [parts] are the ones of the
+  /// work order.
+  WorkOrderOutcome changeStatus(
+    Doc<TechWorkOrder> order,
+    StatusChange change, {
+    Iterable<Doc<TechPart>> parts = const [],
+  }) {
     final at = _now();
     final changed = WorkOrderRules.apply(order.value, change, at: at, today: _today());
     var outcome = (order: changed, parts: const <PartEdit>[]);
     if (change.to == WoStatus.awaitingApproval && QuoteRules.isApproved(changed)) {
       QuoteActions.checkKnown(order.value, parts);
       outcome = QuoteRules.takeBackApproval(changed, parts, at: at);
+    }
+    if (WorkOrderRules.finishesRepair(order.value.status, change.to)) {
+      outcome = (order: changed, parts: PartRules.installAll(parts, change.deliveredOn ?? _today()));
     }
     _repository.update(
       order,
@@ -51,7 +60,7 @@ final class WorkOrderActions {
 
   /// Takes back the change that turned [before] into [after]. [current] is the one stored now: when
   /// its state changed again meanwhile, nothing is undone.
-  void undo(Doc<TechWorkOrder>? current, {required TechWorkOrder before, required QuoteOutcome outcome}) {
+  void undo(Doc<TechWorkOrder>? current, {required TechWorkOrder before, required WorkOrderOutcome outcome}) {
     final after = outcome.order;
     if (current == null ||
         current.value.status != after.status ||
@@ -59,7 +68,13 @@ final class WorkOrderActions {
         current.value.lastStatusChangeAt != after.lastStatusChangeAt) {
       throw const RefusedException(Refusal.workOrderChanged);
     }
-    // Only what the change wrote: the rest may have been edited since, and payments recorded.
+    // Only what the change wrote: the rest may have been edited since, and payments or purchases
+    // recorded.
+    final parts = [
+      for (final (:id, before: old, after: changed) in outcome.parts)
+        (id: id, before: changed, after: old ?? changed.copyWith(deletedAt: _now())),
+    ];
+    bool isUntouched(Money Function(TechWorkOrder order) cost) => cost(current.value) == cost(after);
     final restored = current.value.copyWith(
       status: before.status,
       statusHistory: before.statusHistory,
@@ -69,9 +84,13 @@ final class WorkOrderActions {
       quoteInternal: before.quoteInternal,
       quoteDraft: before.quoteDraft,
       previousQuote: before.previousQuote,
-      partsCostCents: before.partsCostCents,
+      partsCostCents: isUntouched((order) => order.partsCostCents)
+          ? before.partsCostCents
+          : current.value.partsCostCents,
       partsClientCents: before.partsClientCents,
-      shippingCostCents: before.shippingCostCents,
+      shippingCostCents: isUntouched((order) => order.shippingCostCents)
+          ? before.shippingCostCents
+          : current.value.shippingCostCents,
       shippingClientCents: before.shippingClientCents,
       finalPriceCents: before.finalPriceCents,
       laborCents: before.laborCents,
@@ -83,12 +102,9 @@ final class WorkOrderActions {
     );
     _repository.update(
       current,
-      PaymentRules.withSummary(restored),
+      PartRules.withOpenOrders(PaymentRules.withSummary(restored), parts),
       history: (add: null, remove: after.statusHistory.last),
-      parts: [
-        for (final (:id, before: old, after: changed) in outcome.parts)
-          (id: id, before: changed, after: old ?? changed.copyWith(deletedAt: _now())),
-      ],
+      parts: parts,
     );
   }
 

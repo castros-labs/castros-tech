@@ -23,7 +23,7 @@ class ReviewPage extends StatefulWidget {
   /// It replaces one the client had accepted.
   final bool needsReason;
 
-  /// Parts that already arrived and are not in this quote.
+  /// Parts already bought, or here, that are not in this quote.
   final List<String> leftOut;
 
   @override
@@ -75,7 +75,7 @@ class _ReviewPageState extends State<ReviewPage> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: Text(
-                'Já chegou e não está neste orçamento: ${widget.leftOut.join(', ')}. '
+                'Já foi comprado ou já chegou, e não está neste orçamento: ${widget.leftOut.join(', ')}. '
                 'Se o cliente aprovar, fica na reparação sem ser cobrado.',
               ),
             ),

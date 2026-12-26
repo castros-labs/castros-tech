@@ -1,6 +1,7 @@
 import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/doc.dart';
 
+import '../../domain/parts/part_rules.dart';
 import '../../domain/price_book/price_book_rules.dart';
 import '../../domain/pricing/pricing.dart';
 import '../../domain/refusal.dart';
@@ -26,7 +27,7 @@ final class QuoteActions {
   }
 
   /// Writes the quote, the new state and what the price book learns, all together.
-  QuoteOutcome send(
+  WorkOrderOutcome send(
     Doc<TechWorkOrder> order,
     PricedQuote priced,
     TechQuoteChannel channel, {
@@ -44,7 +45,7 @@ final class QuoteActions {
     return (order: after, parts: const []);
   }
 
-  QuoteOutcome approve(
+  WorkOrderOutcome approve(
     Doc<TechWorkOrder> order,
     Iterable<Doc<TechPart>> parts, {
     required LisbonDate on,
@@ -54,13 +55,10 @@ final class QuoteActions {
     return _write(order, QuoteRules.approve(order.value, parts, on: on, at: _now(), to: to));
   }
 
-  QuoteOutcome putBack(Doc<TechWorkOrder> order) =>
+  WorkOrderOutcome putBack(Doc<TechWorkOrder> order) =>
       _write(order, (order: QuoteRules.putBack(order.value, at: _now()), parts: const []));
 
-  QuoteOutcome receive(Doc<TechWorkOrder> order, Iterable<Doc<TechPart>> parts, String id, {required bool isHere}) =>
-      _write(order, QuoteRules.receive(order.value, parts, id, isHere: isHere, on: _today(), at: _now()));
-
-  QuoteOutcome _write(Doc<TechWorkOrder> order, QuoteOutcome outcome, {List<PriceBookWrite> book = const []}) {
+  WorkOrderOutcome _write(Doc<TechWorkOrder> order, WorkOrderOutcome outcome, {List<PriceBookWrite> book = const []}) {
     final isNewState = outcome.order.lastStatusChangeAt != order.value.lastStatusChangeAt;
     _repository.update(
       order,

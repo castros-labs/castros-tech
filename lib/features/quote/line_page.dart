@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../app/strings.dart';
+import '../../app/widgets/form_fields_view.dart';
 import '../../app/widgets/section_title.dart';
 import '../../app/widgets/shop_price_field.dart';
 import '../../domain/price_book/price_book_rules.dart';
@@ -27,7 +28,14 @@ final class LineRemoved extends LineResult {
 
 /// One part of the quote: what it is, what it costs, its margin and what the shops charge.
 class LinePage extends ConsumerStatefulWidget {
-  const LinePage({super.key, this.line, required this.newId, required this.others, required this.device});
+  const LinePage({
+    super.key,
+    this.line,
+    required this.newId,
+    required this.others,
+    required this.device,
+    this.purchased,
+  });
 
   final TechQuoteLineInput? line;
   final String newId;
@@ -35,6 +43,9 @@ class LinePage extends ConsumerStatefulWidget {
   /// The other lines: a gift can choose which one carries its cost.
   final List<TechQuoteLineInput> others;
   final TechDeviceSnapshot device;
+
+  /// Bought for an earlier quote: its cost and its quantity are the ones of the purchase.
+  final TechPart? purchased;
 
   @override
   ConsumerState<LinePage> createState() => _LinePageState();
@@ -132,6 +143,13 @@ class _LinePageState extends ConsumerState<LinePage> {
     _marginVersion++;
   });
 
+  String? _validateQuantity(String? text) {
+    final quantity = int.tryParse(text ?? '') ?? 0;
+    if (quantity < 1) return 'Indique 1 ou mais.';
+    final bought = widget.purchased?.quantity;
+    return bought == null || bought == quantity ? null : 'Já comprou $bought. Para mais, junte outra peça.';
+  }
+
   void _save() {
     if (!_form.currentState!.validate()) return;
     Navigator.pop<LineResult>(
@@ -185,7 +203,7 @@ class _LinePageState extends ConsumerState<LinePage> {
       onAction: _save,
       child: Form(
         key: _form,
-        child: ListView(
+        child: FormFieldsView(
           padding: const EdgeInsets.only(bottom: 24),
           children: [
             if (suggestions.isNotEmpty) ...[
@@ -244,13 +262,16 @@ class _LinePageState extends ConsumerState<LinePage> {
                     validator: (text) => (text ?? '').trim().isEmpty ? TechStrings.required : null,
                   ),
                   const SizedBox(height: 12),
-                  EuroField(
-                    key: ValueKey(('cost', _version)),
-                    label: 'Custo de cada uma',
-                    helperText: 'Só para si. Trazida pelo cliente: 0.',
-                    initialValue: cost,
-                    onChanged: _changeCost,
-                  ),
+                  if (widget.purchased == null)
+                    EuroField(
+                      key: ValueKey(('cost', _version)),
+                      label: 'Custo de cada uma',
+                      helperText: 'Só para si. Trazida pelo cliente: 0.',
+                      initialValue: cost,
+                      onChanged: _changeCost,
+                    )
+                  else
+                    const Text('Já foi comprada: o custo é o da compra. Corrige-se na reparação.'),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _quantity,
@@ -258,17 +279,18 @@ class _LinePageState extends ConsumerState<LinePage> {
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     decoration: const InputDecoration(labelText: 'Quantidade', counterText: ''),
-                    validator: (text) => (int.tryParse(text ?? '') ?? 0) < 1 ? 'Indique 1 ou mais.' : null,
+                    validator: _validateQuantity,
                   ),
                 ],
               ),
             ),
-            SwitchListTile(
-              title: const Text('Já a tenho'),
-              subtitle: const Text('Não é preciso comprar'),
-              value: _isInHand,
-              onChanged: (isInHand) => setState(() => _isInHand = isInHand),
-            ),
+            if (widget.purchased == null)
+              SwitchListTile(
+                title: const Text('Já a tenho'),
+                subtitle: const Text('Não é preciso comprar'),
+                value: _isInHand,
+                onChanged: (isInHand) => setState(() => _isInHand = isInHand),
+              ),
             SwitchListTile(
               title: const Text('Oferta'),
               subtitle: const Text('O cliente vê "Oferta · 0 €"'),

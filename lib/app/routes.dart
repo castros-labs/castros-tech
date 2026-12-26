@@ -25,6 +25,10 @@ abstract final class Routes {
   static String editWorkOrder(String id) => '/reparacoes/editar/$id';
   static String quote(String id) => '/reparacoes/orcamento/$id';
 
+  static const suppliers = '/fornecedores';
+  static const newSupplier = '/fornecedores/novo';
+  static String supplier(String id) => '/fornecedores/ver/$id';
+
   static const priceBook = '/precos';
   static String price(String id) => Uri(path: '$priceBook/ver', queryParameters: {'peca': id}).toString();
   static const pricing = '/definicoes/orcamentos';

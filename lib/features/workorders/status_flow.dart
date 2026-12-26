@@ -12,9 +12,9 @@ import '../../app/strings.dart';
 import '../../app/widgets/feedback.dart';
 import '../../app/widgets/stored_code.dart';
 import '../../app/widgets/work_order_undo.dart';
+import '../../domain/parts/part_rules.dart';
 import '../../domain/payments/payment_rules.dart';
 import '../../domain/refusal.dart';
-import '../../domain/workorders/quote_rules.dart';
 import '../../domain/workorders/work_order_rules.dart';
 import 'payment_flow.dart';
 import 'status_dialogs.dart';
@@ -107,20 +107,6 @@ Future<void> declineQuote(BuildContext context, WidgetRef ref, Doc<TechWorkOrder
   await _run(context, ref, order, (current, _) => ref.read(workOrderActionsProvider).changeStatus(current, change));
 }
 
-/// A part arrived, or did not after all.
-Future<void> receivePart(
-  BuildContext context,
-  WidgetRef ref,
-  Doc<TechWorkOrder> order,
-  String partId, {
-  required bool isHere,
-}) => _run(
-  context,
-  ref,
-  order,
-  (current, parts) => ref.read(quoteActionsProvider).receive(current, parts, partId, isHere: isHere),
-);
-
 Future<StatusChange?> _askClosure(BuildContext context, TechWorkOrder order, {TechClosureReason? reason}) =>
     showDialog<StatusChange>(
       context: context,
@@ -132,10 +118,10 @@ Future<bool> _run(
   BuildContext context,
   WidgetRef ref,
   Doc<TechWorkOrder> asked,
-  QuoteOutcome Function(Doc<TechWorkOrder> current, List<Doc<TechPart>> parts) change,
+  WorkOrderOutcome Function(Doc<TechWorkOrder> current, List<Doc<TechPart>> parts) change,
 ) async {
   final current = ref.read(workOrdersProvider).value?.find(asked.id);
-  late final QuoteOutcome outcome;
+  late final WorkOrderOutcome outcome;
   final done = await attempt(context, () async {
     if (current == null || current.value.status != asked.value.status || current.value.quote != asked.value.quote) {
       throw const RefusedException(Refusal.workOrderChanged);

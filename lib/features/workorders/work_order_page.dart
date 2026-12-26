@@ -18,6 +18,8 @@ import '../../app/widgets/unlock_code_card.dart';
 import '../../app/widgets/work_order_tiles.dart';
 import '../../domain/workorders/work_order_rules.dart';
 import '../../domain/workorders/quote_rules.dart';
+import 'part_flow.dart';
+import 'parts_section.dart';
 import 'payment_section.dart';
 import 'quote_section.dart';
 import 'status_flow.dart';
@@ -91,6 +93,7 @@ class _WorkOrderPageState extends ConsumerState<WorkOrderPage> {
             _Client(order.value),
             _Device(order),
             QuoteSection(order),
+            PartsSection(order),
             PaymentSection(order),
             _Work(order.value),
             _History(order.value),
@@ -158,6 +161,10 @@ class _State extends ConsumerWidget {
     final next = WorkOrderRules.next(value);
     final isPending = status == WoStatus.awaitingApproval && QuoteRules.isPending(value);
     final phone = ref.watch(clientsProvider).value?.find(value.clientId)?.value.phoneE164;
+    // What is missing before the usual next step.
+    final toBuy = status == WoStatus.awaitingParts
+        ? partsToBuy(ref.watch(partsProvider(order.id)).value?.docs ?? const [])
+        : const <Doc<TechPart>>[];
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Column(
@@ -183,7 +190,12 @@ class _State extends ConsumerWidget {
                   onPressed: () => declineQuote(context, ref, order),
                   child: const Text('Cliente recusou'),
                 ),
-              ] else if (next != null)
+              ] else if (toBuy.isNotEmpty)
+                FilledButton(
+                  onPressed: () => buyParts(context, ref, order.id, toBuy),
+                  child: const Text('Encomendar peças'),
+                )
+              else if (next != null)
                 FilledButton(onPressed: () => changeStatus(context, ref, order, next), child: Text(_action(next))),
               if (status == WoStatus.closed)
                 FilledButton(

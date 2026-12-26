@@ -23,11 +23,15 @@ abstract final class TechStrings {
     Refusal.workOrderInProgress => 'Esta reparação já avançou e não pode ser eliminada. Conclua-a como cancelada.',
     Refusal.numberingStarted => 'A numeração já começou e não pode ser alterada.',
     Refusal.refundTooHigh => 'O cliente ficaria com mais dinheiro devolvido do que pagou.',
+    Refusal.hasPurchases => 'Esta reparação tem peças compradas. Anule primeiro as compras.',
+    Refusal.orderedQuantity =>
+      'Uma peça deste orçamento já foi comprada noutra quantidade. Para comprar mais, junte outra linha.',
+    Refusal.supplierExists => 'Já existe um fornecedor com esse nome.',
     Refusal.hasPayments => 'Esta reparação tem dinheiro registado. Anule primeiro os movimentos.',
   };
 
   /// The rules refused it whole: the event had been confirmed while this phone was offline.
-  static const paymentRefused =
+  static const eventRefused =
       'O movimento não foi alterado: a Finance já o tinha tratado. Abra-o e corrija-o outra vez.';
 
   static const paymentKinds = {
@@ -172,6 +176,18 @@ abstract final class TechStrings {
     TechPartType.fan: 'Ventoinha',
     TechPartType.accessory: 'Acessório',
     TechPartType.other: 'Outro',
+  };
+
+  /// "2 × Ecrã".
+  static String partName(TechPart part) =>
+      part.quantity == 1 ? part.description : '${part.quantity} × ${part.description}';
+
+  /// "Garantia de 12 meses".
+  static String supplierWarranty(TechSupplierWarranty? warranty) => switch (warranty) {
+    null => 'Sem garantia',
+    TechSupplierWarranty(unit: TechWarrantyUnit.months, :final value) =>
+      'Garantia de ${value == 1 ? '1 mês' : '$value meses'}',
+    TechSupplierWarranty(:final value) => 'Garantia de ${value == 1 ? '1 dia' : '$value dias'}',
   };
 
   static const totalNotMultipleOf5 = 'O total tem de ser múltiplo de 5 €';

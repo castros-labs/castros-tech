@@ -11,6 +11,9 @@ enum Refusal {
   numberingStarted,
   refundTooHigh,
   hasPayments,
+  hasPurchases,
+  orderedQuantity,
+  supplierExists,
 }
 
 final class RefusedException implements Exception {
