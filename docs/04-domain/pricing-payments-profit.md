@@ -212,6 +212,23 @@ The loss is stored in `closure.lossCents`, shown on the WO and the bench card as
 | `payment` | + amount | `wo-{id}-pay-{n}`, `in` |
 | `refund` | − amount | `wo-{id}-pay-{n}`, `out` |
 
+Payments live **inside the WO**, in the map `payments` (id → payment). What was paid, what is due and the state are always added up from it; `payment` is only the summary when the WO was last written. So a write sent twice changes nothing, two phones that record different payments keep both, and no counter can drift. The id is made of digits only (milliseconds and three random digits) and is the first `n` of its event, so two phones without a connection never choose the same one.
+
+- **Overpaid**: warned and accepted. The WO is paid and the profit does not change.
+- **Refund, correction or annulment** that would leave the client with more money back than was paid: refused.
+- **Annulled** (`annulledAt`): stays in the list and no longer counts.
+- **Deposit or payment**: what comes in before the repair is ready is proposed as a deposit.
+
+**What each change does to the bridge** (vectors: `tech-payments.json`):
+
+| Change | Event `pending` | Event `confirmed` or `dismissed` |
+|---|---|---|
+| Amount, date, method with another source, or in ↔ out | The same event with the new values | Reversal `{event}-rev-1` + new event with the next `n` |
+| Annulled | The same event, `dismissed` | Reversal only |
+| Only the kind (deposit ↔ payment), or a method with the same source | Nothing | Nothing |
+
+The reversal is a transaction on the server: it needs a connection, and two phones cannot both reverse. If Finance confirms while a phone without a connection rewrites the event, the rules refuse the WO and the event together and the app explains it.
+
 **Method → funding key** (Tech settings): Numerário → `cash`; MB Way → `checking`; Transferência → `checking`.
 
 ```

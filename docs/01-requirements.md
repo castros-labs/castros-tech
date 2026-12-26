@@ -195,9 +195,9 @@
 
 | RF | Descrição | Critérios de aceitação |
 |---|---|---|
-| **RF-TECH-25** | **Pagamento**: tipo (`Sinal`, `Pagamento`, `Reembolso`), valor, método (`Numerário`, `MB Way`, `Transferência`), data. A origem/destino do dinheiro (`fundingKey`) vem do método (configurável). | • Um sinal pode ser registado antes de haver valor final. |
-| **RF-TECH-26** | **Estado do pagamento**: `Por pagar` · `Parcial / Sinal` · `Pago`; numa WO concluída por cancelamento: `Sem valor a cobrar` ou `Sinal por devolver`. Regras de `paymentStatus` em `tech-pricing.json`. **Valor em dívida** = total − pago. | • Total 70 €, sinal 20 € + 30 € → Parcial, faltam 20 €. |
-| **RF-TECH-27** | **Reembolso** (ex.: devolução do sinal numa WO concluída por cancelamento) reduz o pago e gera um evento `out` na ponte. | • Sinal de 20,00 € reembolsado → "Sem valor a cobrar" e o alerta desaparece. |
+| **RF-TECH-25** | **Pagamento**: tipo (`Sinal`, `Pagamento`, `Reembolso`), valor, método (`Numerário`, `MB Way`, `Transferência`), data. A origem/destino do dinheiro (`fundingKey`) vem do método (configurável). | • Um sinal pode ser registado antes de haver valor final.<br>• Ao entregar com dinheiro em falta, a app abre o registo do pagamento, que pode ficar para depois.<br>• Um pagamento acima do valor em falta é aceite, com aviso.<br>• **Anular** em vez de apagar: o movimento fica riscado na lista e deixa de contar.<br>• Uma WO com movimentos por anular não pode ser eliminada. |
+| **RF-TECH-26** | **Estado do pagamento**: `Por pagar` · `Parcial / Sinal` · `Pago`; numa WO concluída por cancelamento: `Sem valor a cobrar` ou `Sinal por devolver`. Regras de `paymentStatus` em `tech-pricing.json`. **Valor em dívida** = total − pago. | • Total 70 €, sinal 20 € + 30 € → Parcial, faltam 20 €.<br>• Calculado sempre a partir dos movimentos da WO, nunca de um total guardado. |
+| **RF-TECH-27** | **Reembolso** (ex.: devolução do sinal numa WO concluída por cancelamento) reduz o pago e gera um evento `out` na ponte. | • Sinal de 20,00 € reembolsado → "Sem valor a cobrar" e o alerta desaparece.<br>• Ao cancelar uma WO com dinheiro recebido, a app propõe o reembolso.<br>• Nunca se devolve mais do que o cliente pagou. |
 
 ### US-TECH-13 — Lucro real do hobby · `M` · R2
 
@@ -217,9 +217,9 @@
 
 | RF | Descrição | Critérios de aceitação |
 |---|---|---|
-| **RF-TECH-31** | Gera eventos `bridge/main/events` com ID determinístico para: pagamentos/sinais/reembolsos de WO, peças compradas, portes de devolução e reembolsos de fornecedores numa WO cancelada (`wo-{id}-ret-{n}` / `wo-{id}-rfd-{n}`), lotes de stock e consumíveis/ferramentas (RF-HUB-19). A descrição é genérica (`"WO-0042 · pagamento"`), sem nomes de clientes. | • Repetir a gravação offline não duplica eventos. |
-| **RF-TECH-32** | **Origens de dinheiro** (`fundingSources`) configuráveis nas definições da Tech (ex.: `cash` "Numerário", `checking` "Conta à ordem", `cardA` "Cartão A"), e um mapa **método de pagamento → origem** (Numerário → `cash`; MB Way e Transferência → `checking`). | • A Tech nunca lê contas da Finance; só conhece as chaves. |
-| **RF-TECH-33** | Alterar ou anular um movimento cujo evento já foi **confirmado** gera um **estorno** (`-rev-k`) e, se for o caso, um novo evento (RF-HUB-21). Movimentos com evento `pending` reescrevem o mesmo evento. | • Gherkin no fluxo da ponte (castros-hub). |
+| **RF-TECH-31** | Gera eventos `bridge/main/events` com ID determinístico para: pagamentos/sinais/reembolsos de WO, peças compradas, portes de devolução e reembolsos de fornecedores numa WO cancelada (`wo-{id}-ret-{n}` / `wo-{id}-rfd-{n}`), lotes de stock e consumíveis/ferramentas (RF-HUB-19). A descrição é genérica (`"WO-0042 · pagamento"`), sem nomes de clientes. | • Repetir a gravação offline não duplica eventos.<br>• Dois telemóveis sem rede nunca escolhem o mesmo ID. |
+| **RF-TECH-32** | **Origens de dinheiro** (`fundingSources`) configuráveis nas definições da Tech (ex.: `cash` "Numerário", `checking` "Conta à ordem", `cardA` "Cartão A"), e um mapa **método de pagamento → origem** (Numerário → `cash`; MB Way e Transferência → `checking`). | • A Tech nunca lê contas da Finance; só conhece as chaves.<br>• Uma origem já usada pode mudar de nome, mas não pode ser removida. |
+| **RF-TECH-33** | Alterar ou anular um movimento cujo evento já foi **confirmado** gera um **estorno** (`-rev-k`) e, se for o caso, um novo evento (RF-HUB-21). Movimentos com evento `pending` reescrevem o mesmo evento. | • Mudar só o tipo de `Sinal` para `Pagamento` não mexe na ponte.<br>• Anular com o evento `pending` muda-o para `dismissed`.<br>• O estorno precisa de rede. Se a Finance confirmou enquanto o telemóvel estava sem rede, a correção é recusada inteira e a app explica. |
 
 ## E6 — Fotos e documentos
 
@@ -312,7 +312,7 @@
 |---|---|---|
 | **RF-TECH-53** | **WO parada**: estado diferente de Pronta/Entregue/Concluída sem alterações há **≥ 14 dias** (configurável). | • Parada desde 01/11 → alerta a 15/11, não a 14/11 (`tech-dates-alerts.json`). |
 | **RF-TECH-54** | **Pronta por levantar** há **≥ 7 dias** (configurável). Atalho "Avisar cliente por WhatsApp". | • Uma WO Pronta não gera também o alerta de parada. |
-| **RF-TECH-55** | **Entregue por pagar** (estado do pagamento diferente de Pago). Notificações locais (Android) + `notifications/main/schedule` para o Web Push genérico (RF-HUB-30). | • Desaparece quando o pagamento fica completo. |
+| **RF-TECH-55** | **Entregue por pagar** (estado do pagamento diferente de Pago). Notificações locais (Android) + `notifications/main/schedule` para o Web Push genérico (RF-HUB-30). | • Desaparece quando o pagamento fica completo.<br>• "Lembrar pagamento" abre o WhatsApp só com o que falta. |
 
 ### US-TECH-30 — Abrir a app e ver logo o que tenho para fazer hoje · `M` · R2
 

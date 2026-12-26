@@ -1,6 +1,6 @@
 # Critérios de aceitação em Gherkin
 
-Dez fluxos críticos: **ordens de reparação**, **orçamento com margem, ofertas e concorrência**, **peças de uma WO cancelada**, **importação do relatório QR**, **código de desbloqueio**, **encomendas**, **garantias**, **recomendações**, **clientes e equipamentos** e **site público**. Os valores coincidem com `tech-work-orders.json`, `tech-pricing.json`, `tech-stock.json`, `qr-codec.json` e `public-tracking.json` em `castros-hub/contracts/test-vectors/`.
+Onze fluxos críticos: **ordens de reparação**, **pagamentos**, **orçamento com margem, ofertas e concorrência**, **peças de uma WO cancelada**, **importação do relatório QR**, **código de desbloqueio**, **encomendas**, **garantias**, **recomendações**, **clientes e equipamentos** e **site público**. Os valores coincidem com `tech-work-orders.json`, `tech-pricing.json`, `tech-payments.json`, `tech-stock.json`, `qr-codec.json` e `public-tracking.json` em `castros-hub/contracts/test-vectors/`.
 
 ## Funcionalidade: Orçamento com margem por peça
 
@@ -646,6 +646,87 @@ Funcionalidade: Receber, reparar e entregar um equipamento
   Cenário: REP-10 — avisos da Bancada
     Dado uma WO em "Aguarda Reparação" há 14 dias e outra "Pronta" há 7
     Então a Bancada mostra "parada há 14 dias" e "pronta há 7 dias"
+```
+
+## Funcionalidade: Pagamentos
+
+```gherkin
+# language: pt
+Funcionalidade: Registar o que o cliente paga
+  Como dono
+  Quero registar sinais, pagamentos e reembolsos, mesmo sem rede
+  Para saber o que falta receber e manter certo o saldo da minha conta na Finance
+
+  Contexto:
+    Dado que Numerário entra em "Numerário", e MB Way e Transferência em "Conta à ordem"
+
+  Cenário: PAG-01 — sinal antes do orçamento
+    Dado uma WO em "Receção", sem valor
+    Quando registo um sinal de 20,00 € por MB Way
+    Então a WO mostra "Sinal recebido" e 20,00 € recebidos
+    E quando o orçamento de 40 € é aprovado, "Falta receber" passa a 20,00 €
+
+  Cenário: PAG-02 — pagar o resto na entrega
+    Dado uma WO "Pronta" de 70 € com um sinal de 20,00 €
+    Quando a entrego
+    Então a app abre logo o registo do pagamento, com 50,00 € preenchidos
+    E se escolher "Agora não", a Bancada mostra "por pagar"
+
+  Cenário: PAG-03 — pagamento a mais
+    Dado uma WO entregue de 70 € com 25,00 € recebidos
+    Quando registo 50,00 €
+    Então a app avisa que são 5,00 € a mais e deixa gravar
+    E a WO fica "Pago" e o lucro não muda
+
+  Cenário: PAG-04 — reembolso maior do que o recebido
+    Dado uma WO com 75,00 € recebidos
+    Quando registo um reembolso de 80,00 €
+    Então a app recusa-o
+
+  Cenário: PAG-05 — cancelar com sinal
+    Dado uma WO com um sinal de 50,00 €
+    Quando a concluo como cancelada
+    Então a app propõe o reembolso de 50,00 €
+    E se o deixar para depois, a WO fica "Sinal por devolver" até o registar
+
+  Cenário: PAG-06 — sem rede
+    Dado que o telemóvel está sem rede
+    Quando crio uma WO, registo um sinal e fecho a app
+    Então, com a rede de volta, a WO, o sinal e o aviso para a Finance chegam uma só vez
+    E o aviso passa a mostrar o número final da WO
+
+  Cenário: PAG-07 — corrigir depois de a Finance confirmar
+    Dado um sinal de 20,00 € já confirmado na Finance
+    Quando o corrijo para 25,00 €
+    Então a Finance recebe um estorno de 20,00 € e um movimento novo de 25,00 €
+    E sem rede a app recusa a correção e explica porquê
+
+  Cenário: PAG-08 — a Finance confirmou entretanto
+    Dado que corrigi sem rede um sinal que ainda estava por confirmar
+    E que a Finance o confirmou antes de o telemóvel voltar a ter rede
+    Quando a rede volta
+    Então a correção é recusada inteira, o sinal fica com o valor confirmado e a app avisa
+
+  Cenário: PAG-09 — dois telemóveis
+    Dado dois telemóveis, um deles sem rede
+    Quando cada um regista um pagamento diferente na mesma WO
+    Então ficam os dois
+    E o mesmo pagamento corrigido nos dois conta uma só vez, com o valor que chegar em último
+
+  Cenário: PAG-10 — anular
+    Quando anulo um pagamento de 50,00 € que a Finance ainda não confirmou
+    Então ele fica riscado na lista, deixa de contar e o aviso passa a ignorado
+    E uma WO com movimentos por anular não pode ser eliminada
+
+  Cenário: PAG-11 — lucro só para mim
+    Dado uma WO entregue por 70 €, com 41,00 € de peças
+    Então o lucro de 29,00 € aparece só dentro de "Só para si"
+    E as mensagens ao cliente dizem só o que falta pagar
+
+  Cenário: PAG-12 — origens de dinheiro
+    Quando crio a origem "Conta B" e a escolho para o MB Way
+    Então os pagamentos seguintes por MB Way entram na "Conta B" e os anteriores não mudam
+    E uma origem já usada pode mudar de nome, mas não pode ser removida
 ```
 
 ## Funcionalidade: Site público

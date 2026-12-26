@@ -81,13 +81,14 @@ Like the finance Ledger Writer, **one component builds every batch that touches 
 |---|---|
 | AddPart (purchase) | `parts/{id}` · `workOrders/{wo}.partsCostCents/shippingCostCents += …` · (if delivered) `monthlyStats/{deliveredMonth}` · `bridge/main/events/part-{id}` |
 | ConsumeStock | `parts/{id}` (source stock, cost = q × avg) · `stockItems/{item}.quantityOnHand += −q` · `stockMovements/{id}` · WO cost increments |
-| RecordPayment | `payments/{id}` · `workOrders/{wo}.payment.{paidCents,status}` · `bridge/main/events/wo-{wo}-pay-{n}` |
+| RecordPayment | `workOrders/{wo}.payments.{id}` (only that key: another device may have added others) and its `payment` summary · `bridge/main/events/wo-{wo}-pay-{n}` |
 | ChangeStatus → delivered | `workOrders/{wo}` (status, deliveredOn, warranty, history) · `monthlyStats/{month}` increments · schedule items |
 | RecordConsumableOrTool | `overheadExpenses/{id}` · `monthlyStats/{month}.overheadCents` · `bridge/main/events/ovh-{id}` (never touches a WO) |
 | IssueQuote / ApproveQuote | `workOrders/{wo}.quote` snapshot (client prices, labour, total) and `quoteInternal` · `priceBook` entries and observations · on approval: parts `planned` with `clientUnitCents` frozen · status change |
-| Edit/undo after a confirmed bridge event | Original movement updated · reversal event `-rev-k` (+ new event) · `audit/` entry |
+| Edit/annul after a confirmed bridge event | Original movement updated · reversal event `-rev-k` (+ new event) · `audit/` entry. In a **transaction**, only with a connection |
+| Final number | The counter · `workOrders/{wo}.woNumber` · the number shown by its events still `pending` |
 
-The `BridgeProducer` reads the event's current status from the cache. If it is `pending`, it overwrites the event; if `confirmed`/`dismissed`, it emits a reversal (RF-TECH-33).
+The rules of the bridge are in `domain/bridge` (which events a change writes) and `BridgeProducer` writes them. The status of the events of a WO is read only while its page is open. If it is `pending`, the event is overwritten; if `confirmed`/`dismissed`, it is reversed (RF-TECH-33). When the cache was behind, the rules refuse the whole batch and nothing changes.
 
 ## PublicSiteGateway (S2)
 
@@ -132,7 +133,9 @@ lib/
 ├── domain/
 │   ├── clients/ · devices/   # search, duplicates, recommendations, unlock pattern
 │   ├── workorders/        # state machine, numbering, warranty
-│   ├── pricing/           # PricingEngine (margins, gifts, totals, competitor step), cancellation loss, payment status, profit
+│   ├── pricing/           # PricingEngine (margins, gifts, totals, competitor step), cancellation loss
+│   ├── payments/          # what was paid and is due, profit, funding sources
+│   ├── bridge/            # events for castros-finance
 │   ├── stock/             # weighted average
 │   ├── diagnostics/       # Ct1Codec, PayloadValidator, Comparison
 │   ├── documents/         # WoDocumentBuilder
@@ -140,8 +143,8 @@ lib/
 ├── application/           # use cases and repository interfaces: no Firestore, no screens
 ├── data/
 │   ├── firestore/         # TechStore and the repositories
+│   │                      # and BridgeProducer
 │   ├── tech_writer.dart
-│   ├── bridge_producer.dart
 │   └── catalog_cache.dart
 └── features/
     ├── bench/ · intake/ · workorders/ · quote/ · price_book/ · clients/ · devices/ · stock/ · consumables_tools/
