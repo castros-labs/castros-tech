@@ -12,8 +12,10 @@ import '../../app/strings.dart';
 import '../../app/widgets/device_icon.dart';
 import '../../app/widgets/feedback.dart';
 import '../../app/widgets/missing_page.dart';
-import '../../domain/devices/unlock_pattern.dart';
-import 'pattern_grid.dart';
+import '../../app/widgets/unlock_code_card.dart';
+import '../../app/widgets/work_order_history.dart';
+import '../../domain/refusal.dart';
+import '../../domain/workorders/work_order_rules.dart';
 
 /// A device and its unlock code (RF-TECH-04, 74…77).
 class DevicePage extends ConsumerStatefulWidget {
@@ -29,6 +31,11 @@ class _DevicePageState extends ConsumerState<DevicePage> {
   bool _deleting = false;
 
   Future<void> _delete(TechDevice device) async {
+    // The server is asked again when deleting: another device may have created one.
+    final orders = ref.read(workOrdersProvider).value?.docs ?? const <Doc<TechWorkOrder>>[];
+    if (orders.any((order) => order.value.deviceId == widget.id)) {
+      return showMessage(context, TechStrings.refusal(Refusal.deviceHasWorkOrders));
+    }
     final confirmed = await confirm(
       context,
       title: 'Eliminar ${TechStrings.deviceName(device)}?',
@@ -58,6 +65,12 @@ class _DevicePageState extends ConsumerState<DevicePage> {
       if (device == null) return const MissingPage('Este equipamento já não existe.');
       final TechDevice(:category, :clientId, :serialOrImei, :notes, :unlockCode) = device.value;
       final client = ref.watch(clientsProvider).value?.find(clientId);
+      final warranty = WorkOrderRules.possibleWarranty(
+        ref.watch(workOrdersProvider).value?.docs ?? const <Doc<TechWorkOrder>>[],
+        (order) => order.value,
+        device.id,
+        today(),
+      );
       return Scaffold(
         appBar: AppBar(
           title: Text(TechStrings.deviceName(device.value)),
@@ -89,110 +102,21 @@ class _DevicePageState extends ConsumerState<DevicePage> {
                 subtitle: const Text('N.º de série ou IMEI'),
               ),
             if (notes != null) ListTile(leading: const Icon(Icons.notes), title: Text(notes)),
+            if (warranty != null)
+              ListTile(
+                leading: const Icon(Icons.verified_user_outlined),
+                title: Text(TechStrings.possibleWarranty(warranty.value)),
+                subtitle: Text('Até ${PtFormat.date(warranty.value.repairWarranty.until!)}'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push(Routes.workOrder(warranty.id)),
+              ),
             const Divider(),
             // A new code starts hidden, whoever changed it.
-            _UnlockCode(key: ValueKey((unlockCode?.value, unlockCode?.updatedAt)), device: device),
+            UnlockCodeCard(key: ValueKey((unlockCode?.value, unlockCode?.updatedAt)), device: device),
+            WorkOrderHistory(deviceId: device.id),
           ],
         ),
       );
     },
   );
-}
-
-/// Hidden until "Mostrar". Leaving the page or the app hides it again (RF-TECH-76). It is plain text
-/// on purpose: it cannot be selected or copied.
-class _UnlockCode extends ConsumerStatefulWidget {
-  const _UnlockCode({super.key, required this.device});
-
-  final Doc<TechDevice> device;
-
-  @override
-  ConsumerState<_UnlockCode> createState() => _UnlockCodeState();
-}
-
-class _UnlockCodeState extends ConsumerState<_UnlockCode> {
-  late final AppLifecycleListener _lifecycle = AppLifecycleListener(onHide: _hide);
-  bool _isShown = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _lifecycle;
-  }
-
-  @override
-  void dispose() {
-    _lifecycle.dispose();
-    super.dispose();
-  }
-
-  void _hide() {
-    if (_isShown) setState(() => _isShown = false);
-  }
-
-  void _change() {
-    _hide();
-    unawaited(context.push(Routes.unlockCode(widget.device.id)));
-  }
-
-  Future<void> _remove() async {
-    final confirmed = await confirm(
-      context,
-      title: 'Apagar o código?',
-      body: 'O equipamento fica sem código de desbloqueio. Não é possível desfazer.',
-      action: 'Apagar',
-    );
-    if (confirmed) ref.read(deviceActionsProvider).removeCode(widget.device);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final code = widget.device.value.unlockCode;
-    if (code == null) {
-      return ListTile(
-        leading: const Icon(Icons.lock_open_outlined),
-        title: const Text('Sem código de desbloqueio'),
-        trailing: TextButton(onPressed: _change, child: const Text('Adicionar')),
-      );
-    }
-    final pattern = code.type == TechUnlockCodeType.pattern ? UnlockPattern.decode(code.value) : const <int>[];
-    final updated = code.updatedAt.toLocal();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ListTile(
-          leading: const Icon(Icons.lock_outline),
-          title: _isShown && pattern.isEmpty
-              ? Text(code.value, style: Theme.of(context).textTheme.titleLarge)
-              : Text(
-                  _isShown ? 'Código de desbloqueio' : '••••••',
-                  semanticsLabel: _isShown ? null : 'Código escondido',
-                ),
-          subtitle: Text(
-            '${TechStrings.codeTypes[code.type]} · guardado a '
-            '${PtFormat.date(LisbonDate(updated.year, updated.month, updated.day))}',
-          ),
-          trailing: TextButton(
-            onPressed: () => setState(() => _isShown = !_isShown),
-            child: Text(_isShown ? 'Ocultar' : 'Mostrar'),
-          ),
-        ),
-        if (_isShown && pattern.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Center(child: PatternGrid(path: pattern)),
-          ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Wrap(
-            spacing: 8,
-            children: [
-              TextButton(onPressed: _change, child: const Text('Alterar')),
-              TextButton(onPressed: _remove, child: const Text('Apagar')),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
 }

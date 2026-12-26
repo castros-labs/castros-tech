@@ -1,0 +1,157 @@
+import 'dart:math';
+
+import 'package:castros_contracts/castros_contracts.dart';
+import 'package:castros_core/store.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../../application/workorders/work_order_repository.dart';
+import '../../domain/refusal.dart';
+import 'tech_store.dart';
+
+/// `tech/main/workOrders` and their counter.
+class FirestoreWorkOrderRepository implements WorkOrderRepository {
+  const FirestoreWorkOrderRepository(this._store);
+
+  static const _maxAttempts = 5;
+  static final _random = Random();
+
+  final TechStore _store;
+
+  CollectionReference<Map<String, dynamic>> get _orders => _store.collection('workOrders');
+  CollectionReference<Map<String, dynamic>> get _clients => _store.collection('clients');
+  CollectionReference<Map<String, dynamic>> get _devices => _store.collection('devices');
+  DocumentReference<Map<String, dynamic>> get _counter => _store.collection('counters').doc('workOrders');
+
+  @override
+  Stream<DocList<TechWorkOrder>> watchWorkOrders() => _store.watchCached(
+    _orders,
+    TechWorkOrder.fromJson,
+    (a, b) => b.value.lastStatusChangeAt.compareTo(a.value.lastStatusChangeAt),
+  );
+
+  @override
+  ({String clientId, String deviceId, String orderId}) newIds() =>
+      (clientId: _clients.doc().id, deviceId: _devices.doc().id, orderId: _orders.doc().id);
+
+  @override
+  void create(IntakeWrites writes) {
+    // Checked before anything is written.
+    final client = writes.newClient?.client;
+    final device = writes.newDevice?.device;
+    final clientJson = client == null ? null : TechClient.fromJson(client.toJson()).toJson();
+    final deviceJson = device == null ? null : TechDevice.fromJson(device.toJson()).toJson();
+    final orderJson = _checked(writes.order.order);
+    final deviceChanges = switch (writes.changedDevice) {
+      (:final before, :final after) => changes(before.value.toJson(), TechDevice.fromJson(after.toJson()).toJson()),
+      null => const <String, Object?>{},
+    };
+    _store.commit((batch) {
+      if (clientJson != null) {
+        batch.set(_clients.doc(writes.newClient!.id), forCreate(TechStore.withTimestamps(clientJson)));
+      }
+      if (deviceJson != null) {
+        batch.set(_devices.doc(writes.newDevice!.id), forCreate(TechStore.withTimestamps(deviceJson)));
+      }
+      if (deviceChanges.isNotEmpty) {
+        batch.update(_devices.doc(writes.changedDevice!.before.id), {
+          ...TechStore.withTimestamps(deviceChanges),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+      batch.set(_orders.doc(writes.order.id), forCreate(TechStore.withTimestamps(orderJson)));
+    });
+  }
+
+  @override
+  void update(Doc<TechWorkOrder> before, TechWorkOrder after, {HistoryEdit? history}) {
+    final fields = TechStore.withTimestamps(changes(before.value.toJson(), _checked(after)));
+    if (history case (:final add, :final remove)) {
+      if (add != null && after.statusHistory.length > before.value.statusHistory.length) {
+        fields['statusHistory'] = FieldValue.arrayUnion([TechStore.withTimestamps(add.toJson())]);
+      } else if (remove != null) {
+        fields['statusHistory'] = FieldValue.arrayRemove([TechStore.withTimestamps(remove.toJson())]);
+      }
+      // Otherwise it was full: the oldest entry left, and the list goes whole.
+    }
+    if (fields.isEmpty) return;
+    _store.commit(
+      (batch) => batch.update(_orders.doc(before.id), {...fields, 'updatedAt': FieldValue.serverTimestamp()}),
+    );
+  }
+
+  /// When another device moved the counter meanwhile, the rules refuse this one before Firestore says
+  /// that it read an old counter, so the SDK does not try again: this does.
+  @override
+  Future<void> assignNumber(String id) async {
+    for (var attempt = 1; ; attempt++) {
+      try {
+        return await _transaction((transaction) => _assign(transaction, id));
+      } on FirebaseException catch (error) {
+        if (error.code != 'permission-denied' || attempt == _maxAttempts) rethrow;
+        await Future<void>.delayed(Duration(milliseconds: 100 * attempt + _random.nextInt(200)));
+      }
+    }
+  }
+
+  Future<void> _assign(Transaction transaction, String id) async {
+    final order = await transaction.get(_orders.doc(id));
+    // Another device was faster, or the answer to the last attempt was lost.
+    if (!order.exists || order.data()!['woNumber'] != null) return;
+    final counter = await transaction.get(_counter);
+    final number = counter.exists ? counter.data()!['next'] as int : 1;
+    _moveCounter(transaction, counter, number + 1);
+    transaction.update(_orders.doc(id), {
+      'woNumber': 'WO-${'$number'.padLeft(4, '0')}',
+      'numberStatus': TechNumberStatus.definitive.wire,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  @override
+  Future<int?> nextNumber() async {
+    final found = await _store.fromServer(_counter.parent.where(FieldPath.documentId, isEqualTo: _counter.id));
+    return found.docs.isEmpty ? null : TechCounter.fromJson(toContractJson(found.docs.single.data())).next;
+  }
+
+  @override
+  Future<void> setFirstNumber(int number) => _transaction((transaction) async {
+    final counter = await transaction.get(_counter);
+    if (counter.exists) throw const RefusedException(Refusal.numberingStarted);
+    _moveCounter(transaction, counter, number);
+  });
+
+  void _moveCounter(Transaction transaction, DocumentSnapshot<Map<String, dynamic>> counter, int next) {
+    if (counter.exists) {
+      transaction.update(_counter, {'next': next, 'updatedAt': FieldValue.serverTimestamp()});
+    } else {
+      transaction.set(_counter, forCreate(TechCounter(next: next, schemaVersion: 1).toJson()));
+    }
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    final found = await _store.fromServer(_orders.where(FieldPath.documentId, isEqualTo: id));
+    if (found.docs.isEmpty) return;
+    if (found.docs.single.data()['status'] != TechWorkOrderStatus.received.wire) {
+      throw const RefusedException(Refusal.workOrderInProgress);
+    }
+    _store.commit((batch) {
+      _store.deleteForGood(batch, [_orders.doc(id)]);
+      _store.audit(batch, _orders.doc(id), 'WO em Receção apagada');
+    });
+  }
+
+  /// Transactions only exist on the server.
+  Future<T> _transaction<T>(Future<T> Function(Transaction transaction) run) async {
+    try {
+      return await _store.db.runTransaction(run, timeout: DomainStore.serverTimeout);
+    } on FirebaseException catch (error) {
+      if (const {'unavailable', 'deadline-exceeded'}.contains(error.code)) {
+        throw const RefusedException(Refusal.needsConnection);
+      }
+      rethrow;
+    }
+  }
+
+  static Map<String, Object?> _checked(TechWorkOrder order) => TechWorkOrder.fromJson(order.toJson()).toJson();
+}

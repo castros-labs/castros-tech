@@ -10,7 +10,7 @@ import '../../app/providers.dart';
 import '../../app/strings.dart';
 import '../../app/widgets/feedback.dart';
 import '../../app/widgets/missing_page.dart';
-import 'referral_fields.dart';
+import '../../app/widgets/referral_fields.dart';
 
 /// The client remembered later who recommended the owner (RF-TECH-88).
 class ReferralPage extends ConsumerStatefulWidget {

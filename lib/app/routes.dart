@@ -1,6 +1,6 @@
 /// Paths of the app. Screens open each other by path, so no feature imports another.
 abstract final class Routes {
-  static const home = clients;
+  static const home = bench;
 
   static const bench = '/bancada';
   static const more = '/mais';
@@ -15,5 +15,12 @@ abstract final class Routes {
   static String newDevice(String clientId) => '/equipamentos/novo/$clientId';
   static String device(String id) => '/equipamentos/ver/$id';
   static String editDevice(String id) => '/equipamentos/editar/$id';
-  static String unlockCode(String deviceId) => '/equipamentos/codigo/$deviceId';
+  static String unlockCode(String deviceId, {String? workOrderId}) =>
+      '/equipamentos/codigo/$deviceId${workOrderId == null ? '' : '?wo=$workOrderId'}';
+
+  static const intake = '/reparacoes/nova';
+  static String newWorkOrder({String? clientId, String? deviceId}) =>
+      Uri(path: intake, queryParameters: {'cliente': ?clientId, 'equipamento': ?deviceId}).toString();
+  static String workOrder(String id) => '/reparacoes/ver/$id';
+  static String editWorkOrder(String id) => '/reparacoes/editar/$id';
 }

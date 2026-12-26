@@ -7,6 +7,8 @@ import 'device_repository.dart';
 /// Fields of the form. Empty text is "not given".
 typedef DeviceDraft = ({DeviceCategory category, String brand, String model, String serialOrImei, String notes});
 
+typedef UnlockCodeDraft = ({TechUnlockCodeType type, String value});
+
 /// Use cases of the devices (RF-TECH-04, 74…77). A refused change throws [RefusedException].
 final class DeviceActions {
   const DeviceActions(this._repository, this._now);
@@ -17,9 +19,12 @@ final class DeviceActions {
   /// Id of the new device.
   String create(String clientId, DeviceDraft draft) {
     final id = _repository.newId();
-    _repository.create(id, _filled(TechDevice(clientId: clientId, category: draft.category, schemaVersion: 1), draft));
+    _repository.create(id, build(clientId, draft));
     return id;
   }
+
+  static TechDevice build(String clientId, DeviceDraft draft) =>
+      _filled(TechDevice(clientId: clientId, category: draft.category, schemaVersion: 1), draft);
 
   void update(Doc<TechDevice> before, DeviceDraft draft) => _repository.update(before, _filled(before.value, draft));
 
@@ -31,12 +36,24 @@ final class DeviceActions {
     notes: _text(draft.notes),
   );
 
-  void setCode(Doc<TechDevice> device, TechUnlockCodeType type, String value) => _repository.update(
+  void setCode(Doc<TechDevice> device, UnlockCodeDraft code, {String? workOrderId}) => _repository.update(
     device,
     device.value.copyWith(
-      unlockCode: TechUnlockCode(type: type, value: value, updatedAt: _now()),
+      unlockCode: TechUnlockCode(type: code.type, value: code.value, updatedAt: _now(), updatedInWo: workOrderId),
     ),
   );
+
+  /// "Ainda é este?" answered with yes in the work order [workOrderId] (RF-TECH-78).
+  void confirmCode(Doc<TechDevice> device, String workOrderId) {
+    final code = device.value.unlockCode;
+    if (code == null) return;
+    _repository.update(
+      device,
+      device.value.copyWith(
+        unlockCode: code.copyWith(updatedAt: _now(), updatedInWo: workOrderId),
+      ),
+    );
+  }
 
   void removeCode(Doc<TechDevice> device) => _repository.update(device, device.value.copyWith(unlockCode: null));
 
