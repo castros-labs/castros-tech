@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/castros_core.dart';
 import 'package:castros_core/store.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../application/clients/client_actions.dart';
@@ -10,9 +11,14 @@ import '../application/clients/client_repository.dart';
 import '../application/devices/device_actions.dart';
 import '../application/devices/device_repository.dart';
 import '../application/settings/settings_repository.dart';
+import '../application/workorders/intake_actions.dart';
+import '../application/workorders/numbering.dart';
+import '../application/workorders/work_order_actions.dart';
+import '../application/workorders/work_order_repository.dart';
 import '../data/firestore/firestore_client_repository.dart';
 import '../data/firestore/firestore_device_repository.dart';
 import '../data/firestore/firestore_settings_repository.dart';
+import '../data/firestore/firestore_work_order_repository.dart';
 import '../data/firestore/tech_store.dart';
 
 /// Composition root: the only place that knows which repositories are used.
@@ -26,6 +32,9 @@ final _clientRepositoryProvider = Provider<ClientRepository>(
 );
 final _deviceRepositoryProvider = Provider<DeviceRepository>(
   (ref) => FirestoreDeviceRepository(ref.watch(_storeProvider)),
+);
+final _workOrderRepositoryProvider = Provider<WorkOrderRepository>(
+  (ref) => FirestoreWorkOrderRepository(ref.watch(_storeProvider)),
 );
 final _settingsRepositoryProvider = Provider<SettingsRepository>(
   (ref) => FirestoreSettingsRepository(ref.watch(_storeProvider)),
@@ -45,6 +54,12 @@ final clientActionsProvider = Provider<ClientActions>(
 final deviceActionsProvider = Provider<DeviceActions>(
   (ref) => DeviceActions(ref.watch(_deviceRepositoryProvider), _now),
 );
+final intakeActionsProvider = Provider<IntakeActions>(
+  (ref) => IntakeActions(ref.watch(_workOrderRepositoryProvider), _now),
+);
+final workOrderActionsProvider = Provider<WorkOrderActions>(
+  (ref) => WorkOrderActions(ref.watch(_workOrderRepositoryProvider), _now, today),
+);
 
 final clientsProvider = StreamProvider<DocList<TechClient>>(
   (ref) => _perSession(ref, _clientRepositoryProvider, (r) => r.watchClients()),
@@ -52,6 +67,29 @@ final clientsProvider = StreamProvider<DocList<TechClient>>(
 final devicesProvider = StreamProvider<DocList<TechDevice>>(
   (ref) => _perSession(ref, _deviceRepositoryProvider, (r) => r.watchDevices()),
 );
+final workOrdersProvider = StreamProvider<DocList<TechWorkOrder>>(
+  (ref) => _perSession(ref, _workOrderRepositoryProvider, (r) => r.watchWorkOrders()),
+);
+
+/// Number of the next work order, asked to the server each time the settings open.
+final nextNumberProvider = FutureProvider.autoDispose<int?>(
+  (ref) => ref.watch(workOrderActionsProvider).nextNumber(),
+  retry: (_, _) => null,
+);
+
+/// Runs while something listens to it: the shell does.
+final numberingProvider = Provider<void>((ref) {
+  final numbering = Numbering(
+    ref.watch(_workOrderRepositoryProvider),
+    // The type only: a message can hold data.
+    onError: (error) => debugPrint('tech: numbering failed (${error.runtimeType})'),
+  );
+  ref
+    ..onDispose(numbering.dispose)
+    ..listen(workOrdersProvider, (_, orders) {
+      if (orders.hasValue && !orders.isLoading) numbering.update(orders.requireValue);
+    }, fireImmediately: true);
+});
 final _settingsProvider = StreamProvider<TechSettings>(
   (ref) => _perSession(ref, _settingsRepositoryProvider, (r) => r.watchSettings()),
 );

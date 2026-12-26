@@ -1,0 +1,131 @@
+import 'package:castros_contracts/castros_contracts.dart';
+import 'package:castros_core/castros_core.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../domain/workorders/work_order_rules.dart';
+import '../providers.dart';
+import '../strings.dart';
+import 'device_icon.dart';
+
+/// "parada há 16 dias" and "pronta há 8 dias" (RF-TECH-53, 54), or how long it has been in its state.
+/// The two warnings are bold, not only coloured.
+class StateAge extends StatelessWidget {
+  const StateAge(this.order, {super.key, this.prefix = ''});
+
+  final TechWorkOrder order;
+  final String prefix;
+
+  @override
+  Widget build(BuildContext context) {
+    final day = today();
+    final ago = TechStrings.daysAgo(WorkOrderRules.daysInState(order, day));
+    final warning = WorkOrderRules.isStalled(order, day)
+        ? 'parada $ago'
+        : WorkOrderRules.isWaitingPickUp(order, day)
+        ? 'pronta $ago'
+        : null;
+    return Text.rich(
+      TextSpan(
+        text: prefix,
+        children: [
+          TextSpan(
+            text: warning ?? ago,
+            style: warning == null
+                ? null
+                : TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A work order on the bench.
+class WorkOrderTile extends StatelessWidget {
+  const WorkOrderTile(this.order, {super.key, required this.clientName, required this.onTap});
+
+  final Doc<TechWorkOrder> order;
+
+  /// The name today, not the one at intake.
+  final String? clientName;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final TechWorkOrder(:deviceSnapshot, :clientSnapshot, :status, :closure) = order.value;
+    return ListTile(
+      leading: Icon(deviceIcon(deviceSnapshot.category), color: Theme.of(context).colorScheme.primary),
+      title: Row(
+        children: [
+          Flexible(
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: WorkOrderRules.number(order.value),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  TextSpan(text: '  ${TechStrings.snapshotName(deviceSnapshot)}'),
+                ],
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (order.pending) const PendingIcon(),
+        ],
+      ),
+      subtitle: StateAge(
+        order.value,
+        prefix: [
+          clientName ?? clientSnapshot.name,
+          if (status == WoStatus.closed && closure != null) TechStrings.closure(closure),
+          '',
+        ].join(' · '),
+      ),
+      onTap: onTap,
+    );
+  }
+}
+
+/// A work order in the history of a client or a device (RF-TECH-05).
+class WorkOrderHistoryTile extends StatelessWidget {
+  const WorkOrderHistoryTile(this.order, {super.key, required this.onTap, this.hasDevice = true});
+
+  final Doc<TechWorkOrder> order;
+  final VoidCallback onTap;
+  final bool hasDevice;
+
+  @override
+  Widget build(BuildContext context) {
+    final TechWorkOrder(:status, :receivedOn, :deliveredOn, :finalPriceCents, :resolution, :closure) = order.value;
+    final end = deliveredOn ?? closure?.closedOn;
+    return ListTile(
+      leading: const Icon(Icons.build_outlined),
+      title: Row(
+        children: [
+          Flexible(
+            child: Text(
+              '${WorkOrderRules.number(order.value)} · ${TechStrings.statuses[status]}',
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (order.pending) const PendingIcon(),
+        ],
+      ),
+      subtitle: Text(
+        [
+          if (hasDevice) TechStrings.snapshotName(order.value.deviceSnapshot),
+          [
+            PtFormat.date(receivedOn) + (end == null ? '' : ' a ${PtFormat.date(end)}'),
+            if (finalPriceCents != null && deliveredOn != null) PtFormat.money(finalPriceCents),
+          ].join(' · '),
+          if (closure != null) TechStrings.closure(closure) else ?resolution,
+        ].join('\n'),
+        maxLines: 5,
+        overflow: TextOverflow.ellipsis,
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: onTap,
+    );
+  }
+}

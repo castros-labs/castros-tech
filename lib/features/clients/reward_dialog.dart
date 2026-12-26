@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../app/strings.dart';
+import '../../app/widgets/date_field.dart';
 
 /// "Registar agradecimento": when, and what was given (RF-TECH-89).
 class RewardDialog extends StatefulWidget {
@@ -22,17 +23,6 @@ class _RewardDialogState extends State<RewardDialog> {
   void dispose() {
     _note.dispose();
     super.dispose();
-  }
-
-  Future<void> _pickDate() async {
-    final last = today();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: DateTime(_on.year, _on.month, _on.day),
-      firstDate: DateTime(2000),
-      lastDate: DateTime(last.year, last.month, last.day),
-    );
-    if (picked != null) setState(() => _on = LisbonDate(picked.year, picked.month, picked.day));
   }
 
   void _save() {
@@ -60,13 +50,7 @@ class _RewardDialogState extends State<RewardDialog> {
             ),
             validator: (text) => (text ?? '').trim().isEmpty ? TechStrings.required : null,
           ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.event_outlined),
-            title: const Text('Data'),
-            subtitle: Text(PtFormat.date(_on)),
-            onTap: _pickDate,
-          ),
+          DateField(label: 'Data', value: _on, onChanged: (on) => setState(() => _on = on)),
         ],
       ),
     ),

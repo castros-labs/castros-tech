@@ -151,3 +151,91 @@ import_lint:
       target: "package:castros_tech/features/settings/**/*.dart"
       from: "package:castros_tech/features/more/**/*.dart"
       except: []
+    bench_not_intake:
+      target: "package:castros_tech/features/bench/**/*.dart"
+      from: "package:castros_tech/features/intake/**/*.dart"
+      except: []
+    bench_not_workorders:
+      target: "package:castros_tech/features/bench/**/*.dart"
+      from: "package:castros_tech/features/workorders/**/*.dart"
+      except: []
+    clients_not_intake:
+      target: "package:castros_tech/features/clients/**/*.dart"
+      from: "package:castros_tech/features/intake/**/*.dart"
+      except: []
+    clients_not_workorders:
+      target: "package:castros_tech/features/clients/**/*.dart"
+      from: "package:castros_tech/features/workorders/**/*.dart"
+      except: []
+    devices_not_intake:
+      target: "package:castros_tech/features/devices/**/*.dart"
+      from: "package:castros_tech/features/intake/**/*.dart"
+      except: []
+    devices_not_workorders:
+      target: "package:castros_tech/features/devices/**/*.dart"
+      from: "package:castros_tech/features/workorders/**/*.dart"
+      except: []
+    more_not_intake:
+      target: "package:castros_tech/features/more/**/*.dart"
+      from: "package:castros_tech/features/intake/**/*.dart"
+      except: []
+    more_not_workorders:
+      target: "package:castros_tech/features/more/**/*.dart"
+      from: "package:castros_tech/features/workorders/**/*.dart"
+      except: []
+    settings_not_intake:
+      target: "package:castros_tech/features/settings/**/*.dart"
+      from: "package:castros_tech/features/intake/**/*.dart"
+      except: []
+    settings_not_workorders:
+      target: "package:castros_tech/features/settings/**/*.dart"
+      from: "package:castros_tech/features/workorders/**/*.dart"
+      except: []
+    intake_not_bench:
+      target: "package:castros_tech/features/intake/**/*.dart"
+      from: "package:castros_tech/features/bench/**/*.dart"
+      except: []
+    intake_not_clients:
+      target: "package:castros_tech/features/intake/**/*.dart"
+      from: "package:castros_tech/features/clients/**/*.dart"
+      except: []
+    intake_not_devices:
+      target: "package:castros_tech/features/intake/**/*.dart"
+      from: "package:castros_tech/features/devices/**/*.dart"
+      except: []
+    intake_not_more:
+      target: "package:castros_tech/features/intake/**/*.dart"
+      from: "package:castros_tech/features/more/**/*.dart"
+      except: []
+    intake_not_settings:
+      target: "package:castros_tech/features/intake/**/*.dart"
+      from: "package:castros_tech/features/settings/**/*.dart"
+      except: []
+    intake_not_workorders:
+      target: "package:castros_tech/features/intake/**/*.dart"
+      from: "package:castros_tech/features/workorders/**/*.dart"
+      except: []
+    workorders_not_bench:
+      target: "package:castros_tech/features/workorders/**/*.dart"
+      from: "package:castros_tech/features/bench/**/*.dart"
+      except: []
+    workorders_not_clients:
+      target: "package:castros_tech/features/workorders/**/*.dart"
+      from: "package:castros_tech/features/clients/**/*.dart"
+      except: []
+    workorders_not_devices:
+      target: "package:castros_tech/features/workorders/**/*.dart"
+      from: "package:castros_tech/features/devices/**/*.dart"
+      except: []
+    workorders_not_more:
+      target: "package:castros_tech/features/workorders/**/*.dart"
+      from: "package:castros_tech/features/more/**/*.dart"
+      except: []
+    workorders_not_settings:
+      target: "package:castros_tech/features/workorders/**/*.dart"
+      from: "package:castros_tech/features/settings/**/*.dart"
+      except: []
+    workorders_not_intake:
+      target: "package:castros_tech/features/workorders/**/*.dart"
+      from: "package:castros_tech/features/intake/**/*.dart"
+      except: []

@@ -2,9 +2,9 @@ import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/castros_core.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/strings.dart';
 import '../../domain/clients/client_rules.dart';
-import 'clients_page.dart';
+import '../strings.dart';
+import 'client_tile.dart';
 
 /// "Quem recomendou os seus serviços?" (RF-TECH-87), inside a [Form]. [answer] is complete once the
 /// form is valid.

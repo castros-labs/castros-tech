@@ -18,20 +18,21 @@ final class ClientActions {
   /// Id of the new client.
   String create(ClientDraft draft, TechReferralAnswer answer) {
     final id = _repository.newId();
-    final name = ClientRules.cleanName(draft.name);
-    _repository.create(
-      id,
-      TechClient(
-        name: name,
-        nameNormalized: normalizeText(name),
-        phoneE164: draft.phoneE164,
-        email: _email(draft.email),
-        notes: _text(draft.notes),
-        referral: TechReferral(answer: answer, recordedAt: _now()),
-        schemaVersion: 1,
-      ),
-    );
+    _repository.create(id, build(draft, answer, at: _now()));
     return id;
+  }
+
+  static TechClient build(ClientDraft draft, TechReferralAnswer answer, {required DateTime at}) {
+    final name = ClientRules.cleanName(draft.name);
+    return TechClient(
+      name: name,
+      nameNormalized: normalizeText(name),
+      phoneE164: draft.phoneE164,
+      email: _email(draft.email),
+      notes: _text(draft.notes),
+      referral: TechReferral(answer: answer, recordedAt: at),
+      schemaVersion: 1,
+    );
   }
 
   void update(Doc<TechClient> before, ClientDraft draft) {

@@ -9,11 +9,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../app/routes.dart';
 import '../../app/strings.dart';
+import '../../app/widgets/contact_buttons.dart';
 import '../../app/widgets/device_icon.dart';
 import '../../app/widgets/feedback.dart';
 import '../../app/widgets/missing_page.dart';
+import '../../app/widgets/referral_fields.dart';
+import '../../app/widgets/section_title.dart';
+import '../../app/widgets/work_order_history.dart';
 import '../../domain/clients/client_rules.dart';
-import 'referral_fields.dart';
+import '../../domain/refusal.dart';
 import 'reward_dialog.dart';
 
 /// Contacts, devices and recommendations of a client (RF-TECH-01…04, 87…89).
@@ -30,6 +34,11 @@ class _ClientPageState extends ConsumerState<ClientPage> {
   bool _deleting = false;
 
   Future<void> _delete(String name, int devices) async {
+    // The server is asked again when deleting: another device may have created one.
+    final orders = ref.read(workOrdersProvider).value?.docs ?? const <Doc<TechWorkOrder>>[];
+    if (orders.any((order) => order.value.clientId == widget.id)) {
+      return showMessage(context, TechStrings.refusal(Refusal.clientHasWorkOrders));
+    }
     final confirmed = await confirm(
       context,
       title: 'Eliminar $name?',
@@ -86,7 +95,7 @@ class _ClientPageState extends ConsumerState<ClientPage> {
           children: [
             if (_deleting) const LinearProgressIndicator(),
             _Contacts(client.value),
-            const _Title('Equipamentos'),
+            const SectionTitle('Equipamentos'),
             if (devices.hasError) const ListTile(title: Text(CoreStrings.loadFailed)),
             for (final device in own)
               ListTile(
@@ -106,6 +115,7 @@ class _ClientPageState extends ConsumerState<ClientPage> {
               title: const Text('Adicionar equipamento'),
               onTap: () => context.push(Routes.newDevice(client.id)),
             ),
+            WorkOrderHistory(clientId: client.id),
             _Referral(client, clients),
             _Recommendations(client, clients),
           ],
@@ -115,27 +125,10 @@ class _ClientPageState extends ConsumerState<ClientPage> {
   );
 }
 
-class _Title extends StatelessWidget {
-  const _Title(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 24, 16, 4),
-    child: Semantics(header: true, container: true, child: Text(text, style: Theme.of(context).textTheme.titleMedium)),
-  );
-}
-
 class _Contacts extends StatelessWidget {
   const _Contacts(this.client);
 
   final TechClient client;
-
-  Future<void> _open(BuildContext context, Uri link) async {
-    if (await openLink(link) || !context.mounted) return;
-    showMessage(context, 'Não há nenhuma app neste telemóvel para isso.');
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -144,25 +137,7 @@ class _Contacts extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (phoneE164 != null) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              children: [
-                FilledButton.icon(
-                  onPressed: () => _open(context, Uri.https('wa.me', phoneE164.substring(1))),
-                  icon: const Icon(Icons.chat_outlined),
-                  label: const Text('WhatsApp'),
-                ),
-                FilledButton.tonalIcon(
-                  onPressed: () => _open(context, Uri(scheme: 'tel', path: phoneE164)),
-                  icon: const Icon(Icons.call_outlined),
-                  label: const Text('Ligar'),
-                ),
-              ],
-            ),
-          ),
+          ContactButtons(phoneE164),
           ListTile(leading: const Icon(Icons.phone_outlined), title: Text(TechStrings.phone(phoneE164))),
         ],
         if (email != null) ListTile(leading: const Icon(Icons.mail_outline), title: Text(email)),
@@ -188,7 +163,7 @@ class _Referral extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _Title('Recomendado por'),
+        const SectionTitle('Recomendado por'),
         ListTile(
           leading: const Icon(Icons.record_voice_over_outlined),
           title: Text(referralText(answer, clients)),
@@ -249,7 +224,7 @@ class _Recommendations extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Title('Recomendações: ${brought.length}'),
+        SectionTitle('Recomendações: ${brought.length}'),
         for (final other in brought)
           ListTile(
             leading: const Icon(Icons.person_outline),

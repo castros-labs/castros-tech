@@ -1,6 +1,6 @@
 # Critérios de aceitação em Gherkin
 
-Oito fluxos críticos: **orçamento com margem, ofertas e concorrência**, **peças de uma WO cancelada**, **importação do relatório QR**, **código de desbloqueio**, **encomendas**, **garantias**, **recomendações** e **site público**. Os valores coincidem com `tech-pricing.json`, `tech-stock.json`, `qr-codec.json` e `public-tracking.json` em `castros-hub/contracts/test-vectors/`.
+Dez fluxos críticos: **ordens de reparação**, **orçamento com margem, ofertas e concorrência**, **peças de uma WO cancelada**, **importação do relatório QR**, **código de desbloqueio**, **encomendas**, **garantias**, **recomendações**, **clientes e equipamentos** e **site público**. Os valores coincidem com `tech-work-orders.json`, `tech-pricing.json`, `tech-stock.json`, `qr-codec.json` e `public-tracking.json` em `castros-hub/contracts/test-vectors/`.
 
 ## Funcionalidade: Orçamento com margem por peça
 
@@ -382,7 +382,23 @@ Funcionalidade: Processos de garantia com código, vídeo, RMA e tracking
     Dado um equipamento sem código guardado
     Quando passo a WO a "Em Garantia" e respondo "Sim"
     Então a app pede o código
-    Mas se responder "Não", fica registado "Código não necessário" no histórico da WO
+    Mas se responder "Não", fica registado no histórico da WO que o código não foi necessário
+
+  Cenário: GAR-11 — nova entrega sem peça substituída
+    Dado a WO-0042 entregue a 20/11/2026 com 90 dias, garantia até 18/02/2027, e "Em Garantia" desde 10/01/2027
+    Quando a entrego outra vez a 15/01/2027 e respondo "Não" a "Foi substituída alguma peça?"
+    Então a garantia continua até 18/02/2027
+    E a data da primeira entrega e o valor final não mudam
+
+  Cenário: GAR-12 — nova entrega com peça substituída
+    Dado a mesma WO-0042
+    Quando a entrego outra vez a 15/01/2027 e respondo "Sim"
+    Então a garantia recomeça e vai até 15/04/2027
+
+  Cenário: GAR-13 — fora do prazo
+    Dado a WO-0042 com a garantia terminada ontem
+    Quando toco em "Voltou em garantia"
+    Então a app diz quando terminou e só avança se eu aceitar
 
   Cenário: GAR-03 — reclamação exige vídeo
     Dado o "Ecrã" da WO-0042 do "Fornecedor A" rececionado a 10/01/2026
@@ -508,6 +524,74 @@ Funcionalidade: Registar clientes e equipamentos
     E o registo de alterações não tem o nome dele
     Quando estou sem rede
     Então nenhum cliente nem equipamento pode ser eliminado
+```
+
+## Funcionalidade: Ordens de reparação
+
+```gherkin
+# language: pt
+Funcionalidade: Receber, reparar e entregar um equipamento
+  Como dono
+  Quero criar a WO ao pé do cliente e segui-la até à entrega, mesmo sem rede
+  Para saber sempre o que falta fazer
+
+  Cenário: REP-01 — receção completa
+    Quando crio na mesma receção o "Cliente A", o equipamento "Marca A X10", o PIN e o problema "Não carrega"
+    Então o cliente, o equipamento e a WO ficam gravados juntos, em "Receção"
+    E a garantia da reparação fica ligada, com 90 dias
+
+  Cenário: REP-02 — desistir a meio
+    Dado que preenchi um cliente novo e um equipamento novo
+    Quando volto atrás e confirmo "Desistir"
+    Então nada ficou gravado
+
+  Cenário: REP-03 — duas WO sem rede
+    Dado que estou em modo de avião e a próxima WO é a WO-0120
+    Quando crio duas WO e fecho a app
+    Então as duas têm um número "WO-TMP-XXXX"
+    Quando a rede volta e abro a app
+    Então passam a WO-0120 e WO-0121, uma só vez, e nunca mais mudam
+
+  Cenário: REP-04 — vários aparelhos a numerar
+    Dado 10 WO sem número e três aparelhos ligados ao mesmo tempo
+    Então as 10 recebem números seguidos, sem repetidos nem saltos
+
+  Cenário: REP-05 — da receção à entrega
+    Quando passo a WO de "Receção" a "Pronta"
+    Então a app pede a resolução
+    Quando a entrego por 82 €
+    Então a app recusa, porque não é múltiplo de 5 €
+    Quando a entrego por 70 €
+    Então fica "Entregue", com a garantia a contar de hoje
+
+  Cenário: REP-06 — recuar e desfazer
+    Quando passo a WO a "Em Diagnóstico" e toco em "Desfazer"
+    Então volta a "Receção" e o histórico não tem essa mudança
+    Quando recuo de "Em Reparação" a "Aguarda Reparação"
+    Então a app pede o motivo, que fica no histórico
+
+  Cenário: REP-07 — cancelar e reabrir
+    Quando concluo uma WO em "Aguarda Peças" como cancelada, com o motivo "Peça indisponível"
+    Então fica "Concluída", sem nada a cobrar
+    Quando toco em "Reabrir"
+    Então volta a "Aguarda Peças"
+
+  Cenário: REP-08 — eliminar uma WO criada por engano
+    Dado a WO-0121 em "Receção"
+    Quando a elimino sem rede
+    Então a app recusa e explica porquê
+    Quando a elimino com rede e confirmo
+    Então desaparece de todos os aparelhos e a WO seguinte é a WO-0122
+    E depois de "Receção" já não há "Eliminar"
+
+  Cenário: REP-09 — o mesmo estado mudado em dois aparelhos
+    Dado um telemóvel sem rede e outro com rede, na mesma WO
+    Quando cada um a passa a um estado diferente e a rede volta
+    Então o histórico tem as duas mudanças e vale a última a chegar ao servidor
+
+  Cenário: REP-10 — avisos da Bancada
+    Dado uma WO em "Aguarda Reparação" há 14 dias e outra "Pronta" há 7
+    Então a Bancada mostra "parada há 14 dias" e "pronta há 7 dias"
 ```
 
 ## Funcionalidade: Site público

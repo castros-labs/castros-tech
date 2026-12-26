@@ -1,5 +1,15 @@
 /// Why a change was refused. The screens turn it into text.
-enum Refusal { recommendsItself, clientHasWorkOrders, clientRecommendedOthers, deviceHasWorkOrders, needsConnection }
+enum Refusal {
+  recommendsItself,
+  clientHasWorkOrders,
+  clientRecommendedOthers,
+  deviceHasWorkOrders,
+  needsConnection,
+  statusChange,
+  workOrderChanged,
+  workOrderInProgress,
+  numberingStarted,
+}
 
 final class RefusedException implements Exception {
   const RefusedException(this.refusal);

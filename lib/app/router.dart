@@ -8,8 +8,11 @@ import '../features/clients/referral_page.dart';
 import '../features/devices/device_form_page.dart';
 import '../features/devices/device_page.dart';
 import '../features/devices/unlock_code_page.dart';
+import '../features/intake/intake_page.dart';
 import '../features/more/more_page.dart';
 import '../features/settings/settings_page.dart';
+import '../features/workorders/work_order_form_page.dart';
+import '../features/workorders/work_order_page.dart';
 import 'routes.dart';
 import 'shell.dart';
 
@@ -32,6 +35,18 @@ GoRouter buildRouter() => GoRouter(
         ),
       ],
     ),
+    GoRoute(
+      path: Routes.intake,
+      builder: (context, state) => IntakePage(
+        clientId: state.uri.queryParameters['cliente'],
+        deviceId: state.uri.queryParameters['equipamento'],
+      ),
+    ),
+    GoRoute(path: Routes.workOrder(':id'), builder: (context, state) => WorkOrderPage(state.pathParameters['id']!)),
+    GoRoute(
+      path: Routes.editWorkOrder(':id'),
+      builder: (context, state) => WorkOrderFormPage(state.pathParameters['id']!),
+    ),
     GoRoute(path: Routes.settings, builder: (context, state) => const SettingsPage()),
     GoRoute(path: Routes.newClient, builder: (context, state) => const ClientFormPage()),
     GoRoute(path: Routes.client(':id'), builder: (context, state) => ClientPage(state.pathParameters['id']!)),
@@ -49,6 +64,10 @@ GoRouter buildRouter() => GoRouter(
       path: Routes.editDevice(':id'),
       builder: (context, state) => DeviceFormPage(id: state.pathParameters['id']),
     ),
-    GoRoute(path: Routes.unlockCode(':id'), builder: (context, state) => UnlockCodePage(state.pathParameters['id']!)),
+    GoRoute(
+      path: Routes.unlockCode(':id'),
+      builder: (context, state) =>
+          UnlockCodePage(state.pathParameters['id']!, workOrderId: state.uri.queryParameters['wo']),
+    ),
   ],
 );
