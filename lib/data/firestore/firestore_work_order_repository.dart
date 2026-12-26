@@ -4,8 +4,11 @@ import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/store.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../application/price_book/price_book_repository.dart';
 import '../../application/workorders/work_order_repository.dart';
 import '../../domain/refusal.dart';
+import '../../domain/workorders/quote_rules.dart';
+import 'firestore_price_book_repository.dart';
 import 'tech_store.dart';
 
 /// `tech/main/workOrders` and their counter.
@@ -14,6 +17,19 @@ class FirestoreWorkOrderRepository implements WorkOrderRepository {
 
   static const _maxAttempts = 5;
   static final _random = Random();
+
+  /// What comes from a quote.
+  static const _quoteFields = {
+    'quote',
+    'quoteInternal',
+    'previousQuote',
+    'finalPriceCents',
+    'laborCents',
+    'shippingClientCents',
+    'partsClientCents',
+    'partsCostCents',
+    'shippingCostCents',
+  };
 
   final TechStore _store;
 
@@ -28,6 +44,18 @@ class FirestoreWorkOrderRepository implements WorkOrderRepository {
     TechWorkOrder.fromJson,
     (a, b) => b.value.lastStatusChangeAt.compareTo(a.value.lastStatusChangeAt),
   );
+
+  CollectionReference<Map<String, dynamic>> _parts(String orderId) => _orders.doc(orderId).collection('parts');
+
+  @override
+  Stream<DocList<TechPart>> watchParts(String orderId) => _store.watch(
+    _parts(orderId),
+    TechPart.fromJson,
+    (a, b) => normalizeText(a.value.description).compareTo(normalizeText(b.value.description)),
+  );
+
+  @override
+  String newPartId() => _orders.doc().id;
 
   @override
   ({String clientId, String deviceId, String orderId}) newIds() =>
@@ -63,8 +91,29 @@ class FirestoreWorkOrderRepository implements WorkOrderRepository {
   }
 
   @override
-  void update(Doc<TechWorkOrder> before, TechWorkOrder after, {HistoryEdit? history}) {
-    final fields = TechStore.withTimestamps(changes(before.value.toJson(), _checked(after)));
+  void update(
+    Doc<TechWorkOrder> before,
+    TechWorkOrder after, {
+    HistoryEdit? history,
+    List<PartEdit> parts = const [],
+    List<PriceBookWrite> book = const [],
+  }) {
+    final json = _checked(after);
+    final fields = TechStore.withTimestamps({
+      ...changes(before.value.toJson(), json),
+      if (after.quote != before.value.quote)
+        for (final field in _quoteFields) field: json[field] ?? FieldValue.delete(),
+    });
+    final partFields = [
+      for (final (:id, :before, :after) in parts)
+        (
+          id: id,
+          isNew: before == null,
+          fields: TechStore.withTimestamps(
+            changes(before?.toJson() ?? const {}, TechPart.fromJson(after.toJson()).toJson()),
+          ),
+        ),
+    ];
     if (history case (:final add, :final remove)) {
       if (add != null && after.statusHistory.length > before.value.statusHistory.length) {
         fields['statusHistory'] = FieldValue.arrayUnion([TechStore.withTimestamps(add.toJson())]);
@@ -73,10 +122,21 @@ class FirestoreWorkOrderRepository implements WorkOrderRepository {
       }
       // Otherwise it was full: the oldest entry left, and the list goes whole.
     }
-    if (fields.isEmpty) return;
-    _store.commit(
-      (batch) => batch.update(_orders.doc(before.id), {...fields, 'updatedAt': FieldValue.serverTimestamp()}),
-    );
+    if (fields.isEmpty && parts.isEmpty && book.isEmpty) return;
+    _store.commit((batch) {
+      batch.update(_orders.doc(before.id), {...fields, 'updatedAt': FieldValue.serverTimestamp()});
+      for (final (:id, :isNew, :fields) in partFields) {
+        final document = _parts(before.id).doc(id);
+        if (isNew) {
+          batch.set(document, forCreate(fields));
+        } else {
+          batch.update(document, {...fields, 'updatedAt': FieldValue.serverTimestamp()});
+        }
+      }
+      for (final entry in book) {
+        FirestorePriceBookRepository.addToBatch(_store, batch, entry);
+      }
+    });
   }
 
   /// When another device moved the counter meanwhile, the rules refuse this one before Firestore says
@@ -135,8 +195,10 @@ class FirestoreWorkOrderRepository implements WorkOrderRepository {
     if (found.docs.single.data()['status'] != TechWorkOrderStatus.received.wire) {
       throw const RefusedException(Refusal.workOrderInProgress);
     }
+    // Left from an approval that was taken back.
+    final parts = await _store.fromServer(_parts(id));
     _store.commit((batch) {
-      _store.deleteForGood(batch, [_orders.doc(id)]);
+      _store.deleteForGood(batch, [for (final part in parts.docs) part.reference, _orders.doc(id)]);
       _store.audit(batch, _orders.doc(id), 'WO em Receção apagada');
     });
   }

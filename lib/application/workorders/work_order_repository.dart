@@ -1,6 +1,9 @@
 import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/doc.dart';
 
+import '../../domain/workorders/quote_rules.dart';
+import '../price_book/price_book_repository.dart';
+
 /// What an intake writes, all together or nothing.
 typedef IntakeWrites = ({
   ({String id, TechClient client})? newClient,
@@ -17,11 +20,23 @@ abstract interface class WorkOrderRepository {
   /// All of them, the newest first.
   Stream<DocList<TechWorkOrder>> watchWorkOrders();
 
+  /// Parts of a work order, also the ones left out (`deletedAt`), by description.
+  Stream<DocList<TechPart>> watchParts(String orderId);
+
   ({String clientId, String deviceId, String orderId}) newIds();
+  String newPartId();
   void create(IntakeWrites writes);
 
-  /// Writes only what changed. The history only changes through [history].
-  void update(Doc<TechWorkOrder> before, TechWorkOrder after, {HistoryEdit? history});
+  /// Writes only what changed, together with the [parts] and what the price [book] learns. The
+  /// history only changes through [history]. A new quote is always written whole, with the price and
+  /// the costs that came from it: two devices never leave half of each.
+  void update(
+    Doc<TechWorkOrder> before,
+    TechWorkOrder after, {
+    HistoryEdit? history,
+    List<PartEdit> parts,
+    List<PriceBookWrite> book,
+  });
 
   /// Gives the final number. Nothing happens when it already has one or was deleted. Offline it
   /// throws `RefusedException(needsConnection)`, like the other three below.

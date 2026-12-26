@@ -39,5 +39,14 @@ class FirestoreSettingsRepository implements SettingsRepository {
     );
   });
 
+  @override
+  void setPricing(TechPricing pricing) => _store.commit(
+    (batch) => batch.set(_store.main, {
+      'schemaVersion': 1,
+      'pricing': TechPricing.fromJson(pricing.toJson()).toJson(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true)),
+  );
+
   static String _state(bool isOn) => isOn ? 'ligada' : 'desligada';
 }
