@@ -1,6 +1,6 @@
 # Quote, part margins, competitor comparison, payments and profit
 
-> Requirements: RF-TECH-12, 13, 16, 24…29, 62…66, 68…70 · Gherkin: ORC-01…14, CAN-01…06 · Vectors: `tech-pricing.json`, `tech-profit.json`. All figures below come from the reference implementation that produced those vectors.
+> Requirements: RF-TECH-12, 13, 16, 24…29, 62…66, 68…70 · Gherkin: ORC-01…26, CAN-01…06 · Vectors: `tech-pricing.json`, `tech-profit.json`. All figures below come from the reference implementation that produced those vectors.
 
 ## Principles
 
@@ -168,6 +168,13 @@ flowchart TD
 ```
 
 When the client approves (`quote.approvedOn`), the quote lines become the WO's parts (state `planned`). Parts that are ordered or received later keep their **client price frozen** at the approved value. If a part ends up costing more or less, the margin absorbs the difference, unless the owner re-sends the quote.
+
+More about the window:
+
+- **Draft.** Leaving it keeps what was typed in `quoteDraft`, on the WO. Sending clears it.
+- **Part brought by the client.** With a cost of 0 € the app proposes the exact price 0 €, instead of the 1 € minimum margin.
+- **Two views.** `quote` is what the client can see and `quoteInternal` is the rest. The review screen and the WhatsApp text only receive the first. The explanation of the adjustment can speak of the profit, so it is inside the internal panel, closed by default.
+- **Another quote** after an approval, a refusal and taking back an approval: [lifecycle](wo-lifecycle.md#transition-rules).
 
 ## Cancelled WO: what happens to the parts
 

@@ -97,8 +97,8 @@ Funcionalidade: Emitir um orçamento a partir do custo das peças
   Cenário: ORC-12 — o orçamento alimenta a base de preços
     Dado que "Ventoinha Modelo Y1" ainda não existe na base de preços
     Quando a adiciono a um orçamento com custo 12,90 €
-    Então a janela pede o preço na Loja A e na Loja B, com a opção "Saltar"
-    E se saltar, o estado da comparação é "Sem referência completa" e o total é 35 €
+    Então a janela pede o preço na Loja A e na Loja B, que são opcionais
+    E se os deixar vazios, o estado da comparação é "Sem referência completa" e o total é 35 €
     E ao enviar o orçamento a base de preços passa a ter "Ventoinha Modelo Y1" com o último custo 12,90 €
 
   Cenário: ORC-13 — preço de referência desatualizado
@@ -113,6 +113,60 @@ Funcionalidade: Emitir um orçamento a partir do custo das peças
     Então a mensagem contém "46 €", "Oferta" e "70 €"
     E não contém "38,50", "2,50", "margem", "lucro", "Loja A" nem "Loja B"
     E a WO passa a "Aguarda Aprovação" com o snapshot do orçamento guardado
+
+  Cenário: ORC-18 — rascunho
+    Dado um orçamento a meio, com duas peças
+    Quando saio da janela sem o enviar
+    Então a WO continua em "Em Diagnóstico" e o botão passa a "Continuar orçamento"
+    E ao voltar encontro as duas peças
+
+  Cenário: ORC-19 — o cliente aprova
+    Dado o orçamento do cenário ORC-06, enviado, com as duas peças por comprar
+    Quando carrego em "Cliente aprovou" e confirmo a data
+    Então a WO passa a "Aguarda Peças" com o valor de 70 € e mão de obra de 24 €
+    E tem as duas peças "Por comprar", com o preço ao cliente congelado
+    Mas se já tiver todas as peças, passa a "Aguarda Reparação"
+
+  Cenário: ORC-20 — chega a última peça
+    Dada uma WO em "Aguarda Peças" com uma peça por chegar
+    Quando carrego em "Chegou"
+    Então a WO passa sozinha a "Aguarda Reparação" com a nota "Todas as peças rececionadas"
+    E "Desfazer" volta a "Aguarda Peças" com a peça por comprar
+
+  Cenário: ORC-21 — outra avaria depois de aprovado
+    Dada uma WO em "Aguarda Reparação" com 70 € aprovados
+    Quando envio um novo orçamento com mais uma bateria e o motivo "Bateria gasta"
+    Então a WO volta a "Aguarda Aprovação"
+    E o histórico guarda "Novo orçamento (antes 70 €): Bateria gasta"
+    E as peças que já chegaram continuam na WO
+
+  Cenário: ORC-22 — o cliente recusa o novo orçamento
+    Dado o novo orçamento do cenário ORC-21
+    Quando carrego em "Cliente recusou" e depois em "Repor o aprovado"
+    Então a WO volta a "Aguarda Reparação" com o orçamento de 70 €
+    E em alternativa posso concluí-la como cancelada
+
+  Cenário: ORC-23 — voltar atrás da aprovação
+    Dada uma WO com o orçamento aprovado
+    Quando volto atrás para "Aguarda Aprovação" com um motivo
+    Então o orçamento fica por aprovar e as peças por comprar saem da WO
+    Mas as que já chegaram ficam na WO, como custo
+
+  Cenário: ORC-24 — a mesma peça em dois aparelhos
+    Dado que um telemóvel sem rede orçamenta o "Conector de carga" do "Modelo L5" com o preço da Loja B
+    E que entretanto outro aparelho cria a mesma peça com o preço da Loja A
+    Quando a rede volta
+    Então a base de preços tem uma só peça, com os preços das duas lojas e as duas reparações
+
+  Cenário: ORC-25 — o orçamento mudou noutro aparelho
+    Dado que tenho aberta a pergunta "O cliente aprovou"
+    Quando outro aparelho substitui o orçamento e eu confirmo
+    Então nada é gravado e a app avisa "A reparação foi alterada entretanto."
+
+  Cenário: ORC-26 — enviar e aprovar sem rede
+    Dado que o telemóvel está sem rede
+    Quando envio um orçamento, o aprovo e fecho a app
+    Então, com a rede de volta, o orçamento, as peças e a base de preços chegam uma só vez
 ```
 
 ## Funcionalidade: Peças de uma WO cancelada

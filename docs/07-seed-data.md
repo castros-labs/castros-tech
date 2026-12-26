@@ -73,6 +73,6 @@ Printed on the Comprovativo de Receção. They are editable in Settings; these a
 | Reception | "Olá {nome}! O {equipamento} deu entrada com o número {wo}. Pode acompanhar a reparação em {link}, com este número e o seu contacto." |
 | Reply to a request | "Olá {nome}! Recebi o seu pedido de orçamento para o {equipamento}. O orçamento é gratuito. Quando lhe dá jeito trazer o equipamento?" |
 | Review | "Olá {nome}! Obrigado pela confiança. Se quiser deixar a sua opinião sobre a reparação, é só abrir este link: {link de avaliação}" |
-| Quote | "Olá {nome}! O orçamento para o {equipamento} é de {total} ({linhas com preço ao cliente; ofertas indicadas}). O orçamento é gratuito. Avanço com a reparação?" |
+| Quote | "Olá {nome}! O orçamento para o {equipamento} é de {total} ({linhas com preço ao cliente; ofertas indicadas; portes; mão de obra}). O orçamento é gratuito. Avanço com a reparação?" |
 | Ready | "Olá {nome}! O {equipamento} já está pronto ({wo}). Valor: {valor}. Quando der jeito, combinamos a entrega. {link}" |
 | Reminder unpaid | "Olá {nome}, fica a faltar {valor} da reparação {wo}. Obrigado!" |

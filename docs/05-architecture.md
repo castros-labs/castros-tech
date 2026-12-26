@@ -66,6 +66,10 @@ flowchart TB
 - `domain/workorders/WorkOrderRules` is pure Dart: what a change of state needs, what it does to the WO, the next step, the warranty, the "parada" and "pronta há n dias" warnings and the search. The reference results are in `tech-work-orders.json`.
 - `IntakeActions` writes the client, the device, its unlock code and the WO in **one batch**.
 - A change of state writes only its own fields, and the history grows with `arrayUnion` and shrinks (undo) with `arrayRemove`. Two devices keep both entries; the last one to reach the server is the state. When payments join, the WO needs versions like the Finance transactions.
+- `domain/workorders/QuoteRules` is pure Dart too: issue, approve, put back, take back and receive a part. Each returns the WO and the parts that change, and "Desfazer" writes both back.
+- A quote is written whole (`quote`, `quoteInternal`, `previousQuote` and the amounts that came from it), so two devices never leave half of each. The last to reach the server stays.
+- `QuoteActions` writes the WO and the price book in **one batch** when sending, and the WO and its parts in another when approving. If the quote or the state changed since the question was opened, nothing is written.
+- The parts of a WO are read when its page opens. Without a connection, a change that needs parts that are not on the phone is refused.
 - `WorkOrderNumbering` watches the provisional WOs that the server already has and numbers them one at a time, oldest first, while the owner is signed in. It tries again on every change of the list and every 30 seconds ([flow](https://github.com/castros-labs/castros-hub/blob/main/docs/04-flows/seq-wo-numbering.md)).
 - The fields of a client, a device, a recommendation and an unlock code are in `app/widgets`, shared by their own pages and by the intake.
 
@@ -80,7 +84,7 @@ Like the finance Ledger Writer, **one component builds every batch that touches 
 | RecordPayment | `payments/{id}` · `workOrders/{wo}.payment.{paidCents,status}` · `bridge/main/events/wo-{wo}-pay-{n}` |
 | ChangeStatus → delivered | `workOrders/{wo}` (status, deliveredOn, warranty, history) · `monthlyStats/{month}` increments · schedule items |
 | RecordConsumableOrTool | `overheadExpenses/{id}` · `monthlyStats/{month}.overheadCents` · `bridge/main/events/ovh-{id}` (never touches a WO) |
-| IssueQuote / ApproveQuote | `workOrders/{wo}.quote` snapshot (client prices, labour, total) · on approval: parts `planned` with `clientUnitCents` frozen · status change |
+| IssueQuote / ApproveQuote | `workOrders/{wo}.quote` snapshot (client prices, labour, total) and `quoteInternal` · `priceBook` entries and observations · on approval: parts `planned` with `clientUnitCents` frozen · status change |
 | Edit/undo after a confirmed bridge event | Original movement updated · reversal event `-rev-k` (+ new event) · `audit/` entry |
 
 The `BridgeProducer` reads the event's current status from the cache. If it is `pending`, it overwrites the event; if `confirmed`/`dismissed`, it emits a reversal (RF-TECH-33).
@@ -105,7 +109,7 @@ cancelLoss(parts, shipping, returnShipments) -> {loss, breakdown, stockMovements
 - Margin: degressive marginal brackets, minimum, optional cap, round-up step; per-line overrides (`percent`, `amount`, `price`).
 - Gifts: client price 0, cost added to the host line's base.
 - Totals: lines rounded up to the euro, total up to 5 €, then the competitor adjustment against the cheapest complete reference shop: target from degressive marginal brackets on the shop's total (85/80/75/70%), ceiling = target + 10%; +5 € steps up to the target (never above the ceiling), one −5 € step above the ceiling (never leaving less than the profit floor).
-- `PriceBookRepository` resolves `partKey`, supplies `priceRef` to the engine and is updated in the same `TechWriter` batch as the quote snapshot.
+- `PriceBookRules` (domain) makes the `partKey`; the quote window takes the shop prices from the copy of the book on the phone, and the book is updated in the same batch as the quote. It is merged with `set(merge: true)`: with `mergeFields`, `arrayUnion` starts again from an empty list.
 - Cancellation: `cancelLoss` produces the loss, the stock movements (`costAlreadyExpensed`) and the bridge events for return shipping and refunds.
 - The **client view** and the **internal view** are produced from two separate projections of the result. The client projection (`WoDocumentBuilder`, WhatsApp text) never receives cost or margin fields.
 
