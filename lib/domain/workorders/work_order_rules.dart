@@ -5,7 +5,16 @@ import '../refusal.dart';
 typedef WoStatus = TechWorkOrderStatus;
 
 /// What is missing for a change of state.
-enum StatusIssue { notAllowed, needsReason, needsResolution, needsFinalPrice, priceNotMultipleOf5, needsConfirmation }
+enum StatusIssue {
+  notAllowed,
+  needsReason,
+  needsQuote,
+  needsApproval,
+  needsResolution,
+  needsFinalPrice,
+  priceNotMultipleOf5,
+  needsConfirmation,
+}
 
 /// A change of state and what the owner answered on the way.
 final class StatusChange {
@@ -88,8 +97,18 @@ abstract final class WorkOrderRules {
     };
     final at = path.indexOf(from);
     if (at < 0 || from == to) return StatusIssue.notAllowed;
+    // The approved quote is put back instead.
+    if (from == WoStatus.awaitingApproval && to == WoStatus.diagnosing && order.previousQuote != null) {
+      return StatusIssue.notAllowed;
+    }
     if (at > 0 && path[at - 1] == to) return hasReason ? null : StatusIssue.needsReason;
     if (!path.skip(at + 1).contains(to)) return StatusIssue.notAllowed;
+    if (!wasDelivered) {
+      final quote = order.quote;
+      if (to == WoStatus.awaitingApproval) return quote == null ? StatusIssue.needsQuote : null;
+      final isLater = mainStates.indexOf(to) > mainStates.indexOf(WoStatus.awaitingApproval);
+      if (quote != null && quote.approvedOn == null && isLater) return StatusIssue.needsApproval;
+    }
     if (needsResolution(to) && (change.resolution ?? order.resolution ?? '').trim().isEmpty) {
       return StatusIssue.needsResolution;
     }
@@ -111,10 +130,14 @@ abstract final class WorkOrderRules {
   /// Every state it can go to, whatever is still missing.
   static List<WoStatus> options(TechWorkOrder order) => [
     for (final status in WoStatus.values)
-      if (check(order, StatusChange(status), today: order.receivedOn) != StatusIssue.notAllowed) status,
+      if (check(order, StatusChange(status), today: order.receivedOn) case final issue
+          when issue != StatusIssue.notAllowed &&
+              // First the client approves the quote.
+              !(issue == StatusIssue.needsApproval && needsResolution(status)))
+        status,
   ];
 
-  /// The usual next step. Without parts in the quote there is nothing to wait for after the approval.
+  /// The usual next step. Approving the quote decides itself between waiting for parts and the repair.
   static WoStatus? next(TechWorkOrder order) => switch (order.status) {
     WoStatus.received => WoStatus.diagnosing,
     WoStatus.diagnosing => WoStatus.awaitingApproval,
@@ -135,13 +158,11 @@ abstract final class WorkOrderRules {
     if (check(order, change, today: today) != null) throw const RefusedException(Refusal.statusChange);
     final to = change.to;
     final (from, wasDelivered) = (order.status, order.deliveredOn != null);
-    final entry = TechStatusChange(status: to, at: at, note: _text(change.note));
-    final all = [...history(order), entry];
-    var after = order.copyWith(
-      status: to,
-      statusHistory: all.length > maxHistory ? all.sublist(all.length - maxHistory) : all,
-      lastStatusChangeAt: at,
-      resolution: _text(change.resolution) ?? order.resolution,
+    var after = enter(
+      order.copyWith(resolution: _text(change.resolution) ?? order.resolution),
+      to,
+      at: at,
+      note: _text(change.note),
     );
     if (to == WoStatus.closed) {
       after = after.copyWith(
@@ -178,8 +199,21 @@ abstract final class WorkOrderRules {
     return after.copyWith(payment: _payment(after));
   }
 
+  /// [order] in the state [to], with its entry in the history and nothing else changed.
+  static TechWorkOrder enter(TechWorkOrder order, WoStatus to, {required DateTime at, String? note}) {
+    final all = [...history(order), TechStatusChange(status: to, at: at, note: note)];
+    return order.copyWith(
+      status: to,
+      statusHistory: all.length > maxHistory ? all.sublist(all.length - maxHistory) : all,
+      lastStatusChangeAt: at,
+    );
+  }
+
   static TechWorkOrder withPrice(TechWorkOrder order, Money price) {
-    final after = order.copyWith(finalPriceCents: price, laborCents: price - order.partsClientCents);
+    final after = order.copyWith(
+      finalPriceCents: price,
+      laborCents: price - order.partsClientCents - (order.shippingClientCents ?? Money.zero),
+    );
     return after.copyWith(payment: _payment(after));
   }
 
