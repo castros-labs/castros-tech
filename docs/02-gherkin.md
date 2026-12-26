@@ -414,7 +414,51 @@ Funcionalidade: Acompanhar as encomendas das peças da WO
   Cenário: ENC-04 — encomenda atrasada
     Dado a "Bateria" encomendada a 01/11 sem data prevista
     Quando são 15/11 e ainda não foi rececionada
-    Então aparece o alerta "Encomenda atrasada · Bateria · WO-0042"
+    Então a WO-0042 mostra "encomenda atrasada" na Bancada e na ficha
+    E aparece com o filtro "Encomendas atrasadas"
+
+  Cenário: ENC-05 — compra que a Finance já confirmou
+    Dado o "Ecrã" comprado por 40,00 € e já confirmado na Finance
+    Quando corrijo o custo para 42,00 €
+    Então a Finance recebe um estorno de 40,00 € e uma compra nova de 42,00 €, ambos por confirmar
+    E sem rede a app recusa a correção e pede ligação
+
+  Cenário: ENC-06 — anular uma encomenda que a Finance ainda não tratou
+    Quando anulo a encomenda da "Bateria"
+    Então a "Bateria" volta a "Pendente de compra" com o custo do orçamento
+    E o aviso sai dos pendentes da Finance
+
+  Cenário: ENC-07 — comprada ao balcão e já paga
+    Quando registo o "Ecrã" com "Já a tenho comigo" e "Já estava paga: não avisar"
+    Então o "Ecrã" fica "Rececionada" hoje e conta no custo da reparação
+    E a Finance não recebe nenhum aviso
+
+  Cenário: ENC-08 — sem rede
+    Dado o telemóvel sem rede
+    Quando encomendo as duas peças, corrijo o custo do "Ecrã" e receciono-o
+    E a rede volta
+    Então cada compra chega uma só vez à Finance, com o custo corrigido
+
+  Cenário: ENC-09 — dois telemóveis compram a mesma peça
+    Dado que os dois registaram a compra do "Ecrã", um deles sem rede
+    Quando a rede volta
+    Então fica inteira a última compra a chegar, sem misturar o custo de uma com o fornecedor da outra
+
+  Cenário: ENC-10 — orçamento novo com uma peça já encomendada
+    Dado o "Ecrã" já encomendado
+    Quando o cliente aprova um orçamento novo sem o "Ecrã"
+    Então o "Ecrã" continua na reparação como custo que não é cobrado
+    E não impede a WO de avançar quando chega a "Bateria"
+
+  Cenário: ENC-11 — peça fora do orçamento
+    Quando adiciono um "Conector de carga" de 5,00 € durante a reparação
+    Então o preço ao cliente não muda e o lucro previsto baixa 5,00 €
+
+  Cenário: ENC-12 — instalada ao ficar pronta
+    Dado as duas peças "Rececionada"
+    Quando marco a WO como "Pronta"
+    Então as duas ficam "Instalada" hoje
+    E "Desfazer" volta a pô-las "Rececionada"
 ```
 
 ## Funcionalidade: Garantias

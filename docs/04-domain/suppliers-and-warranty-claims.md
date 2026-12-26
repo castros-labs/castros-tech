@@ -1,10 +1,10 @@
 # Suppliers, part orders and supplier warranty claims (RMA)
 
-> Requirements: RF-TECH-16, 18, 79, 81…86 · Gherkin: ENC-01…04, GAR-03…09 · Vectors: `tech-warranty.json`, `tech-dates-alerts.json` (`partAlerts`). Fixtures use generic names ("Fornecedor A") and "correio registado" for the carrier.
+> Requirements: RF-TECH-16, 18, 79, 81…86 · Gherkin: ENC-01…12, GAR-03…09 · Vectors: `tech-part-orders.json`, `tech-warranty.json`, `tech-dates-alerts.json` (`partAlerts`). Fixtures use generic names ("Fornecedor A") and "correio registado" for the carrier.
 
 ## Suppliers
 
-Managed in the Hub (Tech module → **Fornecedores**); the Tech app can pick them and quick-add one (name + warranty).
+Managed in the Tech app (Mais → **Fornecedores**), with a quick add while ordering (name and warranty). The Hub gets the same page with its Tech module. Names are unique, without counting capitals, accents and spaces.
 
 | Field | Notes |
 |---|---|
@@ -12,9 +12,9 @@ Managed in the Hub (Tech module → **Fornecedores**); the Tech app can pick the
 | `warranty` | Default warranty for parts from this supplier: `{unit: days \| months, value}` or none. Some suppliers give more time than others |
 | `returnShippingRefundCapCents` | How much of the return shipping the supplier usually refunds when a fault is confirmed (empty = no known limit) |
 | `defaultCarrier` | e.g. "Correio registado" |
-| `active` | Inactive suppliers are hidden from the pickers |
+| `active` | "Arquivar" hides a supplier from the pickers; "Repor" brings it back. The parts keep the name they were bought with |
 
-The supplier list in the Hub shows, for each supplier: warranty, shipping refund limit, number of parts bought, open claims and the claim success rate (confirmed / closed claims).
+The list shows the warranty. The number of parts bought, the open claims and the claim success rate (confirmed / closed claims) come with the claims.
 
 ## Part order tracking
 
@@ -26,7 +26,9 @@ stateDiagram-v2
   [*] --> planned: quote approved (Pendente de compra)
   planned --> ordered: Encomendar (supplier, order ref, tracking?, expected date?)
   ordered --> received: Rececionar (receivedOn) · supplier warranty starts
-  received --> installed: Instalar
+  received --> installed: WO Pronta or delivered (automatic)
+  ordered --> planned: Anular encomenda
+  received --> ordered: Afinal não chegou
   [*] --> received: taken from stock
   installed --> [*]
 ```
@@ -36,7 +38,7 @@ stateDiagram-v2
 | `planned` | Pendente de compra | From the approved quote (client price frozen) |
 | `ordered` | Encomendada | `orderedOn`, supplier, order reference, tracking number (optional, carrier link when known), `expectedOn` (optional), cost and shipping |
 | `received` | Rececionada | `receivedOn`: **start of the supplier warranty** |
-| `installed` | Instalada | `installedOn` |
+| `installed` | Instalada | `installedOn`: the day the WO became Pronta or was delivered. "Não foi instalada" puts one back |
 
 **WO status follows the parts** (vector `woStatusFromParts`):
 
@@ -50,7 +52,32 @@ flowchart LR
 ```
 
 - The automatic move is written to the status history ("Todas as peças rececionadas").
-- **Alert `partOrderLate`**: an ordered part is late when `today > expectedOn`, or, without an expected date, 14 days after `orderedOn` (`partLateDays`).
+- A dropped part does not hold the WO. An extra one does while the WO is in Aguarda Peças, but adding it never moves the WO back.
+- If two phones without a connection each receive one of the last two parts, neither sees the other. The WO stays in Aguarda Peças and its page offers "Passar a Aguarda Reparação".
+- **Late order (`partOrderLate`)**: `today > expectedOn`, or, without an expected date, 14 days after `orderedOn`. The WO keeps `openOrders` (what is on its way, by part), so the bench shows "encomenda atrasada" without reading the parts. The notification and `partLateDays` come with the Hoje screen.
+
+## Buying
+
+One form for one or more parts: supplier (required), warranty (from the supplier, editable), real cost of each part, shipping, where the money came from, date, and optional order reference, tracking and expected date.
+
+| Case | What happens |
+|---|---|
+| "Já a tenho comigo" | The part is received on the day it was bought |
+| "Já estava paga: não avisar" | Counts as a cost, without a bridge event |
+| Shipping | Goes to the first part of the purchase, and to its event |
+| Bridge | One event per part, `part-{partId}`, when it is **bought**, because that is when the money leaves |
+| Corrected or cancelled, event `pending` | The same event is rewritten, or becomes `dismissed`. Works offline |
+| Corrected or cancelled, event `confirmed` | Reversal `part-{partId}-rev-1` and, if there is still a purchase, `part-{partId}n2`. Needs a connection |
+| Finance confirmed while the phone was offline | The rules refuse everything that was written together, and the app tells the owner |
+| Cancelled before it arrived | The part goes back to Pendente de compra, with the cost of the quote |
+| Cancelled after it arrived | The part stays, with the cost of the quote and without a purchase |
+| Two phones buy the same part | A purchase is written whole, so the last one to arrive stays, never half of each |
+| Tracking | "Copiar tracking" or, when it is a link, "Seguir encomenda" |
+| WO with purchases | Cannot be deleted while it is in Receção |
+
+The [price book](price-references.md) learns the real cost of each purchase. Supplier, costs and tracking are never in the quote, in the text for the client or in the logs.
+
+**New quote with a part already bought.** If the part is still in the quote, it keeps its order and its real cost, and its quantity cannot change (another line can be added). If it was left out, it becomes `isDropped`: a cost that is not charged and does not hold the WO.
 
 ## Supplier warranty
 

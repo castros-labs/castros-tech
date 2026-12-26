@@ -123,6 +123,12 @@ abstract final class WorkOrderRules {
 
   static bool needsResolution(WoStatus status) => status == WoStatus.ready || status == WoStatus.delivered;
 
+  /// From work to do to work done, also when "Pronta" is skipped.
+  static bool finishesRepair(WoStatus from, WoStatus to) =>
+      to == WoStatus.ready && from != WoStatus.delivered && from != WoStatus.closed ||
+      // From "Em Garantia" it is a return that never was.
+      to == WoStatus.delivered && from != WoStatus.ready && from != WoStatus.inWarranty && from != WoStatus.closed;
+
   static bool isBack(TechWorkOrder order, WoStatus to) =>
       order.status != WoStatus.closed &&
       to != WoStatus.closed &&

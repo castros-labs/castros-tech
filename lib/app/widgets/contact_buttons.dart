@@ -20,7 +20,7 @@ class ContactButtons extends StatelessWidget {
           label: const Text('WhatsApp'),
         ),
         FilledButton.tonalIcon(
-          onPressed: () => _open(context, Uri(scheme: 'tel', path: phoneE164)),
+          onPressed: () => openOutside(context, Uri(scheme: 'tel', path: phoneE164)),
           icon: const Icon(Icons.call_outlined),
           label: const Text('Ligar'),
         ),
@@ -30,12 +30,13 @@ class ContactButtons extends StatelessWidget {
 }
 
 /// With [text] already written, for the owner to send. Spaces go as %20, as WhatsApp documents.
-Future<void> openWhatsApp(BuildContext context, String phoneE164, {String? text}) => _open(
+Future<void> openWhatsApp(BuildContext context, String phoneE164, {String? text}) => openOutside(
   context,
   Uri.https('wa.me', phoneE164.substring(1)).replace(query: text == null ? null : 'text=${Uri.encodeComponent(text)}'),
 );
 
-Future<void> _open(BuildContext context, Uri link) async {
+/// Any link, in the app of the phone that handles it.
+Future<void> openOutside(BuildContext context, Uri link) async {
   if (await openLink(link) || !context.mounted) return;
   showMessage(context, 'Não há nenhuma app neste telemóvel para isso.');
 }

@@ -8,6 +8,7 @@ import '../../app/strings.dart';
 import '../../app/widgets/contact_buttons.dart';
 import '../../app/widgets/quote_views.dart';
 import '../../app/widgets/section_title.dart';
+import '../../domain/parts/part_rules.dart';
 import '../../domain/payments/payment_rules.dart';
 import '../../domain/workorders/work_order_rules.dart';
 import 'payment_flow.dart';
@@ -29,6 +30,9 @@ class PaymentSection extends ConsumerWidget {
     final isWarning = status == TechPaymentStatus.depositToRefund || PaymentRules.isOverdue(order.value);
     final phone = ref.watch(clientsProvider).value?.find(order.value.clientId)?.value.phoneE164;
     final canRecord = !isClosed || paid.isPositive;
+    // Added up from the parts: the sums in the work order can be behind.
+    final parts = ref.watch(partsProvider(order.id)).value;
+    final costed = parts == null ? order.value : PartRules.withCosts(order.value, parts.docs.map((part) => part.value));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -65,7 +69,7 @@ class PaymentSection extends ConsumerWidget {
             child: _PaymentTile(order, id, payments[id]!, events?.find(payments[id]!.eventId)?.value),
           ),
         if (order.value.deliveredOn != null)
-          if (PaymentRules.profit(order.value) case final profit?)
+          if (PaymentRules.profit(costed) case final profit?)
             ExpansionTile(
               leading: const Icon(Icons.visibility_off_outlined),
               title: const Text('Só para si'),
@@ -75,10 +79,10 @@ class PaymentSection extends ConsumerWidget {
               expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 AmountRow('Valor final', PtFormat.money(order.value.finalPriceCents!)),
-                if (order.value.partsCostCents.isPositive)
-                  AmountRow('Custo das peças', PtFormat.money(order.value.partsCostCents)),
-                if (order.value.shippingCostCents.isPositive)
-                  AmountRow('Custo dos portes', PtFormat.money(order.value.shippingCostCents)),
+                if (costed.partsCostCents.isPositive)
+                  AmountRow('Custo das peças', PtFormat.money(costed.partsCostCents)),
+                if (costed.shippingCostCents.isPositive)
+                  AmountRow('Custo dos portes', PtFormat.money(costed.shippingCostCents)),
                 AmountRow('Lucro', PtFormat.money(profit), isStrong: true),
               ],
             ),

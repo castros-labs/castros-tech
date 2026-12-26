@@ -2,7 +2,7 @@ import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/doc.dart';
 
 import '../../domain/bridge/bridge_rules.dart';
-import '../../domain/workorders/quote_rules.dart';
+import '../../domain/parts/part_rules.dart';
 import '../price_book/price_book_repository.dart';
 
 /// What an intake writes, all together or nothing.
@@ -28,7 +28,8 @@ abstract interface class WorkOrderRepository {
   String newPartId();
   void create(IntakeWrites writes);
 
-  /// Writes only what changed, together with the [parts] and what the price [book] learns. The
+  /// Writes only what changed, together with the [parts], what the price [book] learns and the
+  /// [events] for castros-finance. The
   /// history only changes through [history]. A new quote is always written whole, with the price and
   /// the costs that came from it: two devices never leave half of each.
   void update(
@@ -37,6 +38,7 @@ abstract interface class WorkOrderRepository {
     HistoryEdit? history,
     List<PartEdit> parts,
     List<PriceBookWrite> book,
+    List<BridgeWrite> events,
   });
 
   /// Events for castros-finance of a work order (`bridge/main/events`).
@@ -56,6 +58,10 @@ abstract interface class WorkOrderRepository {
     required List<BridgeWrite> events,
   });
 
+  /// The same for the purchase of the only part in [outcome]: only while the part there is still as
+  /// it was before.
+  Future<void> reversePurchase(Doc<TechWorkOrder> order, WorkOrderOutcome outcome, List<BridgeWrite> events);
+
   /// Gives the final number. Nothing happens when it already has one or was deleted. Offline it
   /// throws `RefusedException(needsConnection)`, like the other three below.
   Future<void> assignNumber(String id);
@@ -65,6 +71,6 @@ abstract interface class WorkOrderRepository {
   Future<int?> nextNumber();
   Future<void> setFirstNumber(int number);
 
-  /// Only one that is still in the first state and has no money received.
+  /// Only one that is still in the first state and has no money received nor parts bought.
   Future<void> delete(String id);
 }

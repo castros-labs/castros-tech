@@ -7,9 +7,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../application/price_book/price_book_repository.dart';
 import '../../application/workorders/work_order_repository.dart';
 import '../../domain/bridge/bridge_rules.dart';
+import '../../domain/parts/part_rules.dart';
 import '../../domain/payments/payment_rules.dart';
 import '../../domain/refusal.dart';
-import '../../domain/workorders/quote_rules.dart';
 import 'bridge_producer.dart';
 import 'firestore_price_book_repository.dart';
 import 'tech_store.dart';
@@ -18,9 +18,22 @@ import 'tech_store.dart';
 class FirestoreWorkOrderRepository implements WorkOrderRepository {
   const FirestoreWorkOrderRepository(this._store);
 
-  /// Told to the owner instead of the code when the rules refuse a payment.
-  static const paymentRefused = 'payment-confirmed-meanwhile';
+  /// Told to the owner instead of the code when the rules refuse a payment or a purchase.
+  static const eventRefused = 'event-confirmed-meanwhile';
 
+  static const _purchaseFields = [
+    'supplierId',
+    'supplierName',
+    'orderedOn',
+    'orderRef',
+    'trackingNumber',
+    'expectedOn',
+    'warranty',
+    'unitCostCents',
+    'shippingCents',
+    'fundingKey',
+    'bridgeEventId',
+  ];
   static const _maxAttempts = 5;
   static final _random = Random();
 
@@ -104,23 +117,16 @@ class FirestoreWorkOrderRepository implements WorkOrderRepository {
     HistoryEdit? history,
     List<PartEdit> parts = const [],
     List<PriceBookWrite> book = const [],
+    List<BridgeWrite> events = const [],
   }) {
     final json = _checked(after);
     final fields = TechStore.withTimestamps({
-      ...changes(before.value.toJson(), json),
+      ...changes(before.value.toJson(), json)..remove('openOrders'),
+      ..._openOrderFields(before.value, after),
       if (after.quote != before.value.quote)
         for (final field in _quoteFields) field: json[field] ?? FieldValue.delete(),
     });
-    final partFields = [
-      for (final (:id, :before, :after) in parts)
-        (
-          id: id,
-          isNew: before == null,
-          fields: TechStore.withTimestamps(
-            changes(before?.toJson() ?? const {}, TechPart.fromJson(after.toJson()).toJson()),
-          ),
-        ),
-    ];
+    final partFields = [for (final part in parts) (id: part.id, isNew: part.before == null, fields: _partFields(part))];
     if (history case (:final add, :final remove)) {
       if (add != null && after.statusHistory.length > before.value.statusHistory.length) {
         fields['statusHistory'] = FieldValue.arrayUnion([TechStore.withTimestamps(add.toJson())]);
@@ -129,7 +135,7 @@ class FirestoreWorkOrderRepository implements WorkOrderRepository {
       }
       // Otherwise it was full: the oldest entry left, and the list goes whole.
     }
-    if (fields.isEmpty && parts.isEmpty && book.isEmpty) return;
+    if (fields.isEmpty && parts.isEmpty && book.isEmpty && events.isEmpty) return;
     _store.commit((batch) {
       batch.update(_orders.doc(before.id), {...fields, 'updatedAt': FieldValue.serverTimestamp()});
       for (final (:id, :isNew, :fields) in partFields) {
@@ -143,6 +149,32 @@ class FirestoreWorkOrderRepository implements WorkOrderRepository {
       for (final entry in book) {
         FirestorePriceBookRepository.addToBatch(_store, batch, entry);
       }
+      for (final event in events) {
+        _bridge.addToBatch(batch, event);
+      }
+    }, refusedAs: events.isEmpty ? null : eventRefused);
+  }
+
+  /// One by one: another device may have ordered or received others.
+  static Map<String, Object?> _openOrderFields(TechWorkOrder before, TechWorkOrder after) {
+    final (old, now) = (before.openOrders ?? const {}, after.openOrders ?? const {});
+    return {
+      for (final id in {...old.keys, ...now.keys})
+        if (old[id] != now[id]) 'openOrders.$id': now[id]?.toJson() ?? FieldValue.delete(),
+    };
+  }
+
+  /// A purchase goes whole. With only what changed, two phones that bought the same part would leave
+  /// the cost of one with the supplier of the other.
+  static Map<String, Object?> _partFields(PartEdit part) {
+    final before = part.before?.toJson() ?? const {};
+    final after = TechPart.fromJson(part.after.toJson()).toJson();
+    final fields = changes(before, after);
+    final isPurchase = before['orderedOn'] != null || after['orderedOn'] != null;
+    return TechStore.withTimestamps({
+      ...fields,
+      if (isPurchase && _purchaseFields.any(fields.containsKey))
+        for (final field in _purchaseFields) field: after[field] ?? FieldValue.delete(),
     });
   }
 
@@ -157,7 +189,7 @@ class FirestoreWorkOrderRepository implements WorkOrderRepository {
       for (final event in events) {
         _bridge.addToBatch(batch, event);
       }
-    }, refusedAs: paymentRefused);
+    }, refusedAs: eventRefused);
   }
 
   @override
@@ -174,20 +206,43 @@ class FirestoreWorkOrderRepository implements WorkOrderRepository {
     if (order?.payments?[id] == after) return;
     if (order == null || order.payments?[id] != before) throw const RefusedException(Refusal.workOrderChanged);
     transaction.update(document, _paymentFields(id, PaymentRules.withPayment(order, id, after)));
+    _reverse(transaction, events);
+  });
+
+  @override
+  Future<void> reversePurchase(Doc<TechWorkOrder> order, WorkOrderOutcome outcome, List<BridgeWrite> events) =>
+      _transaction((transaction) async {
+        final edit = outcome.parts.single;
+        final document = _parts(order.id).doc(edit.id);
+        final part = _store.read(await transaction.get(document), TechPart.fromJson)?.value;
+        // The answer to the last attempt was lost.
+        if (part == edit.after) return;
+        if (part == null || part != edit.before) throw const RefusedException(Refusal.workOrderChanged);
+        transaction
+          ..update(document, {..._partFields(edit), 'updatedAt': FieldValue.serverTimestamp()})
+          ..update(_orders.doc(order.id), {
+            ..._openOrderFields(order.value, outcome.order),
+            'partsCostCents': outcome.order.partsCostCents.cents,
+            'shippingCostCents': outcome.order.shippingCostCents.cents,
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        _reverse(transaction, events);
+      });
+
+  void _reverse(Transaction transaction, List<BridgeWrite> events) {
     for (final event in events) {
       _bridge.addToTransaction(transaction, event);
-      if (event.kind == BridgeWriteKind.reversal) {
-        transaction.set(
-          _store.newAuditEntry,
-          _store.auditEntry(
-            _bridge.document(event.event.eventId),
-            'Estorno de um movimento já confirmado',
-            action: 'bridgeReversal',
-          ),
-        );
-      }
+      if (event.kind != BridgeWriteKind.reversal) continue;
+      transaction.set(
+        _store.newAuditEntry,
+        _store.auditEntry(
+          _bridge.document(event.event.eventId),
+          'Estorno de um movimento que a Finance já tratou',
+          action: 'bridgeReversal',
+        ),
+      );
     }
-  });
+  }
 
   static Map<String, Object?> _paymentFields(String id, TechWorkOrder after) {
     final json = _checked(after);
@@ -206,7 +261,14 @@ class FirestoreWorkOrderRepository implements WorkOrderRepository {
   Future<void> assignNumber(String id) async {
     for (var attempt = 1; ; attempt++) {
       try {
-        return await _transaction((transaction) => _assign(transaction, id));
+        // Transactions cannot search, so the parts are looked up before.
+        final parts = await _store.fromServer(_parts(id));
+        return await _transaction(
+          (transaction) => _assign(transaction, id, [
+            for (final part in parts.docs)
+              if (part.data()['bridgeEventId'] case final String event) event,
+          ]),
+        );
       } on FirebaseException catch (error) {
         if (error.code != 'permission-denied' || attempt == _maxAttempts) rethrow;
         await Future<void>.delayed(Duration(milliseconds: 100 * attempt + _random.nextInt(200)));
@@ -214,23 +276,25 @@ class FirestoreWorkOrderRepository implements WorkOrderRepository {
     }
   }
 
-  Future<void> _assign(Transaction transaction, String id) async {
+  /// [purchases] are the bridge events of its parts.
+  Future<void> _assign(Transaction transaction, String id, List<String> purchases) async {
     final order = await transaction.get(_orders.doc(id));
     // Another device was faster, or the answer to the last attempt was lost.
     if (!order.exists || order.data()!['woNumber'] != null) return;
     final counter = await transaction.get(_counter);
     final payments = _store.read(order, TechWorkOrder.fromJson)?.value.payments ?? const {};
     final events = [
-      for (final payment in payments.values) _bridge.read(await transaction.get(_bridge.document(payment.eventId))),
+      for (final eventId in [...payments.values.map((payment) => payment.eventId), ...purchases])
+        ?_bridge.read(await transaction.get(_bridge.document(eventId))),
     ];
     final number = counter.exists ? counter.data()!['next'] as int : 1;
     final woNumber = 'WO-${'$number'.padLeft(4, '0')}';
     _moveCounter(transaction, counter, number + 1);
     // Those that Finance did not see yet show the final number.
-    for (final (index, payment) in payments.values.indexed) {
-      if (events[index]?.status != BridgeEventStatus.pending) continue;
-      transaction.update(_bridge.document(payment.eventId), {
-        'description': BridgeRules.describe(woNumber, payment),
+    for (final event in events) {
+      if (event.status != BridgeEventStatus.pending) continue;
+      transaction.update(_bridge.document(event.eventId), {
+        'description': BridgeRules.renumbered(event, woNumber),
         'reference.woNumber': woNumber,
         'updatedAt': FieldValue.serverTimestamp(),
       });
@@ -276,6 +340,9 @@ class FirestoreWorkOrderRepository implements WorkOrderRepository {
     }
     // Left from an approval that was taken back.
     final parts = await _store.fromServer(_parts(id));
+    if (parts.docs.any((part) => part.data()['orderedOn'] != null)) {
+      throw const RefusedException(Refusal.hasPurchases);
+    }
     _store.commit((batch) {
       _store.deleteForGood(batch, [for (final part in parts.docs) part.reference, _orders.doc(id)]);
       _store.audit(batch, _orders.doc(id), 'WO em Receção apagada');

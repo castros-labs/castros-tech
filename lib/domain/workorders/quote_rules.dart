@@ -1,16 +1,11 @@
 import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/doc.dart';
 
+import '../parts/part_rules.dart';
 import '../payments/payment_rules.dart';
 import '../price_book/price_book_rules.dart';
 import '../refusal.dart';
 import 'work_order_rules.dart';
-
-/// A part before and after a change. [before] is null when it is new.
-typedef PartEdit = ({String id, TechPart? before, TechPart after});
-
-/// A work order and its parts after a change that touches both.
-typedef QuoteOutcome = ({TechWorkOrder order, List<PartEdit> parts});
 
 enum QuoteIssue { notAllowed, needsReason }
 
@@ -26,7 +21,6 @@ abstract final class QuoteRules {
     WoStatus.repairing,
   };
 
-  static const allPartsHere = 'Todas as peças rececionadas';
   static const _putBack = 'Cliente recusou o novo orçamento: reposto o aprovado';
 
   static bool isApproved(TechWorkOrder order) => order.quote?.approvedOn != null;
@@ -41,12 +35,6 @@ abstract final class QuoteRules {
     if (!canIssue(order)) return QuoteIssue.notAllowed;
     return isApproved(order) && (reason ?? '').trim().isEmpty ? QuoteIssue.needsReason : null;
   }
-
-  /// The parts still at the work order.
-  static Iterable<Doc<TechPart>> current(Iterable<Doc<TechPart>> parts) =>
-      parts.where((part) => part.value.deletedAt == null);
-
-  static bool isMissing(TechPart part) => part.deletedAt == null && part.state == TechPartState.planned;
 
   /// The work order with [quote] sent. The approved one, if any, waits behind it; its parts and price
   /// stay until the client answers.
@@ -85,7 +73,7 @@ abstract final class QuoteRules {
 
   /// The client accepted: the lines become parts with the price frozen. Without [to], it waits for
   /// the parts still to buy, if any.
-  static QuoteOutcome approve(
+  static WorkOrderOutcome approve(
     TechWorkOrder order,
     Iterable<Doc<TechPart>> parts, {
     required LisbonDate on,
@@ -94,23 +82,16 @@ abstract final class QuoteRules {
   }) {
     final (quote, internal) = (order.quote, order.quoteInternal);
     if (!isPending(order) || internal == null) throw const RefusedException(Refusal.statusChange);
-    final stored = {for (final part in parts) part.id: part.value};
-    final edits = <PartEdit>[];
-    var isWaiting = false;
-    for (final (index, line) in internal.input.lines.indexed) {
-      final before = stored.remove(line.id);
-      final wasHere = before != null && before.deletedAt == null && before.state == TechPartState.received;
-      final isHere = wasHere || line.isInHand;
-      isWaiting |= !isHere;
-      edits.add((
-        id: line.id,
-        before: before,
-        after: _part(order, line, quote!.lines[index].clientUnitCents, on: isHere ? before?.receivedOn ?? on : null),
-      ));
-    }
-    edits.addAll(_leaveOut(stored, at));
-    final dropped = _droppedCost(edits);
-    final shippingCost = internal.input.shippingCostCents;
+    final stored = {
+      for (final part in parts)
+        if (!PartRules.isExtra(part.value)) part.id: part.value,
+    };
+    final edits = <PartEdit>[
+      for (final (index, line) in internal.input.lines.indexed)
+        if (stored.remove(line.id) case final before)
+          (id: line.id, before: before, after: _part(order, line, quote!.lines[index].clientUnitCents, before, on: on)),
+      ..._leaveOut(stored, at),
+    ];
     final after = order.copyWith(
       quote: quote!.copyWith(approvedOn: on),
       previousQuote: null,
@@ -118,37 +99,36 @@ abstract final class QuoteRules {
       laborCents: quote.laborCents,
       shippingClientCents: quote.shippingCents,
       partsClientCents: Money.sum(quote.lines.map((line) => line.clientUnitCents * line.quantity)),
-      partsCostCents: internal.partsCostCents + dropped,
-      shippingCostCents: shippingCost,
     );
+    final all = PartRules.merged(parts, edits);
     return (
       order: WorkOrderRules.enter(
-        PaymentRules.withSummary(after),
-        to ?? (isWaiting ? WoStatus.awaitingParts : WoStatus.awaitingRepair),
+        PartRules.withOpenOrders(PartRules.withCosts(PaymentRules.withSummary(after), all), edits),
+        to ?? (all.any(PartRules.isAwaited) ? WoStatus.awaitingParts : WoStatus.awaitingRepair),
         at: at,
       ),
       parts: _changed(edits),
     );
   }
 
-  /// One step back to "Aguarda Aprovação": the parts that did not arrive go, the others stay as a
-  /// cost. [order] is already in that state.
-  static QuoteOutcome takeBackApproval(TechWorkOrder order, Iterable<Doc<TechPart>> parts, {required DateTime at}) {
+  /// One step back to "Aguarda Aprovação": the parts still to buy go, the others stay as a cost.
+  /// [order] is already in that state.
+  static WorkOrderOutcome takeBackApproval(TechWorkOrder order, Iterable<Doc<TechPart>> parts, {required DateTime at}) {
     final quote = order.quote;
     if (quote == null || quote.approvedOn == null) return (order: order, parts: const []);
-    final edits = _leaveOut({for (final part in parts) part.id: part.value}, at);
+    final edits = _leaveOut({
+      for (final part in parts)
+        if (!PartRules.isExtra(part.value)) part.id: part.value,
+    }, at);
+    final after = order.copyWith(
+      quote: quote.copyWith(approvedOn: null),
+      finalPriceCents: null,
+      laborCents: null,
+      shippingClientCents: null,
+      partsClientCents: Money.zero,
+    );
     return (
-      order: PaymentRules.withSummary(
-        order.copyWith(
-          quote: quote.copyWith(approvedOn: null),
-          finalPriceCents: null,
-          laborCents: null,
-          shippingClientCents: null,
-          partsClientCents: Money.zero,
-          partsCostCents: _droppedCost(edits),
-          shippingCostCents: Money.zero,
-        ),
-      ),
+      order: PartRules.withCosts(PaymentRules.withSummary(after), PartRules.merged(parts, edits)),
       parts: _changed(edits),
     );
   }
@@ -167,48 +147,56 @@ abstract final class QuoteRules {
     );
   }
 
-  /// A part arrived, or did not after all. With the last one the repair can start.
-  static QuoteOutcome receive(
+  /// The part of [line]. One that is not just to buy keeps its order and its state, and what it
+  /// really cost.
+  static TechPart _part(
     TechWorkOrder order,
-    Iterable<Doc<TechPart>> parts,
-    String id, {
-    required bool isHere,
+    TechQuoteLineInput line,
+    Money clientUnit,
+    TechPart? before, {
     required LisbonDate on,
-    required DateTime at,
   }) {
-    final part = current(parts).where((part) => part.id == id).firstOrNull?.value;
-    if (part == null) throw const RefusedException(Refusal.workOrderChanged);
-    final after = part.copyWith(
-      state: isHere ? TechPartState.received : TechPartState.planned,
-      receivedOn: isHere ? on : null,
+    final kept = before?.deletedAt == null ? before : null;
+    final isBought = kept != null && PartRules.isBought(kept);
+    // Buying more of it is another line: this purchase is what it is.
+    if (isBought && kept.quantity != line.quantity) throw const RefusedException(Refusal.orderedQuantity);
+    final priceBookId = PriceBookRules.entryId(
+      PriceBookRules.partKey(order.deviceSnapshot.category, line.model, line.partType, line.description),
     );
-    final isWaiting = !isHere || current(parts).any((other) => other.id != id && isMissing(other.value));
-    return (
-      order: !isWaiting && order.status == WoStatus.awaitingParts
-          ? WorkOrderRules.enter(order, WoStatus.awaitingRepair, at: at, note: allPartsHere)
-          : order,
-      parts: [(id: id, before: part, after: after)],
+    final isHere = line.isInHand && !isBought || kept != null && PartRules.isHere(kept);
+    final part =
+        kept ??
+        TechPart(
+          source: TechPartSource.purchase,
+          state: TechPartState.planned,
+          bridgeEventId: before?.bridgeEventId,
+          priceBookId: priceBookId,
+          partType: line.partType,
+          description: line.description,
+          model: line.model,
+          quantity: line.quantity,
+          unitCostCents: line.unitCostCents,
+          margin: line.margin,
+          clientUnitCents: clientUnit,
+          isGift: line.isGift,
+          schemaVersion: 1,
+        );
+    return part.copyWith(
+      state: isHere && part.state == TechPartState.planned ? TechPartState.received : part.state,
+      receivedOn: isHere ? part.receivedOn ?? on : null,
+      priceBookId: priceBookId,
+      partType: line.partType,
+      description: line.description,
+      model: line.model,
+      quantity: line.quantity,
+      unitCostCents: isBought ? part.unitCostCents : line.unitCostCents,
+      margin: line.margin,
+      clientUnitCents: clientUnit,
+      isGift: line.isGift,
+      giftHostPartId: line.giftHostId,
+      isDropped: null,
     );
   }
-
-  static TechPart _part(TechWorkOrder order, TechQuoteLineInput line, Money clientUnit, {LisbonDate? on}) => TechPart(
-    source: TechPartSource.purchase,
-    state: on == null ? TechPartState.planned : TechPartState.received,
-    receivedOn: on,
-    priceBookId: PriceBookRules.entryId(
-      PriceBookRules.partKey(order.deviceSnapshot.category, line.model, line.partType, line.description),
-    ),
-    partType: line.partType,
-    description: line.description,
-    model: line.model,
-    quantity: line.quantity,
-    unitCostCents: line.unitCostCents,
-    margin: line.margin,
-    clientUnitCents: clientUnit,
-    isGift: line.isGift,
-    giftHostPartId: line.giftHostId,
-    schemaVersion: 1,
-  );
 
   static List<PartEdit> _leaveOut(Map<String, TechPart> parts, DateTime at) => [
     for (final MapEntry(key: id, value: part) in parts.entries)
@@ -216,16 +204,11 @@ abstract final class QuoteRules {
         (
           id: id,
           before: part,
-          after: part.state == TechPartState.received
-              ? part.copyWith(isDropped: true, clientUnitCents: Money.zero)
-              : part.copyWith(deletedAt: at),
+          after: part.state == TechPartState.planned
+              ? part.copyWith(deletedAt: at)
+              : part.copyWith(isDropped: true, clientUnitCents: Money.zero),
         ),
   ];
-
-  static Money _droppedCost(List<PartEdit> edits) => Money.sum([
-    for (final edit in edits)
-      if (edit.after.isDropped ?? false) edit.after.unitCostCents * edit.after.quantity,
-  ]);
 
   static List<PartEdit> _changed(List<PartEdit> edits) => [
     for (final edit in edits)

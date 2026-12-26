@@ -167,7 +167,7 @@ flowchart TD
   P --> Q["WhatsApp text / summary with client prices only<br/>quote snapshot saved · price book updated · status → Aguarda Aprovação"]
 ```
 
-When the client approves (`quote.approvedOn`), the quote lines become the WO's parts (state `planned`). Parts that are ordered or received later keep their **client price frozen** at the approved value. If a part ends up costing more or less, the margin absorbs the difference, unless the owner re-sends the quote.
+When the client approves (`quote.approvedOn`), the quote lines become the WO's parts (state `planned`). Parts that are ordered or received later keep their **client price frozen** at the approved value. If a part ends up costing more or less, the margin absorbs the difference, unless the owner re-sends the quote. In a new quote, a part already bought uses its real cost.
 
 More about the window:
 
@@ -258,6 +258,8 @@ closed (cancelled): settled          if paid = 0
 | Closed (cancelled) WO | `− closure.lossCents` | `closedOn` |
 | Month / year | revenue − parts cost − shipping − warranty rework costs − cancelled-WO losses − consumables & tools | `deliveredOn`; losses on `closedOn`; consumables & tools on `spentOn` |
 | Average per WO | margin of WOs delivered in the period (− warranty costs booked in it) / delivered count | Excludes cancelled-WO losses and consumables & tools |
+
+The cost of the parts is the **real** one as soon as they are bought ([rules](parts-and-stock.md#what-a-repair-costs)). A part added outside the quote lowers the profit and not the price.
 
 A part kept in inventory from a cancelled WO was already counted in that WO's loss, so a later WO that uses it counts **0** for that unit (the client price still uses its real cost).
 

@@ -14,6 +14,7 @@ import '../../app/widgets/missing_page.dart';
 import '../../app/widgets/quote_views.dart';
 import '../../app/widgets/section_title.dart';
 import '../../app/widgets/work_order_undo.dart';
+import '../../domain/parts/part_rules.dart';
 import '../../domain/price_book/price_book_rules.dart';
 import '../../domain/pricing/pricing.dart';
 import '../../domain/refusal.dart';
@@ -91,7 +92,7 @@ class _QuoteFormState extends ConsumerState<_QuoteForm> {
   void initState() {
     super.initState();
     final stored = _order.quoteDraft ?? _order.quoteInternal?.input ?? _empty;
-    _initial = stored.copyWith(lines: [for (final line in stored.lines) _withNewerPrices(line)]);
+    _initial = stored.copyWith(lines: [for (final line in stored.lines) _withNewerPrices(_withRealCost(line))]);
     _start(_initial);
     // Also when Android closes the app in the background.
     _lifecycle = AppLifecycleListener(onHide: _keepDraft);
@@ -111,6 +112,15 @@ class _QuoteFormState extends ConsumerState<_QuoteForm> {
     _isTyped = input.totalCents != null;
     _version++;
   }
+
+  /// Bought for an earlier quote, by id of the line.
+  TechPart? _purchased(String id) {
+    final part = ref.read(partsProvider(widget.order.id)).value?.find(id)?.value;
+    return part != null && part.deletedAt == null && PartRules.isBought(part) ? part : null;
+  }
+
+  TechQuoteLineInput _withRealCost(TechQuoteLineInput line) =>
+      line.copyWith(unitCostCents: _purchased(line.id)?.unitCostCents ?? line.unitCostCents);
 
   TechQuoteLineInput _withNewerPrices(TechQuoteLineInput line) {
     final key = PriceBookRules.partKey(_order.deviceSnapshot.category, line.model, line.partType, line.description);
@@ -142,6 +152,7 @@ class _QuoteFormState extends ConsumerState<_QuoteForm> {
           newId: ref.read(quoteActionsProvider).newLineId(),
           others: [..._lines.where((other) => other.id != line?.id)],
           device: _order.deviceSnapshot,
+          purchased: line == null ? null : _purchased(line.id),
         ),
       ),
     );
@@ -178,14 +189,17 @@ class _QuoteFormState extends ConsumerState<_QuoteForm> {
           hasPhone: phone != null,
           needsReason: QuoteRules.isApproved(_order),
           leftOut: [
-            for (final part in QuoteRules.current(parts))
-              if (part.value.state == TechPartState.received && !kept.contains(part.id)) part.value.description,
+            for (final part in PartRules.current(parts))
+              if (part.value.state != TechPartState.planned &&
+                  !PartRules.isExtra(part.value) &&
+                  !kept.contains(part.id))
+                part.value.description,
           ],
         ),
       ),
     );
     if (answer == null || !mounted) return;
-    late final QuoteOutcome outcome;
+    late final WorkOrderOutcome outcome;
     late final Doc<TechWorkOrder> before;
     final sent = await attempt(context, () async {
       final current = ref.read(workOrdersProvider).value?.find(widget.order.id);
@@ -225,8 +239,8 @@ class _QuoteFormState extends ConsumerState<_QuoteForm> {
   Widget build(BuildContext context) {
     final settings = ref.watch(pricingProvider);
     final arrived = {
-      for (final part in QuoteRules.current(ref.watch(partsProvider(widget.order.id)).value?.docs ?? const []))
-        if (part.value.state == TechPartState.received) part.id,
+      for (final part in PartRules.current(ref.watch(partsProvider(widget.order.id)).value?.docs ?? const []))
+        if (!PartRules.isPlanned(part.value)) part.id: part.value.state,
     };
     if (!QuoteRules.canIssue(_order)) return const MissingPage('Esta reparação já não aceita um orçamento.');
     final pricing = Pricing(settings);
@@ -262,7 +276,8 @@ class _QuoteFormState extends ConsumerState<_QuoteForm> {
                 _LineTile(
                   line,
                   settings,
-                  isHere: line.input.isInHand || arrived.contains(line.input.id),
+                  state:
+                      arrived[line.input.id] ?? (line.input.isInHand ? TechPartState.received : TechPartState.planned),
                   onTap: () => unawaited(_editLine(line.input)),
                 ),
               Padding(
@@ -375,13 +390,13 @@ class _QuoteFormState extends ConsumerState<_QuoteForm> {
 }
 
 class _LineTile extends StatelessWidget {
-  const _LineTile(this.line, this.pricing, {required this.isHere, required this.onTap});
+  const _LineTile(this.line, this.pricing, {required this.state, required this.onTap});
 
   final PricedLine line;
   final TechPricing pricing;
 
-  /// Nothing to buy: the owner had it, or it arrived for an earlier quote.
-  final bool isHere;
+  /// Not planned: the owner had it, or it was bought for an earlier quote.
+  final TechPartState state;
   final VoidCallback onTap;
 
   @override
@@ -398,7 +413,11 @@ class _LineTile extends StatelessWidget {
       subtitle: Text(
         [
           price,
-          isHere ? 'Já a tenho' : 'Por comprar',
+          switch (state) {
+            TechPartState.planned => 'Por comprar',
+            TechPartState.ordered => 'Já encomendada',
+            TechPartState.received || TechPartState.installed => 'Já a tenho',
+          },
           for (final shop in toAsk)
             input.competitors[shop.id] == null ? 'Falta o preço da ${shop.name}' : '${shop.name}: preço desatualizado',
         ].join('\n'),
