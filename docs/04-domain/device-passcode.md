@@ -14,7 +14,7 @@ On the device (`devices/{id}.unlockCode`), shared by all WOs of that device:
 |---|---|
 | `type` | `pin`, `password` or `pattern` (a pattern is stored as the dot sequence on a 3 × 3 grid numbered by rows, e.g. `1-5-9-6`: 4 to 9 dots, each one once; a line over a free dot takes it, so 1 → 3 is `1-2-3`) |
 | `value` | The code |
-| `updatedAt`, `updatedInWo` | When and in which WO it was last confirmed or changed (`updatedInWo` arrives with the WOs) |
+| `updatedAt`, `updatedInWo` | When and in which WO it was last confirmed or changed. `updatedInWo` is absent when it was changed on the device page |
 
 Protection that stays in place:
 
@@ -55,7 +55,7 @@ When a WO goes to **Em Garantia**, or a new WO is opened for a device flagged "P
 |---|---|
 | Sim, with a code already stored | Shows the code right away (text or pattern image) with "Ainda é este?" (Sim · Alterar) |
 | Sim, without a code | Asks for the code (same form as at intake) |
-| Não | Nothing is asked; the answer is recorded in the WO history |
+| Não | Nothing is asked; the answer is recorded in the WO history ("Código de desbloqueio não necessário para verificar a anomalia.") |
 
 Supplier warranty claims and their mandatory video are in [suppliers-and-warranty-claims.md](suppliers-and-warranty-claims.md#claims-rma).
 

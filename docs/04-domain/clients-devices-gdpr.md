@@ -9,7 +9,6 @@
 | `name` | Required. `nameNormalized` = NFD without accents, lower-case, collapsed spaces (same function as the finance categoriser) |
 | `phoneE164` | Optional. `normalizePhone` of `castros_contracts` (vector `phone-numbers.json`): 9 digits starting with 2, 3 or 9 get `+351`, `00` becomes `+`, any other number needs its country code. Used for `wa.me/` and `tel:` |
 | `email`, `notes` | Optional |
-| `woCount`, `lastWorkOrderAt` | Maintained on WO creation (`increment`), used for history and anonymisation |
 
 **Duplicate warning** when creating: same `nameNormalized`, **or** same `phoneE164`. The owner can open the existing client or create a new one anyway.
 
@@ -58,7 +57,7 @@ Boca a boca: 5 of 6 clients with a known source = **83,3%**. When Cliente F late
 
 `clientId`, `category`, `brand`, `model`, `serialOrImei`, `notes`, `unlockCode` ([device-passcode.md](device-passcode.md)). The category is required, and so is a brand or a model, to recognise it in a list. A device always belongs to the same client. The WO keeps a `deviceSnapshot`, so later edits to the device do not rewrite old PDFs.
 
-The device history shows all its WOs. A WO delivered less than 90 days ago is flagged "Possível garantia" when a new WO is opened for the same device.
+The device history shows all its WOs. A delivered WO whose `repairWarranty.until` has not passed is flagged "Possível garantia" on the device and when a new WO is opened for it. The number of WOs of a client and the date of the last one are counted from the WOs, never stored. A client or a device with WOs cannot be deleted.
 
 ## Anonymisation (Hub only)
 
@@ -71,7 +70,7 @@ sequenceDiagram
   participant D as Google Drive
 
   O->>HUB: Clientes → "Rever clientes inativos"
-  HUB->>FS: clients where lastWorkOrderAt < today − 5 years
+  HUB->>FS: clients whose last WO is older than today − 5 years
   HUB->>FS: exclude clients with open WOs (status not delivered/closed)
   HUB-->>O: List (name, last WO, number of WOs)
   O->>HUB: Select → "Anonimizar" → type ANONIMIZAR

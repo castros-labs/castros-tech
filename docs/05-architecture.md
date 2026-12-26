@@ -55,11 +55,19 @@ flowchart TB
 
 ## Reference data (clients, devices, settings)
 
-- `TechStore` extends `DomainStore` of `castros_core` ([README](https://github.com/castros-labs/castros-hub/blob/main/packages/castros_core/README.md)): the phone keeps every client and device and asks the server only for what changed. **Every write sets `updatedAt`, and every delete also sets `tech/main.lastDeletionAt`**, in the same batch.
+- `TechStore` extends `DomainStore` of `castros_core` ([README](https://github.com/castros-labs/castros-hub/blob/main/packages/castros_core/README.md)): the phone keeps every client, device and WO and asks the server only for what changed. **Every write sets `updatedAt`, and every delete also sets `tech/main.lastDeletionAt`**, in the same batch.
 - A change writes only the fields that changed since the form was opened, so what another device changed meanwhile stays.
 - Writes do not wait for the server. A refusal is told to the owner with one message, and only its error code is logged (RF-TECH-61).
 - Search, duplicates and recommendations are pure Dart (`domain/clients`), over the copy on the phone.
 - `security` is in `tech/main`, with a copy in the preferences of the phone: the lock must hold before there is a session or a connection. Signing out turns the copy off.
+
+## Work orders
+
+- `domain/workorders/WorkOrderRules` is pure Dart: what a change of state needs, what it does to the WO, the next step, the warranty, the "parada" and "pronta há n dias" warnings and the search. The reference results are in `tech-work-orders.json`.
+- `IntakeActions` writes the client, the device, its unlock code and the WO in **one batch**.
+- A change of state writes only its own fields, and the history grows with `arrayUnion` and shrinks (undo) with `arrayRemove`. Two devices keep both entries; the last one to reach the server is the state. When payments join, the WO needs versions like the Finance transactions.
+- `WorkOrderNumbering` watches the provisional WOs that the server already has and numbers them one at a time, oldest first, while the owner is signed in. It tries again on every change of the list and every 30 seconds ([flow](https://github.com/castros-labs/castros-hub/blob/main/docs/04-flows/seq-wo-numbering.md)).
+- The fields of a client, a device, a recommendation and an unlock code are in `app/widgets`, shared by their own pages and by the intake.
 
 ## TechWriter
 
@@ -132,7 +140,7 @@ lib/
 │   ├── bridge_producer.dart
 │   └── catalog_cache.dart
 └── features/
-    ├── bench/ · workorder/ · quote/ · price_book/ · clients/ · devices/ · stock/ · consumables_tools/
+    ├── bench/ · intake/ · workorders/ · quote/ · price_book/ · clients/ · devices/ · stock/ · consumables_tools/
     ├── scanner/ · pairing/ · checklist/ · documents/
     └── dashboard/ · settings/ · onboarding/
 ```

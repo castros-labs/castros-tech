@@ -43,7 +43,7 @@
 | RF | Descrição | Critérios de aceitação |
 |---|---|---|
 | **RF-TECH-04** | **Equipamento**: cliente, categoria (`Acessório`, `Telemóvel`, `Portátil`, `Desktop`, `Tablet`, `Smartwatch`, `Consola`, `Outros`), marca, modelo, SN/IMEI (opcional), notas. | • A categoria define o perfil de testes ou a checklist sugerida (E7).<br>• A categoria é obrigatória, e também a marca ou o modelo.<br>• Fica sempre no mesmo cliente. **Eliminar** só com rede e só um equipamento que nunca teve WO. |
-| **RF-TECH-05** | **Histórico** do equipamento e do cliente: lista de WOs (estado, datas, valor, resolução). | • Um equipamento com uma WO há menos de 90 dias mostra "Possível garantia: WO-0042". |
+| **RF-TECH-05** | **Histórico** do equipamento e do cliente: lista de WOs (estado, datas, valor, resolução). | • Um equipamento com uma WO entregue e ainda dentro da garantia mostra "Possível garantia: WO-0042", com a data em que acaba. |
 
 ### US-TECH-29 — Saber quem me recomenda · `S` · R2
 
@@ -63,8 +63,8 @@
 
 | RF | Descrição | Critérios de aceitação |
 |---|---|---|
-| **RF-TECH-06** | **Nova WO**: cliente + equipamento (existentes ou novos no mesmo ecrã), data de receção (hoje), problema reportado, danos visíveis, garantia da reparação (ligada, 90 dias por defeito). Estado inicial `Receção`. | • Criar cliente, equipamento e WO num só fluxo de ≤ 4 ecrãs. |
-| **RF-TECH-07** | **Numeração**: offline → `WO-TMP-XXXX`; quando há rede → `WO-0001…` por transação Firestore ([fluxo](https://github.com/castros-labs/castros-hub/blob/main/docs/04-flows/seq-wo-numbering.md)). Contador inicial configurável. | • Nunca há dois números iguais.<br>• O número definitivo nunca muda. |
+| **RF-TECH-06** | **Nova WO**: cliente + equipamento (existentes ou novos no mesmo ecrã), data de receção (hoje), problema reportado, danos visíveis, garantia da reparação (ligada, 90 dias por defeito). Estado inicial `Receção`. | • Criar cliente, equipamento e WO num só fluxo de ≤ 4 ecrãs.<br>• Nada fica gravado até ao último passo.<br>• O cliente e o equipamento de uma WO não mudam. Uma WO criada por engano **elimina-se** só em `Receção` e com rede; fica no registo de alterações, sem dados do cliente, e o número não volta a ser usado. |
+| **RF-TECH-07** | **Numeração**: offline → `WO-TMP-XXXX`; quando há rede → `WO-0001…` por transação Firestore ([fluxo](https://github.com/castros-labs/castros-hub/blob/main/docs/04-flows/seq-wo-numbering.md)). Todas as WO começam com o número provisório, mesmo com rede, e recebem o definitivo em segundos. O número da primeira escolhe-se nas Definições, enquanto nenhuma tiver número. | • Nunca há dois números iguais, mesmo com vários aparelhos ao mesmo tempo.<br>• O número definitivo nunca muda. |
 | **RF-TECH-08** | **Fotos de entrada** (tipo `Entrada/Danos`) logo na receção. Ficam na fila até haver número definitivo e rede (RF-HUB-18). | • A WO mostra "3 fotos por enviar" enquanto estiver offline. |
 
 ### US-TECH-04 — Avançar a WO pelos estados · `M` · R2
@@ -73,9 +73,9 @@
 
 | RF | Descrição | Critérios de aceitação |
 |---|---|---|
-| **RF-TECH-09** | **Máquina de estados** (8 principais + 2 laterais, incluindo **Aguarda Reparação**) com as transições e as condições de [wo-lifecycle.md](04-domain/wo-lifecycle.md). Pode avançar-se para qualquer estado principal seguinte (saltar etapas) e recuar um estado com motivo. | • `Entregue` exige valor final definido.<br>• `Pronta` exige a resolução preenchida. |
-| **RF-TECH-10** | Cada mudança acrescenta `{estado, data}` a `statusHistory` (máximo de 50), atualiza `lastStatusChangeAt` e reagenda os alertas. | • O histórico mostra a duração de cada estado. |
-| **RF-TECH-11** | **Bancada** (app e Hub): vista Kanban por estado e lista com filtros (estado, categoria, cliente, pagamento). | • Arrastar um cartão no Hub muda o estado (com as mesmas condições). |
+| **RF-TECH-09** | **Máquina de estados** (8 principais + 2 laterais, incluindo **Aguarda Reparação**) com as transições e as condições de [wo-lifecycle.md](04-domain/wo-lifecycle.md). Pode avançar-se para qualquer estado principal seguinte (saltar etapas) e recuar um estado com motivo. | • `Entregue` exige valor final definido.<br>• `Pronta` exige a resolução preenchida.<br>• Cada mudança tem "Desfazer".<br>• Passa `tech-work-orders.json`. |
+| **RF-TECH-10** | Cada mudança acrescenta `{estado, data, nota}` a `statusHistory` (máximo de 50), atualiza `lastStatusChangeAt` e reagenda os alertas. | • O histórico mostra a duração de cada estado. |
+| **RF-TECH-11** | **Bancada** (app e Hub): no Hub, vista Kanban por estado e lista; **na app, uma só lista com um título por estado** e só os estados com reparações. Filtros: estado, categoria, cliente, pagamento. | • Arrastar um cartão no Hub muda o estado (com as mesmas condições). |
 
 ### US-TECH-05 — Emitir o orçamento com margem garantida · `M` · R2
 
@@ -114,7 +114,7 @@
 
 | RF | Descrição | Critérios de aceitação |
 |---|---|---|
-| **RF-TECH-14** | Garantia da reparação **ativa por defeito, 90 dias** (configurável por WO). `until = deliveredOn + dias`. | • Entregue a 20/11/2026 com 90 dias → garantia até **18/02/2027** (`tech-dates-alerts.json`). |
+| **RF-TECH-14** | Garantia da reparação **ativa por defeito, 90 dias** (configurável por WO). `until = deliveredOn + dias`. Numa nova entrega depois de `Em Garantia`, a app pergunta **"Foi substituída alguma peça?"**: Não mantém a data; Sim recomeça os mesmos dias a contar dessa entrega. | • Entregue a 20/11/2026 com 90 dias → garantia até **18/02/2027** (`tech-dates-alerts.json`).<br>• Entregue outra vez a 15/01/2027: sem peça substituída continua até 18/02/2027; com peça, até 15/04/2027 (`tech-work-orders.json`). |
 | **RF-TECH-15** | `Em Garantia`: só a partir de `Entregue` e dentro do prazo (fora do prazo, exige confirmação). Daí segue para `Pronta` → `Entregue`. Os custos novos (peças, portes) contam como **custo de garantia** no mês da nova entrega e **não há cobrança** por defeito. | • A WO mostra "Garantia: 1 reabertura". |
 
 ### US-TECH-27 — Guardar o código de desbloqueio do equipamento · `S` · R2

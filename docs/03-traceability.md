@@ -12,12 +12,12 @@
 | US-TECH-29 | RF-TECH-87 | "Quem recomendou?" ao criar um cliente | TC-TECH-87 | W+I+G | REF-01, REF-02, REF-04 |
 | US-TECH-29 | RF-TECH-88 | Alterar o recomendador mais tarde (contagem e histórico) | TC-TECH-88 | U+V+G | REF-03, `tech-referrals.json` |
 | US-TECH-29 | RF-TECH-89 | Ranking de recomendadores, boca a boca e agradecimentos | TC-TECH-89 | U+V+G | REF-05, `tech-referrals.json` |
-| US-TECH-03 | RF-TECH-06 | Nova WO | TC-TECH-06 | W+I | — |
-| US-TECH-03 | RF-TECH-07 | Numeração | TC-TECH-07 | U+I | — |
+| US-TECH-03 | RF-TECH-06 | Nova WO | TC-TECH-06 | W+I+G | REP-01, REP-02, REP-08 |
+| US-TECH-03 | RF-TECH-07 | Numeração | TC-TECH-07 | U+I+G | REP-03, REP-04 |
 | US-TECH-03 | RF-TECH-08 | Fotos de entrada (tipo Entrada/Danos) logo na receção | TC-TECH-08 | I | — |
-| US-TECH-04 | RF-TECH-09 | Máquina de estados (8 principais + 2 laterais) com as transições e as condições de wo… | TC-TECH-09 | U | — |
-| US-TECH-04 | RF-TECH-10 | Cada mudança acrescenta {estado, data} a statusHistory (máximo de 50), atualiza lastS… | TC-TECH-10 | I | — |
-| US-TECH-04 | RF-TECH-11 | Bancada (app e Hub) | TC-TECH-11 | W+E | — |
+| US-TECH-04 | RF-TECH-09 | Máquina de estados (8 principais + 2 laterais) com as transições e as condições de wo… | TC-TECH-09 | U+V+G | REP-05…07, `tech-work-orders.json` |
+| US-TECH-04 | RF-TECH-10 | Cada mudança acrescenta {estado, data} a statusHistory (máximo de 50), atualiza lastS… | TC-TECH-10 | I+G | REP-06, REP-09 |
+| US-TECH-04 | RF-TECH-11 | Bancada (app e Hub) | TC-TECH-11 | W+E+G | REP-10 |
 | US-TECH-05 | RF-TECH-12 | Janela de emissão de orçamento (euros inteiros, total múltiplo de 5 €) | TC-TECH-12 | W+I+V+G | ORC-06, ORC-14, `tech-pricing.json` |
 | US-TECH-05 | RF-TECH-62 | Regra de margem automática por peça, arredondada ao euro | TC-TECH-62 | U+V+G | ORC-01…05, `tech-pricing.json` |
 | US-TECH-05 | RF-TECH-63 | Margem manual por linha | TC-TECH-63 | U+W+V+G | ORC-07, `tech-pricing.json` |
@@ -26,7 +26,7 @@
 | US-TECH-05 | RF-TECH-66 | Visibilidade: custos, margens, lucro e concorrência só nas vistas internas | TC-TECH-66 | U+S+G | ORC-14 |
 | US-TECH-05 | RF-TECH-69 | Total múltiplo de 5 €, alvo por escalões face à concorrência, subida até ao alvo, descida de 5 € acima do teto (lucro mínimo 20 €) | TC-TECH-69 | U+V+G | ORC-08…10, ORC-15…17, `tech-pricing.json` |
 | US-TECH-26 | RF-TECH-68 | Base de preços alimentada pelos orçamentos, com preços das lojas de referência | TC-TECH-68 | U+I+G | ORC-12, ORC-13 |
-| US-TECH-06 | RF-TECH-13 | Uma WO cancelada passa ao estado Concluída com a observação "Cancelada" + motivo (lis… | TC-TECH-13 | U+I+V+G | CAN-01, `tech-profit.json` |
+| US-TECH-06 | RF-TECH-13 | Uma WO cancelada passa ao estado Concluída com a observação "Cancelada" + motivo (lis… | TC-TECH-13 | U+I+V+G | CAN-01, REP-07, `tech-profit.json` |
 | US-TECH-06 | RF-TECH-70 | Peças de uma WO cancelada: inventário ou devolução, prejuízo com o cálculo | TC-TECH-70 | U+V+G | CAN-02…05, `tech-pricing.json` |
 | US-TECH-27 | RF-TECH-74 | Código de desbloqueio na receção e no cartão do equipamento | TC-TECH-74 | W+I+G | COD-01, COD-04, COD-05 |
 | US-TECH-27 | RF-TECH-75 | Guardado no equipamento; "Código … · Ainda é este?" visível (padrão desenhado); sem apagamento | TC-TECH-75 | U+W+G | COD-03, COD-04, COD-06 |
@@ -38,8 +38,8 @@
 | US-TECH-28 | RF-TECH-83 | Exceção sempre possível; aviso de recusa provável depois de 30 dias | TC-TECH-83 | U+V+G | GAR-08, GAR-09 |
 | US-TECH-28 | RF-TECH-84 | Reembolso dos portes só com avaria confirmada, limitado pelo fornecedor; movimentos na ponte | TC-TECH-84 | U+V+G | GAR-05…07 |
 | US-TECH-28 | RF-TECH-86 | Painel de reclamações por resolver e alerta claimStalled | TC-TECH-86 | U+W | — |
-| US-TECH-07 | RF-TECH-14 | Garantia da reparação ativa por defeito, 90 dias (configurável por WO) | TC-TECH-14 | U+V | `tech-dates-alerts.json` |
-| US-TECH-07 | RF-TECH-15 | Em Garantia: só a partir de Entregue e dentro do prazo (fora do prazo, exige confirma… | TC-TECH-15 | U+I | — |
+| US-TECH-07 | RF-TECH-14 | Garantia da reparação ativa por defeito, 90 dias (configurável por WO) | TC-TECH-14 | U+V+G | REP-05, GAR-11, GAR-12, `tech-dates-alerts.json`, `tech-work-orders.json` |
+| US-TECH-07 | RF-TECH-15 | Em Garantia: só a partir de Entregue e dentro do prazo (fora do prazo, exige confirma… | TC-TECH-15 | U+I+G | GAR-01, GAR-11…13 |
 | US-TECH-08 | RF-TECH-16 | Peça com fornecedor e estado da encomenda (pendente de compra → encomendada → rececionada → instalada) | TC-TECH-16 | U+I+G | ENC-01, ENC-02 |
 | US-TECH-08 | RF-TECH-17 | Linhas só de portes ou de custos de devolução (preço 0, portes > 0). | TC-TECH-17 | U | — |
 | US-TECH-08 | RF-TECH-18 | Garantia do fornecedor a contar da receção, com o prazo do fornecedor | TC-TECH-18 | U+V | `tech-warranty.json` |
@@ -84,8 +84,8 @@
 | US-TECH-21 | RF-TECH-50 | Cada passo é marcado Passou / Falhou / Não aplicável, com nota opcional | TC-TECH-50 | I | — |
 | US-TECH-22 | RF-TECH-51 | Indicadores: reparações por categoria e por mês; faturação vs | TC-TECH-51 | I+V | `tech-profit.json` |
 | US-TECH-22 | RF-TECH-52 | Fonte | TC-TECH-52 | I | — |
-| US-TECH-23 | RF-TECH-53 | WO parada | TC-TECH-53 | U+V | `tech-dates-alerts.json` |
-| US-TECH-23 | RF-TECH-54 | Pronta por levantar há ≥ 7 dias (configurável) | TC-TECH-54 | U+V | `tech-dates-alerts.json` |
+| US-TECH-23 | RF-TECH-53 | WO parada | TC-TECH-53 | U+V+G | REP-10, `tech-dates-alerts.json` |
+| US-TECH-23 | RF-TECH-54 | Pronta por levantar há ≥ 7 dias (configurável) | TC-TECH-54 | U+V+G | REP-10, `tech-dates-alerts.json` |
 | US-TECH-23 | RF-TECH-55 | Entregue por pagar (estado do pagamento diferente de Pago) | TC-TECH-55 | U+I+V | `tech-dates-alerts.json` |
 | US-TECH-30 | RF-TECH-90 | Ecrã "Hoje" da app Tech (atenção, bancada, mês, recomendações, atalhos) | TC-TECH-90 | W+I | — |
 | US-TECH-30 | RF-TECH-91 | Dashboard do módulo Tech no Hub com drill-down | TC-TECH-91 | E+V | `tech-profit.json`, `tech-warranty.json`, `tech-referrals.json` |
