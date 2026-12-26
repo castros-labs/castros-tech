@@ -1,6 +1,6 @@
 # Parts and stock
 
-> Requirements: RF-TECH-16…22, 70, 71 · Vectors: `tech-stock.json`. Orders, suppliers, supplier warranty and claims: [suppliers-and-warranty-claims.md](suppliers-and-warranty-claims.md) (`tech-warranty.json`). Client prices and margins: [pricing](pricing-payments-profit.md). Consumables and tools: [own tab](consumables-and-tools.md).
+> Requirements: RF-TECH-16…22, 70, 71 · Vectors: `tech-part-orders.json`, `tech-stock.json`. Orders, suppliers, supplier warranty and claims: [suppliers-and-warranty-claims.md](suppliers-and-warranty-claims.md) (`tech-warranty.json`). Client prices and margins: [pricing](pricing-payments-profit.md). Consumables and tools: [own tab](consumables-and-tools.md).
 
 ## Parts per WO
 
@@ -16,11 +16,21 @@
 | `orderedOn`, `orderRef`, `trackingNumber`, `expectedOn`, `receivedOn`, `installedOn` | Order tracking; `receivedOn` starts the supplier warranty |
 | `warranty`, `warrantyUntil` | Term from the supplier (`{unit, value}` or none, editable) and the computed end date |
 | `warrantyClaim` | RMA record ([claims](suppliers-and-warranty-claims.md#claims-rma)) |
+| `isExtra`, `isWarrantyWork` | Added outside the quote (the second one while the WO is in Em Garantia): a cost of the owner, never charged |
+| `isDropped` | Bought or received, but not in the quote approved last: a cost that is not charged |
 | `replacesPartId` | Set on a replacement part received under a supplier claim |
-| `fundingKey` | Where the money came from (bridge event `part-{partId}`, `out`). Not used for `stock` parts (already paid when the lot came in) |
+| `fundingKey` | Where the money came from (bridge event `part-{partId}`, `out`). Empty when it was already paid: no event. Not used for `stock` parts (already paid when the lot came in) |
 | `invoice` | `DriveFileRef` (photo or PDF in `Tech/WO/{woNumber}/`) |
 
-Every add, edit or delete updates the WO's `partsCostCents`, `partsClientCents` and `shippingCostCents` with `increment()`. If the WO is already delivered, `monthlyStats` of the delivery month is updated too.
+Every change writes the WO's `partsCostCents` and `shippingCostCents` again, as the sum of its parts. Two phones without a connection can leave them behind, so whoever shows the profit adds up the parts. When `monthlyStats` exists, a WO already delivered updates its delivery month too.
+
+### What a repair costs
+
+| Amount | Rule |
+|---|---|
+| Parts | Σ `unitCostCents × quantity` of every part that was not deleted. A bought part has its **real cost**; the others have the cost of the quote |
+| Shipping of the quote's parts | What was paid. While one of them is still to buy, or none was bought here, at least the shipping of the quote |
+| Shipping of extra and dropped parts | Always added |
 
 ### Supplier warranty and claims
 

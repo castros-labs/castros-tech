@@ -40,12 +40,12 @@
 | US-TECH-28 | RF-TECH-86 | Painel de reclamações por resolver e alerta claimStalled | TC-TECH-86 | U+W | — |
 | US-TECH-07 | RF-TECH-14 | Garantia da reparação ativa por defeito, 90 dias (configurável por WO) | TC-TECH-14 | U+V+G | REP-05, GAR-11, GAR-12, `tech-dates-alerts.json`, `tech-work-orders.json` |
 | US-TECH-07 | RF-TECH-15 | Em Garantia: só a partir de Entregue e dentro do prazo (fora do prazo, exige confirma… | TC-TECH-15 | U+I+G | GAR-01, GAR-11…13 |
-| US-TECH-08 | RF-TECH-16 | Peça com fornecedor e estado da encomenda (pendente de compra → encomendada → rececionada → instalada) | TC-TECH-16 | U+I+G | ENC-01, ENC-02, ORC-19, ORC-20, ORC-23 |
+| US-TECH-08 | RF-TECH-16 | Peça com fornecedor e estado da encomenda (pendente de compra → encomendada → rececionada → instalada) | TC-TECH-16 | U+I+G | ENC-01, ENC-02, ENC-05…12, `tech-part-orders.json`, ORC-19, ORC-20, ORC-23 |
 | US-TECH-08 | RF-TECH-17 | Linhas só de portes ou de custos de devolução (preço 0, portes > 0). | TC-TECH-17 | U | — |
 | US-TECH-08 | RF-TECH-18 | Garantia do fornecedor a contar da receção, com o prazo do fornecedor | TC-TECH-18 | U+V | `tech-warranty.json` |
 | US-TECH-08 | RF-TECH-19 | Fatura do fornecedor como foto (tipo Fatura do fornecedor) ou PDF, enviada para a pas… | TC-TECH-19 | I | — |
 | US-TECH-08 | RF-TECH-81 | Fornecedores com garantia por defeito e limite de reembolso dos portes | TC-TECH-81 | E+W | — |
-| US-TECH-08 | RF-TECH-82 | A WO segue as peças: Aguarda Peças → Aguarda Reparação | TC-TECH-82 | U+V+G | ENC-01, ENC-03, `tech-warranty.json` |
+| US-TECH-08 | RF-TECH-82 | A WO segue as peças: Aguarda Peças → Aguarda Reparação | TC-TECH-82 | U+V+G | ENC-01, ENC-03, ENC-10, `tech-warranty.json` |
 | US-TECH-08 | RF-TECH-85 | Alerta de encomenda atrasada | TC-TECH-85 | U+V+G | ENC-04, `tech-dates-alerts.json` |
 | US-TECH-09 | RF-TECH-20 | Entrada de lote | TC-TECH-20 | U+V | `tech-stock.json` |
 | US-TECH-09 | RF-TECH-21 | Consumo numa WO (peça com origem "stock") | TC-TECH-21 | U+I | — |
@@ -57,12 +57,12 @@
 | US-TECH-12 | RF-TECH-25 | Pagamento | TC-TECH-25 | U+I+V+G | PAG-01…04, PAG-10, `tech-payments.json` |
 | US-TECH-12 | RF-TECH-26 | Estado do pagamento | TC-TECH-26 | U+V+G | PAG-02, `tech-pricing.json`, `tech-payments.json` |
 | US-TECH-12 | RF-TECH-27 | Reembolso (ex. | TC-TECH-27 | U+I+V+G | PAG-04, PAG-05, `tech-payments.json` |
-| US-TECH-13 | RF-TECH-28 | Lucro por WO (interno); numa WO cancelada, − prejuízo | TC-TECH-28 | U+V+G | PAG-11, `tech-pricing.json`, `tech-payments.json` |
+| US-TECH-13 | RF-TECH-28 | Lucro por WO (interno); numa WO cancelada, − prejuízo | TC-TECH-28 | U+V+G | PAG-11, ENC-11, `tech-part-orders.json`, `tech-pricing.json`, `tech-payments.json` |
 | US-TECH-13 | RF-TECH-29 | Lucro mensal e anual contado pela data de entrega | TC-TECH-29 | U+I+V | `tech-profit.json` |
 | US-TECH-13 | RF-TECH-30 | monthlyStats/{YYYY-MM} é mantido com increment() (inclui closedLossCents) | TC-TECH-30 | I | — |
-| US-TECH-14 | RF-TECH-31 | Gera eventos bridge/main/events com ID determinístico para | TC-TECH-31 | U+I+V+G | PAG-06, PAG-09, `tech-payments.json` |
+| US-TECH-14 | RF-TECH-31 | Gera eventos bridge/main/events com ID determinístico para | TC-TECH-31 | U+I+V+G | PAG-06, PAG-09, ENC-05…09, `tech-part-orders.json`, `tech-payments.json` |
 | US-TECH-14 | RF-TECH-32 | Origens de dinheiro (fundingSources) configuráveis nas definições da Tech (ex. | TC-TECH-32 | I+G | PAG-12 |
-| US-TECH-14 | RF-TECH-33 | Alterar ou anular um movimento cujo evento já foi confirmado gera um estorno (-rev-k)… | TC-TECH-33 | U+I+V+G | PAG-07, PAG-08, `tech-payments.json` |
+| US-TECH-14 | RF-TECH-33 | Alterar ou anular um movimento cujo evento já foi confirmado gera um estorno (-rev-k)… | TC-TECH-33 | U+I+V+G | PAG-07, PAG-08, ENC-05, ENC-06, `tech-payments.json` |
 | US-TECH-15 | RF-TECH-34 | Tipos: Entrada/Danos, Durante, Saída, Fatura do fornecedor | TC-TECH-34 | W+I | — |
 | US-TECH-16 | RF-TECH-35 | PDF Comprovativo de Receção (opcional) | TC-TECH-35 | S | — |
 | US-TECH-17 | RF-TECH-36 | PDF Resumo de Reparação | TC-TECH-36 | S | — |

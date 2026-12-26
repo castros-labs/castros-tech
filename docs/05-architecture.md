@@ -66,9 +66,11 @@ flowchart TB
 - `domain/workorders/WorkOrderRules` is pure Dart: what a change of state needs, what it does to the WO, the next step, the warranty, the "parada" and "pronta há n dias" warnings and the search. The reference results are in `tech-work-orders.json`.
 - `IntakeActions` writes the client, the device, its unlock code and the WO in **one batch**.
 - A change of state writes only its own fields, and the history grows with `arrayUnion` and shrinks (undo) with `arrayRemove`. Two devices keep both entries; the last one to reach the server is the state. When payments join, the WO needs versions like the Finance transactions.
-- `domain/workorders/QuoteRules` is pure Dart too: issue, approve, put back, take back and receive a part. Each returns the WO and the parts that change, and "Desfazer" writes both back.
+- `domain/workorders/QuoteRules` is pure Dart too: issue, approve, put back and take back. Each returns the WO and the parts that change, and "Desfazer" writes both back.
 - A quote is written whole (`quote`, `quoteInternal`, `previousQuote` and the amounts that came from it), so two devices never leave half of each. The last to reach the server stays.
 - `QuoteActions` writes the WO and the price book in **one batch** when sending, and the WO and its parts in another when approving. If the quote or the state changed since the question was opened, nothing is written.
+- `domain/parts/PartRules` (pure Dart) buys, corrects, cancels, receives, installs, and adds up the costs from the parts. `PartActions` writes the part, the WO, the bridge event and the price book in **one batch**. A purchase that Finance already handled is corrected in a server transaction, with its reversal. `BridgeRules` has one reversal logic for payments and purchases.
+- `workOrders/{wo}.openOrders.{partId}` is written one key at a time, like the payments: two phones that order different parts keep both.
 - The parts of a WO are read when its page opens. Without a connection, a change that needs parts that are not on the phone is refused.
 - `WorkOrderNumbering` watches the provisional WOs that the server already has and numbers them one at a time, oldest first, while the owner is signed in. It tries again on every change of the list and every 30 seconds ([flow](https://github.com/castros-labs/castros-hub/blob/main/docs/04-flows/seq-wo-numbering.md)).
 - The fields of a client, a device, a recommendation and an unlock code are in `app/widgets`, shared by their own pages and by the intake.
@@ -79,7 +81,7 @@ Like the finance Ledger Writer, **one component builds every batch that touches 
 
 | Use case | Batch content |
 |---|---|
-| AddPart (purchase) | `parts/{id}` · `workOrders/{wo}.partsCostCents/shippingCostCents += …` · (if delivered) `monthlyStats/{deliveredMonth}` · `bridge/main/events/part-{id}` |
+| BuyPart / ReceivePart | `parts/{id}` (a purchase is written whole) · `workOrders/{wo}` costs, `openOrders.{id}` and status when the last part arrives · `priceBook` · (if delivered) `monthlyStats/{deliveredMonth}` · `bridge/main/events/part-{id}` |
 | ConsumeStock | `parts/{id}` (source stock, cost = q × avg) · `stockItems/{item}.quantityOnHand += −q` · `stockMovements/{id}` · WO cost increments |
 | RecordPayment | `workOrders/{wo}.payments.{id}` (only that key: another device may have added others) and its `payment` summary · `bridge/main/events/wo-{wo}-pay-{n}` |
 | ChangeStatus → delivered | `workOrders/{wo}` (status, deliveredOn, warranty, history) · `monthlyStats/{month}` increments · schedule items |
@@ -134,6 +136,7 @@ lib/
 │   ├── clients/ · devices/   # search, duplicates, recommendations, unlock pattern
 │   ├── workorders/        # state machine, numbering, warranty
 │   ├── pricing/           # PricingEngine (margins, gifts, totals, competitor step), cancellation loss
+│   ├── parts/ · suppliers/   # orders, arrival, supplier warranty, costs
 │   ├── payments/          # what was paid and is due, profit, funding sources
 │   ├── bridge/            # events for castros-finance
 │   ├── stock/             # weighted average
@@ -147,7 +150,7 @@ lib/
 │   ├── tech_writer.dart
 │   └── catalog_cache.dart
 └── features/
-    ├── bench/ · intake/ · workorders/ · quote/ · price_book/ · clients/ · devices/ · stock/ · consumables_tools/
+    ├── bench/ · intake/ · workorders/ · quote/ · price_book/ · clients/ · devices/ · suppliers/ · stock/ · consumables_tools/
     ├── scanner/ · pairing/ · checklist/ · documents/
     └── dashboard/ · settings/ · onboarding/
 ```
