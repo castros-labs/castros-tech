@@ -33,7 +33,7 @@ Global architecture, the Firestore schema (`tech/**`), security rules, the CT1 Q
 
 ## Tech stack
 
-Flutter 3 · Riverpod · go_router · Cloud Firestore (offline) · Firebase Auth (Google) · Drift · WorkManager · mobile_scanner · qr_flutter · pdf/printing · flutter_local_notifications · Crashlytics.
+Flutter 3 · Riverpod · go_router · Cloud Firestore (offline) · Firebase Auth (Google) · Drift · WorkManager · mobile_scanner · qr_flutter · pdf · image_picker · flutter_local_notifications · Crashlytics.
 
 ## Getting started
 

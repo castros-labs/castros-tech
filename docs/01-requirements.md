@@ -229,7 +229,7 @@
 
 | RF | Descrição | Critérios de aceitação |
 |---|---|---|
-| **RF-TECH-34** | Tipos: `Entrada/Danos`, `Durante`, `Saída`, `Fatura do fornecedor`. **Máximo de 20 por WO.** Compressão no dispositivo (1600 px, JPEG 80, sem GPS) e fila de envio para `Tech/WO/{woNumber}/`. | • A 21.ª foto é recusada com uma mensagem clara.<br>• A galeria mostra as miniaturas locais enquanto as fotos não estão enviadas. |
+| **RF-TECH-34** | Tipos: `Entrada/Danos`, `Durante`, `Saída`, `Fatura do fornecedor`. **Máximo de 20 por WO.** Compressão no dispositivo (1600 px, JPEG 80, sem GPS) e fila de envio para `Tech/WO/{woNumber}/`. | • A 21.ª foto é recusada com uma mensagem clara.<br>• A galeria mostra as miniaturas locais enquanto as fotos não estão enviadas.<br>• Tiradas com a câmara do telemóvel, que volta a abrir até carregar em voltar, ou várias da galeria. Na receção são opcionais.<br>• Se o Android fechar a app com a câmara aberta, a foto não se perde.<br>• Mudar o tipo não envia a foto outra vez. Apagar manda-a para o lixo do Drive (30 dias). |
 
 ### US-TECH-16 — Comprovativo de Receção · `S` · R2
 
@@ -237,7 +237,7 @@
 
 | RF | Descrição | Critérios de aceitação |
 |---|---|---|
-| **RF-TECH-35** | PDF **Comprovativo de Receção** (opcional): logótipo, número da WO (provisório se offline), data, cliente, equipamento, problema reportado, danos visíveis, **condições** (responsabilidade da cópia de segurança, prazo de levantamento, aviso de privacidade) e o rodapé "Documento informativo sem valor fiscal". | • Gerado offline em < 2 s.<br>• Válido contra `wo-document.schema.json` (`intakeReceipt`). |
+| **RF-TECH-35** | PDF **Comprovativo de Receção** (opcional): logótipo, número da WO (provisório se offline), data, cliente, equipamento, problema reportado, danos visíveis, **condições** (responsabilidade da cópia de segurança, prazo de levantamento, aviso de privacidade) e o rodapé "Documento informativo sem valor fiscal". | • Gerado offline em < 2 s.<br>• Válido contra `wo-document.schema.json` (`intakeReceipt`).<br>• Diz se foi fornecido um código de desbloqueio, **nunca o código**.<br>• O telefone e o site do cabeçalho e as condições escrevem-se em Definições → Documentos. Vazios, não aparecem. |
 
 ### US-TECH-17 — Resumo de Reparação / Comprovativo de Serviço · `M` · R2
 
@@ -245,10 +245,10 @@
 
 | RF | Descrição | Critérios de aceitação |
 |---|---|---|
-| **RF-TECH-36** | PDF **Resumo de Reparação**: cabeçalho (logótipo, data de emissão, `woNumber`), equipamento (marca, modelo, SN se aplicável) e cliente/contacto, problema e resolução, **peças ao preço ao cliente** (descrição, quantidade, preço unitário; ofertas como "Oferta · 0,00 €"), **portes**, **mão de obra**, subtotal, total, pago e em dívida, garantia da reparação, e o rodapé **"Documento informativo sem valor fiscal — não serve de fatura"**. | • Total = subtotal + mão de obra (validado em `contracts/tools/validate.py`). |
+| **RF-TECH-36** | PDF **Resumo de Reparação**: cabeçalho (logótipo, data de emissão, `woNumber`), equipamento (marca, modelo, SN se aplicável) e cliente/contacto, problema e resolução, **peças ao preço ao cliente** (descrição, quantidade, preço unitário; ofertas como "Oferta · 0,00 €"), **portes**, **mão de obra**, subtotal, total, pago e em dívida, garantia da reparação, e o rodapé **"Documento informativo sem valor fiscal — não serve de fatura"**. | • Total = subtotal + mão de obra (validado em `contracts/tools/validate.py`).<br>• A partir de `Pronta`, com o preço final e a resolução escritos. Uma WO cancelada não tem resumo.<br>• Um total abaixo do preço das peças mostra a diferença como "Desconto".<br>• Nunca contém custos, margens, lucro nem o código de desbloqueio. |
 | **RF-TECH-37** | Checkbox **"Incluir diagnóstico"**: tabela compacta do último diagnóstico ou da **comparação pré/pós**. | • Desligada por defeito. |
-| **RF-TECH-38** | **Partilhar** (folha de partilha do Android: WhatsApp, email, impressão) e **cópia automática** para `Tech/WO/{woNumber}/` no Drive (pela fila). | • Uma WO provisória partilha, mas só copia para o Drive depois do número definitivo. |
-| **RF-TECH-39** | **Versões**: cada geração cria `documents/{id}` com uma versão incremental. Alterar dados da WO depois de gerar mostra "PDF desatualizado". O PDF provisório é regenerado com o número definitivo. | • Nome do ficheiro: `WO-0042_resumo_v2.pdf`. |
+| **RF-TECH-38** | **Partilhar** (folha de partilha do Android: WhatsApp, email, impressão) e **cópia automática** para `Tech/WO/{woNumber}/` no Drive (pela fila). | • Uma WO provisória partilha, mas só copia para o Drive depois do número definitivo. O mesmo vale para as fotos.<br>• Partilhar outra vez sem mudanças não cria uma versão nova.<br>• O que não seguiu aparece no "Hoje", com "Repetir" e "Descartar".<br>• Eliminar uma WO manda as fotos e os PDFs dela para o lixo do Drive. |
+| **RF-TECH-39** | **Versões**: cada geração cria `documents/{id}` com uma versão incremental. Alterar dados da WO depois de gerar mostra "PDF desatualizado". O PDF provisório é regenerado com o número definitivo. | • Nome do ficheiro: `WO-0042_resumo_v2.pdf`.<br>• Só desatualiza o que o PDF diz da reparação. Mudar o contacto ou as condições nas Definições não desatualiza os que já existem.<br>• Passa 100% de `tech-documents.json`. |
 
 ## E7 — Diagnósticos (QR e checklists)
 
