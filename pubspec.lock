@@ -69,20 +69,20 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/castros_contracts"
-      ref: "248191fb4f9822211a354927fe82e001daa46690"
-      resolved-ref: "248191fb4f9822211a354927fe82e001daa46690"
+      ref: d1ed0b152c58817ec0051457e16085ca8c162620
+      resolved-ref: d1ed0b152c58817ec0051457e16085ca8c162620
       url: "https://github.com/castros-labs/castros-hub.git"
     source: git
-    version: "0.20.0"
+    version: "0.21.0"
   castros_core:
     dependency: "direct main"
     description:
       path: "packages/castros_core"
-      ref: "core-v0.5.6"
-      resolved-ref: "248191fb4f9822211a354927fe82e001daa46690"
+      ref: "core-v0.5.7"
+      resolved-ref: d1ed0b152c58817ec0051457e16085ca8c162620
       url: "https://github.com/castros-labs/castros-hub.git"
     source: git
-    version: "0.5.6"
+    version: "0.5.7"
   characters:
     dependency: transitive
     description:
