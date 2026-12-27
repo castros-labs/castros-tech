@@ -267,7 +267,7 @@ closed (cancelled): settled          if paid = 0
 |---|---|---|
 | Per WO (internal) | `final − parts cost (incl. gifts) − shipping cost` = parts margins + labour + rounding of shipping | Shown from `delivered` (before that: "lucro previsto") |
 | Closed (cancelled) WO | `− loss` = −(parts + shipping + return shipping − refunds) | `closedOn` |
-| Month / year | revenue − parts cost − shipping − warranty rework costs − cancelled-WO losses − consumables & tools | `deliveredOn`; losses on `closedOn`; consumables & tools on `spentOn` |
+| Month / year | revenue − parts cost − shipping − warranty costs (rework and supplier claims) − cancelled-WO losses − consumables & tools | `deliveredOn`; losses on `closedOn`; consumables & tools on `spentOn` |
 | Average per WO | margin of WOs delivered in the period (− warranty costs booked in it) / delivered count | Excludes cancelled-WO losses and consumables & tools |
 
 The cost of the parts is the **real** one as soon as they are bought ([rules](parts-and-stock.md#what-a-repair-costs)). A part added outside the quote lowers the profit and not the price.
@@ -285,6 +285,7 @@ A part kept in inventory from a cancelled WO was already counted in that WO's lo
 |---|---|
 | Delivered, not paid yet | Counts whole in the month of `deliveredOn` |
 | Bought during a return in warranty | `warrantyCost` of the WO (`partsCents`, `shippingCents`) keeps that share of its costs. It counts in the month of `redeliveredOn`, and nowhere while the WO is still in Em Garantia. With two returns, both count in the month of the last delivery |
+| Claim to a supplier | Return shipping in the month it was paid; refunds, as a negative cost, in the month they were received ([rules](suppliers-and-warranty-claims.md#money-and-profit)). The month can end with a negative "Garantias" |
 | Reopened after a cancellation | Return shipping less refunds joins the shipping of the delivery month |
 | Cancelled, parts not decided | The whole cost counts, and the screen says that it can change |
 | Costs of a WO | The ones stored in the WO, written again with every change of its parts ([parts](parts-and-stock.md)) |
