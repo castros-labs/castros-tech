@@ -17,7 +17,7 @@
 | `comparison status` | `competitive` 🟢 · `close` 🟡 · `aboveCompetitor` 🔴 Preço acima da concorrência · `incomplete` ⚪ Sem referência completa |
 | `payment kind` | `deposit` Sinal · `payment` Pagamento · `refund` Reembolso |
 | `payment method` | `cash` Numerário · `mbway` MB Way · `transfer` Transferência |
-| `photo kind` | `intake` Entrada/Danos · `during` Durante · `output` Saída · `supplierInvoice` Fatura do fornecedor |
+| `photo kind` | `intake` Entrada/Danos · `during` Durante · `output` Saída · `supplierInvoice` Fatura do fornecedor (old photos only) |
 | `supplierWarranty` | `none` Sem garantia · `d90` 90 dias · `y2` 2 anos · `y3` 3 anos |
 | `quote channel` | `whatsapp` WhatsApp · `call` Chamada · `inPerson` Presencial |
 

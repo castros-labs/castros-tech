@@ -23,7 +23,7 @@ flowchart TB
     D2["PricingEngine (margin, gifts, 5 € totals, competitor step) · CancellationLoss · PaymentStatus · Profit"]
     D3["StockAverage · SupplierWarranty · RepairWarranty"]
     D4["Ct1Codec (Base45, CRC32, inflate) · PayloadValidator · Comparison"]
-    D5["DocumentRules (contract model, versions) · PhotoRules"]
+    D5["DocumentRules (contract model, versions) · PhotoRules · InvoiceRules"]
     D6["AlertRules"]
   end
   subgraph data["data / infrastructure"]
@@ -149,6 +149,9 @@ quote(lines (+ priceRef per line), shipping, labour?, totalOverride?, settings)
 - `app/PhotoPicker` opens the camera of the phone (`image_picker`) again and again. It notes the WO and the kind before it opens, so a photo is not lost when Android closes the app (`_recoverPhotos` in `app.dart`).
 - Lists of photos and documents are read only while the page of their WO is open.
 - Deleting a WO needs a connection. The files go to the trash after the page closes.
+- `application/files/Invoices` does the same for the invoices of the suppliers (`tech/main/invoices`), and both share `DriveFiles`: one change at a time, open or download, trash, and what waits for the number. The PDF of paper is made by `castros_core` (`pdfOfPhotos`).
+- An invoice of a form that was not saved yet is only a copy on the phone, which leaving the form deletes. `app/widgets/invoices.dart` has the one field and the one list that the three kinds of purchase use. Invoices are read only while the page of their purchase is open.
+- Files are chosen with `file_selector`. What a file is comes from its content, not from its name.
 
 ## PDF
 
@@ -169,7 +172,7 @@ lib/
 │   ├── bridge/            # events for castros-finance
 │   ├── stock/             # weighted average
 │   ├── diagnostics/       # Ct1Codec, PayloadValidator, Comparison
-│   ├── files/             # photos (limit, names), PDFs (model, versions)
+│   ├── files/             # photos (limit, names), PDFs (model, versions), invoices (folder, parts bought together)
 │   └── alerts/
 ├── application/           # use cases and repository interfaces: no Firestore, no screens
 ├── data/
@@ -195,4 +198,4 @@ Boundary lint (`import_lint` in `analysis_options.yaml`, checked by `dart run to
 | `CAMERA` | QR scanning (R3) | First scan. Photos use the camera app of the phone and need no permission |
 | `POST_NOTIFICATIONS` | Alerts | Once, the first time there is something to remind; later in Definições → Avisos |
 | `RECEIVE_BOOT_COMPLETED` | Schedules the alerts again after a restart | — |
-| (none for storage) | Photos via `image_picker` and the app's own cache | — |
+| (none for storage) | Photos via `image_picker`, files via `file_selector`, and the app's own cache | — |

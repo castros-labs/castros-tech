@@ -13,7 +13,6 @@
 | `bridgeEventId` | The event that the purchase uses now: `ovh-{id}`, then `ovh-{id}n2`… after a reversal |
 | `warrantyUntil` | Only for a tool, optional. Shown in the register; there is no alert |
 | `gone` | Only for a tool: `{on, reason}`, with `broken`, `sold` or `lost` |
-| `invoice` | Optional `DriveFileRef` (folder `Tech/Consumiveis/{year}/`). Joins with the photos |
 | `notes` | Optional |
 
 ## Tab features
@@ -22,6 +21,7 @@
 |---|---|
 | List | By month, filter by kind; month and year totals of each kind. The search looks in every month and hides the totals |
 | Add / edit / delete | Writes the purchase and its bridge event in one batch. If Finance already handled the event, a server transaction writes the reversal too, and needs a connection. "Desfazer" after deleting sends the purchase as a new event |
+| Invoice | Optional, up to 5 for each purchase, in `Tech/Consumiveis/{year}/` ([rules](parts-and-stock.md#invoice-of-the-supplier)). Deleting the purchase sends them to the trash, only after "Desfazer" is gone |
 | Bridge event | Generic description: "Consumíveis · compra" or "Ferramentas · compra". Only a change of total, day, source or kind touches it |
 | Two phones | A form saves only if the purchase is still what it was when the form opened. The fields of the purchase are written together, so the purchase and its event always agree |
 | Tools register | "As minhas ferramentas": purchase date, price, notes and "Garantia até dd/MM/yyyy", useful for warranties and to know what you have |

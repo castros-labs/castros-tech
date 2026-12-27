@@ -23,7 +23,6 @@
 | `isDropped` | Bought or received, but not in the quote approved last: a cost that is not charged |
 | `replacesPartId` | Set on a replacement part received under a supplier claim |
 | `fundingKey` | Where the money came from (bridge event `part-{partId}`, `out`). Empty when it was already paid: no event. Not used for `stock` parts (already paid when the lot came in) |
-| `invoice` | `DriveFileRef` (photo or PDF in `Tech/WO/{woNumber}/`) |
 
 Every change writes the WO's `partsCostCents` and `shippingCostCents` again, as the sum of its parts. Two phones without a connection can leave them behind, so the page of the WO adds up the parts. The [profit of the month](pricing-payments-profit.md#profit) uses the stored costs, which the next change of any part puts right. The share bought during a return in warranty (`isWarrantyWork`) is also written apart, in `warrantyCost`.
 
@@ -39,6 +38,23 @@ Every change writes the WO's `partsCostCents` and `shippingCostCents` again, as 
 ### Supplier warranty and claims
 
 The warranty counts from the part's **reception**, with the supplier's term. Claims (RMA), exceptions within 30 days of expiry, return shipping with tracking and shipping refunds are in [suppliers-and-warranty-claims.md](suppliers-and-warranty-claims.md). The dashboard lists "Peças ainda na garantia do fornecedor", useful when a part fails after the repair.
+
+## Invoice of the supplier
+
+Optional, for every purchase: parts of a WO, a lot, or a [consumable or tool](consumables-and-tools.md). It is a document of its own (`tech/main/invoices`), and not a field of the purchase: one invoice can be of several parts, and a movement of stock never changes. Reference results: `tech-documents.json`.
+
+| Topic | Rule |
+|---|---|
+| When | With the purchase, or later on its page |
+| Paper | The camera of the phone, a photo for each page (at most 10), in one PDF, readable and without location. An image from a file is treated the same way |
+| PDF | Kept as it is, up to 5 MB |
+| Several parts | An order or purchase links it to all its parts. Later, the app proposes the parts bought together: same supplier, day and order number |
+| Limit | 5 for each purchase |
+| Folder | `Tech/WO/{woNumber}/`, `Tech/Stock/{year}/` or `Tech/Consumiveis/{year}/`, with the year of the purchase. Correcting the purchase later neither moves nor renames it |
+| Annulled purchase | The part leaves the invoice. With no other part it goes to the trash of the Drive (30 days). The same for an annulled lot, and for a deleted expense once "Desfazer" is gone |
+| Client and Finance | Never in the PDFs of the client, never sent to Finance |
+
+A WO with purchases cannot be deleted, so its invoices never stay behind.
 
 ## Simple stock (weighted average cost)
 
