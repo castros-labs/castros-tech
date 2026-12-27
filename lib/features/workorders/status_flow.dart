@@ -20,6 +20,7 @@ import '../../domain/refusal.dart';
 import '../../domain/stock/stock_rules.dart';
 import '../../domain/workorders/work_order_rules.dart';
 import 'closure_flow.dart';
+import 'document_flow.dart';
 import 'payment_flow.dart';
 import 'status_dialogs.dart';
 
@@ -199,6 +200,8 @@ Future<bool> _run(
   });
   if (done && context.mounted && outcome.order.status != current!.value.status) {
     await _askForMoney(context, ref, asked.id, outcome.order);
+    if (!context.mounted) return done;
+    if (outcome.order.status == WoStatus.delivered) await offerSummary(context, ref, asked.id);
     if (!context.mounted) return done;
     if ((outcome.order.returnShipments?.length ?? 0) != (current.value.returnShipments?.length ?? 0)) {
       // Something was sent and Finance told: it is annulled there, and not by one touch.

@@ -14,7 +14,8 @@ class TechStore extends DomainStore {
   /// nothing waits for it. When the rules refuse it, [refusedAs] tells the owner why instead of the code.
   ///
   /// Sent twice after a lost answer, a batch leaves the same. One that moves the stock has increments:
-  /// the rules refuse its copy, and [wasApplied] finds out that the first one got in.
+  /// the rules refuse its copy, as they do with an entry of the audit, and [wasApplied] finds out that
+  /// the first one got in.
   void commit(void Function(WriteBatch batch) fill, {String? refusedAs, Future<bool> Function()? wasApplied}) {
     final batch = db.batch();
     fill(batch);
@@ -30,6 +31,10 @@ class TechStore extends DomainStore {
       }),
     );
   }
+
+  /// For a deletion that was sent twice.
+  Future<bool> isGone(DocumentReference<Map<String, dynamic>> document) async =>
+      (await fromServer(document.parent.where(FieldPath.documentId, isEqualTo: document.id))).docs.isEmpty;
 
   /// Writes only what changed between two versions of a document.
   void commitChanges(

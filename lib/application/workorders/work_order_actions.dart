@@ -209,7 +209,6 @@ final class WorkOrderActions {
     );
   }
 
-  Future<void> delete(String id) => _repository.delete(id);
   Future<int?> nextNumber() => _repository.nextNumber();
   Future<void> setFirstNumber(int number) => _repository.setFirstNumber(number);
 

@@ -972,6 +972,120 @@ Funcionalidade: Saber quanto ganhei em cada mês
     Então nem custos, nem margens, nem lucro aparecem nas mensagens ao cliente
 ```
 
+## Funcionalidade: Fotografias da reparação
+
+```gherkin
+# language: pt
+Funcionalidade: Documentar o estado do equipamento
+  Como dono
+  Quero guardar fotografias de cada reparação no meu Google Drive
+  Para provar o estado do equipamento à entrada e à saída
+
+  Cenário: FOT-01 — fotografias na receção
+    Dado que acabei de criar a "WO-0042"
+    Quando carrego em "Adicionar fotografias" e tiro duas seguidas com a câmara
+    Então aparecem duas miniaturas do tipo "Entrada/Danos"
+    E os ficheiros ficam em "castro's labs/Tech/WO/WO-0042"
+    E têm no máximo 1600 px e nenhuma localização
+
+  Cenário: FOT-02 — sem rede e com número provisório
+    Dado que estou em modo de avião e criei a "WO-TMP-7F3A"
+    Quando adiciono uma fotografia
+    Então vejo a miniatura com "por enviar"
+    Quando a rede volta e a WO passa a "WO-0043"
+    Então a fotografia segue para a pasta "WO-0043"
+    E nunca existe uma pasta "WO-TMP-7F3A"
+
+  Cenário: FOT-03 — limite de 20
+    Dada uma WO com 19 fotografias
+    Quando escolho três da galeria
+    Então só a primeira é adicionada
+    E a app diz que o máximo são 20 por reparação
+
+  Cenário: FOT-04 — o Android fecha a app com a câmara aberta
+    Quando a app é fechada enquanto tiro uma fotografia do tipo "Durante"
+    E volto a abri-la
+    Então a fotografia está na WO, com o tipo "Durante"
+
+  Cenário: FOT-05 — apagar
+    Dada uma fotografia já enviada
+    Quando a apago
+    Então sai da WO e vai para o lixo do Google Drive
+
+  Cenário: FOT-06 — o envio falha
+    Dado que o Google Drive está cheio
+    Quando as tentativas se esgotam
+    Então o "Hoje" mostra "1 ficheiro não foi enviado"
+    E em "Ficheiros por enviar" posso "Repetir" ou "Descartar"
+
+  Cenário: FOT-07 — fotografia tirada noutro telemóvel
+    Quando abro a WO noutro telemóvel com rede
+    Então ao abrir a fotografia ela é descarregada do Google Drive
+```
+
+## Funcionalidade: PDFs para o cliente
+
+```gherkin
+# language: pt
+Funcionalidade: Entregar um documento ao cliente
+  Como dono
+  Quero partilhar o comprovativo e o resumo da reparação
+  Para o cliente saber o que ficou combinado e o que foi feito
+
+  Cenário: DOC-01 — comprovativo de receção
+    Dada a "WO-0042" com um código de desbloqueio guardado na receção
+    Quando partilho o "Comprovativo de Receção"
+    Então o PDF tem o problema, os danos e as condições
+    E diz "Código de desbloqueio fornecido: Sim"
+    E não contém o código
+
+  Cenário: DOC-02 — resumo sem dados internos
+    Dada uma WO pronta com um ecrã de 46 € que custou 38,50 €, uma película oferecida e um total de 70 €
+    Quando crio o "Resumo de Reparação"
+    Então mostra o ecrã a 46,00 €, a película como "Oferta · 0,00 €", a mão de obra de 24,00 € e o total de 70,00 €
+    E não contém custos, margens, lucro nem o fornecedor
+
+  Cenário: DOC-03 — total abaixo do preço das peças
+    Dada uma WO com peças de 46 € e um preço final de 40 €
+    Quando crio o resumo
+    Então mostra "Desconto" de 6,00 € e o total de 40,00 €
+
+  Cenário: DOC-04 — desatualizado
+    Dado um resumo na versão 1
+    Quando registo um pagamento
+    Então o resumo aparece como "Desatualizado"
+    Quando crio a versão 2
+    Então o ficheiro chama-se "WO-0042_resumo_v2.pdf"
+    E a versão 1 continua no Google Drive
+
+  Cenário: DOC-05 — partilhar outra vez
+    Dado um comprovativo que continua atualizado
+    Quando o partilho segunda vez
+    Então é o mesmo documento, sem versão nova
+
+  Cenário: DOC-06 — comprovativo com número provisório
+    Dado que partilhei sem rede o comprovativo da "WO-TMP-7F3A"
+    Quando a WO passa a "WO-0043"
+    Então é criada a versão 2, com "WO-0043"
+    E só essa vai para o Google Drive
+
+  Cenário: DOC-07 — reparação cancelada
+    Dada uma WO concluída como cancelada
+    Então não é possível criar um resumo
+
+  Cenário: DOC-08 — contacto no cabeçalho
+    Dado que escrevi o telefone em Definições → Documentos e deixei o site vazio
+    Quando crio um PDF
+    Então o cabeçalho tem o telefone e não tem site
+    E os PDFs já criados não ficam desatualizados
+
+  Cenário: DOC-09 — eliminar a reparação
+    Dada uma WO em "Receção", com fotografias e um comprovativo enviados
+    Quando a elimino, com rede
+    Então os ficheiros vão para o lixo do Google Drive
+    E não fica nenhuma cópia no telemóvel
+```
+
 ## Funcionalidade: Ecrã Hoje
 
 ```gherkin

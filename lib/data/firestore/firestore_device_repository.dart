@@ -38,7 +38,7 @@ class FirestoreDeviceRepository implements DeviceRepository {
   void delete(String id) => _store.commit((batch) {
     _store.deleteForGood(batch, [_devices.doc(id)]);
     _store.audit(batch, _devices.doc(id), 'Equipamento sem WO apagado');
-  });
+  }, wasApplied: () => _store.isGone(_devices.doc(id)));
 
   static Map<String, Object?> _checked(TechDevice device) => TechDevice.fromJson(device.toJson()).toJson();
 }

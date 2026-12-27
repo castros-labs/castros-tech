@@ -18,6 +18,8 @@ typedef IntakeWrites = ({
 /// meanwhile on another device stays.
 typedef HistoryEdit = ({TechStatusChange? add, TechStatusChange? remove});
 
+typedef DeletedFile = ({String id, bool isPhoto, DriveFileRef? file});
+
 abstract interface class WorkOrderRepository {
   /// All of them, the newest first.
   Stream<DocList<TechWorkOrder>> watchWorkOrders();
@@ -82,6 +84,6 @@ abstract interface class WorkOrderRepository {
   Future<void> setFirstNumber(int number);
 
   /// Only one that is still in the first state and has no money received nor parts bought or taken
-  /// from the stock.
-  Future<void> delete(String id);
+  /// from the stock. Its photos and PDFs, for the ones that are in the owner's Drive.
+  Future<List<DeletedFile>> delete(String id);
 }

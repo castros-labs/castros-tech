@@ -16,12 +16,14 @@ import '../../app/widgets/missing_page.dart';
 import '../../app/widgets/section_title.dart';
 import '../../app/widgets/unlock_code_card.dart';
 import '../../app/widgets/work_order_tiles.dart';
-import '../../domain/workorders/work_order_rules.dart';
 import '../../domain/workorders/quote_rules.dart';
+import '../../domain/workorders/work_order_rules.dart';
 import 'closure_section.dart';
+import 'document_section.dart';
 import 'part_flow.dart';
 import 'parts_section.dart';
 import 'payment_section.dart';
+import 'photo_section.dart';
 import 'quote_section.dart';
 import 'status_flow.dart';
 
@@ -44,13 +46,14 @@ class _WorkOrderPageState extends ConsumerState<WorkOrderPage> {
       title: 'Eliminar ${WorkOrderRules.number(order)}?',
       body: [
         if (order.woNumber != null) 'O número não volta a ser usado.',
+        if (order.photoCount > 0) 'As fotografias também são apagadas.',
         'O cliente e o equipamento ficam. Não é possível desfazer.',
       ].join(' '),
       action: TechStrings.delete,
     );
     if (!confirmed || !mounted) return;
     setState(() => _deleting = true);
-    final deleted = await attempt(context, () => ref.read(workOrderActionsProvider).delete(widget.id));
+    final deleted = await attempt(context, () => ref.read(orderFilesProvider).deleteOrder(widget.id));
     if (!mounted) return;
     if (deleted) {
       showMessage(context, 'Reparação eliminada');
@@ -67,7 +70,9 @@ class _WorkOrderPageState extends ConsumerState<WorkOrderPage> {
     ref
       ..listen(partsProvider(widget.id), (_, _) {})
       ..listen(bridgeEventsProvider(widget.id), (_, _) {})
-      ..listen(stockProvider, (_, _) {});
+      ..listen(stockProvider, (_, _) {})
+      ..listen(photosProvider(widget.id), (_, _) {})
+      ..listen(documentsProvider(widget.id), (_, _) {});
     return AsyncDocs(
       value: ref.watch(workOrdersProvider),
       builder: (context, orders) {
@@ -107,6 +112,8 @@ class _WorkOrderPageState extends ConsumerState<WorkOrderPage> {
               PartsSection(order),
               ClosureSection(order),
               PaymentSection(order),
+              PhotoSection(order),
+              DocumentSection(order),
               _Work(order.value),
               _History(order.value),
             ],

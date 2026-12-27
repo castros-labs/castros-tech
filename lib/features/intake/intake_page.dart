@@ -130,7 +130,10 @@ class _IntakeState extends ConsumerState<_Intake> {
       hasWarranty: answer.hasWarranty,
       warrantyDays: answer.warrantyDays,
     ));
-    context.pushReplacement(Routes.workOrder(id));
+    // Going back from the last step leads to the work order.
+    context
+      ..pushReplacement(Routes.workOrder(id))
+      ..push(Routes.afterIntake(id));
   }
 
   Future<void> _back(bool didPop) async {

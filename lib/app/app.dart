@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/castros_core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,6 +24,7 @@ class _TechAppState extends ConsumerState<TechApp> {
 
   /// Work order of a notification, tapped before there was a session.
   String? _tapped;
+  bool _isRecovered = false;
 
   @override
   void initState() {
@@ -57,6 +59,18 @@ class _TechAppState extends ConsumerState<TechApp> {
     unawaited(ref.read(alertSchedulerProvider).sync(alerts));
   }
 
+  /// A photo taken while Android had closed the app (RF-TECH-34).
+  Future<void> _recoverPhotos(DocList<TechWorkOrder> orders) async {
+    if (_isRecovered) return;
+    _isRecovered = true;
+    final files = ref.read(orderFilesProvider);
+    final lost = await ref.read(photoPickerProvider).lost();
+    final order = orders.find(lost?.orderId);
+    if (lost == null || order == null) return;
+    await files.addPhotos(order, lost.shots, lost.kind);
+    if (mounted) unawaited(_router.push(Routes.workOrder(order.id)));
+  }
+
   Future<void> _protectWindow({required bool enabled}) async {
     try {
       await SecureWindow.set(enabled: enabled);
@@ -72,6 +86,7 @@ class _TechAppState extends ConsumerState<TechApp> {
       if (wasActive == true && !isActive) _router.go(Routes.home);
       if (isActive) {
         _syncAlerts(ref.read(alertsProvider));
+        unawaited(ref.read(driveUploadsProvider).resume());
         WidgetsBinding.instance.addPostFrameCallback((_) => _openTapped());
       }
     });
@@ -81,6 +96,9 @@ class _TechAppState extends ConsumerState<TechApp> {
       }
     });
     ref.listen(alertsProvider, (_, alerts) => _syncAlerts(alerts));
+    ref.listen(workOrdersProvider, (_, orders) {
+      if (orders.value case final orders?) unawaited(_recoverPhotos(orders));
+    });
     ref.listen(
       securityProvider.select((security) => security.flagSecure),
       (_, enabled) => unawaited(_protectWindow(enabled: enabled)),

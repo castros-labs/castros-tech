@@ -63,12 +63,12 @@
 | US-TECH-14 | RF-TECH-31 | Gera eventos bridge/main/events com ID determinístico para | TC-TECH-31 | U+I+V+G | PAG-06, PAG-09, ENC-05…09, GAS-01, GAS-02, `tech-part-orders.json`, `tech-payments.json`, `tech-overhead.json` |
 | US-TECH-14 | RF-TECH-32 | Origens de dinheiro (fundingSources) configuráveis nas definições da Tech (ex. | TC-TECH-32 | I+G | PAG-12 |
 | US-TECH-14 | RF-TECH-33 | Alterar ou anular um movimento cujo evento já foi confirmado gera um estorno (-rev-k)… | TC-TECH-33 | U+I+V+G | PAG-07, PAG-08, ENC-05, ENC-06, GAS-03…05, `tech-payments.json`, `tech-overhead.json` |
-| US-TECH-15 | RF-TECH-34 | Tipos: Entrada/Danos, Durante, Saída, Fatura do fornecedor | TC-TECH-34 | W+I | — |
-| US-TECH-16 | RF-TECH-35 | PDF Comprovativo de Receção (opcional) | TC-TECH-35 | S | — |
-| US-TECH-17 | RF-TECH-36 | PDF Resumo de Reparação | TC-TECH-36 | S | — |
+| US-TECH-15 | RF-TECH-34 | Tipos: Entrada/Danos, Durante, Saída, Fatura do fornecedor | TC-TECH-34 | W+I+V+G | FOT-01…07, `tech-documents.json` |
+| US-TECH-16 | RF-TECH-35 | PDF Comprovativo de Receção (opcional) | TC-TECH-35 | S+V+G | DOC-01, DOC-08, `tech-documents.json` |
+| US-TECH-17 | RF-TECH-36 | PDF Resumo de Reparação | TC-TECH-36 | S+V+G | DOC-02, DOC-03, DOC-07, `tech-documents.json` |
 | US-TECH-17 | RF-TECH-37 | Checkbox "Incluir diagnóstico" | TC-TECH-37 | S | — |
-| US-TECH-17 | RF-TECH-38 | Partilhar (folha de partilha do Android | TC-TECH-38 | M | — |
-| US-TECH-17 | RF-TECH-39 | Versões: cada geração cria documents/{id} com uma versão incremental | TC-TECH-39 | I | — |
+| US-TECH-17 | RF-TECH-38 | Partilhar (folha de partilha do Android | TC-TECH-38 | M+G | DOC-05, DOC-06, DOC-09, FOT-02, FOT-06 |
+| US-TECH-17 | RF-TECH-39 | Versões: cada geração cria documents/{id} com uma versão incremental | TC-TECH-39 | I+V+G | DOC-04…06, DOC-08, `tech-documents.json` |
 | US-TECH-18 | RF-TECH-40 | "Nova sessão de teste": token opaco, n.º da sessão, fase, estado aberta | TC-TECH-40 | U+I | QR-01, QR-16 |
 | US-TECH-18 | RF-TECH-41 | QR CTP1 em ecrã inteiro + código escrito em grupos de 4 | TC-TECH-41 | W | — |
 | US-TECH-18 | RF-TECH-72 | Histórico de sessões de teste da WO (aberta, importada, cancelada) | TC-TECH-72 | W+I+G | QR-13, QR-16 |

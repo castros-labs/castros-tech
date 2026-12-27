@@ -52,6 +52,17 @@ class FirestoreSettingsRepository implements SettingsRepository {
   @override
   void setAlerts(TechAlerts days) => _set({'alerts': TechAlerts.fromJson(days.toJson()).toJson()});
 
+  /// The conditions leave when they are the default ones again, so the field goes whole.
+  @override
+  void setDocuments(TechDocumentSettings documents) => _store.commit((batch) {
+    final fields = {
+      'schemaVersion': 1,
+      'documents': TechDocumentSettings.fromJson(documents.toJson()).toJson(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+    batch.set(_store.main, fields, SetOptions(mergeFields: fields.keys.toList()));
+  });
+
   void _set(Map<String, Object?> fields) => _store.commit(
     (batch) => batch.set(_store.main, {
       'schemaVersion': 1,

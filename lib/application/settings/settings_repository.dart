@@ -10,4 +10,5 @@ abstract interface class SettingsRepository {
   void setPricing(TechPricing pricing);
   void setFunding(Funding funding);
   void setAlerts(TechAlerts days);
+  void setDocuments(TechDocumentSettings documents);
 }

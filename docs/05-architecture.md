@@ -23,7 +23,7 @@ flowchart TB
     D2["PricingEngine (margin, gifts, 5 € totals, competitor step) · CancellationLoss · PaymentStatus · Profit"]
     D3["StockAverage · SupplierWarranty · RepairWarranty"]
     D4["Ct1Codec (Base45, CRC32, inflate) · PayloadValidator · Comparison"]
-    D5["WoDocumentBuilder (contract model)"]
+    D5["DocumentRules (contract model, versions) · PhotoRules"]
     D6["AlertRules"]
   end
   subgraph data["data / infrastructure"]
@@ -32,7 +32,7 @@ flowchart TB
     BR["BridgeProducer"]
     CAT["CatalogCache (published versions)"]
     PDF["PdfRenderer (package pdf + embedded TTF)"]
-    DRV["DriveUploader + UploadQueue (Drift + WorkManager)"]
+    DRV["DriveUploads (castros_core: Drift + WorkManager) · FileTarget"]
     NOTIF["AlertScheduler"]
     SITE["PublicSiteGateway (second Firebase app)"]
     CAM["mobile_scanner · qr_flutter"]
@@ -141,10 +141,19 @@ quote(lines (+ priceRef per line), shipping, labour?, totalOverride?, settings)
 - `Ct1Codec` and `PayloadValidator` are **pure Dart** and run the shared vectors (`qr-codec.json`) plus fuzz tests (random bytes, truncated parts, wrong CRC, oversized inflate).
 - `CatalogCache` keeps every published version it has seen (`testCatalog/published/versions/*` via Firestore cache). Missing versions are fetched on demand.
 
+## Photos and files
+
+- `application/files/OrderFiles` does everything with the files of a WO, one change at a time, because each one counts the photos: add, change the kind, delete, make a PDF, discard, release what waited for the final number.
+- A photo is written in Firestore first (`photos/{id}` without `file`, and `photoCount`), and then goes to the queue of `castros_core`. `FileTarget` writes the reference when it is in the Drive.
+- On the phone: a thumbnail of 320 px that stays, the photo while it waits in the queue, and photos and PDFs opened again as copies that Android may delete. Signing out deletes them all.
+- `app/PhotoPicker` opens the camera of the phone (`image_picker`) again and again. It notes the WO and the kind before it opens, so a photo is not lost when Android closes the app (`_recoverPhotos` in `app.dart`).
+- Lists of photos and documents are read only while the page of their WO is open.
+- Deleting a WO needs a connection. The files go to the trash after the page closes.
+
 ## PDF
 
-- `package:pdf` + `printing` (share sheet). Fonts: Inter TTF bundled (`assets/fonts/`), logo as a bundled asset `logo-v1`.
-- `WoDocumentBuilder` (domain) produces the contract model. It is validated against `wo-document.schema.json` in debug builds and tests.
+- `package:pdf` draws both documents (`data/pdf`), in another isolate. Fonts: Inter TTF bundled (`assets/fonts/`, with its licence), logo as a bundled asset `logo-v1`. Seeing and sharing the file go through `castros_core` (`viewFile`, `shareFile`).
+- `domain/files/DocumentRules` produces the contract model, its hash, the versions and the file names (`tech-documents.json`). It is checked against `wo-document.schema.json` before it is drawn.
 - Golden tests render `contracts/examples/wo-document.*.example.json` and compare with reference PNGs (the Hub does the same with `@react-pdf`).
 
 ## Source layout (differences from the template)
@@ -160,7 +169,7 @@ lib/
 │   ├── bridge/            # events for castros-finance
 │   ├── stock/             # weighted average
 │   ├── diagnostics/       # Ct1Codec, PayloadValidator, Comparison
-│   ├── documents/         # WoDocumentBuilder
+│   ├── files/             # photos (limit, names), PDFs (model, versions)
 │   └── alerts/
 ├── application/           # use cases and repository interfaces: no Firestore, no screens
 ├── data/
@@ -169,8 +178,9 @@ lib/
 │   ├── tech_writer.dart
 │   └── catalog_cache.dart
 └── features/
+    ├── files/             # what was not sent to the Drive
     ├── bench/ · intake/ · workorders/ · quote/ · price_book/ · clients/ · devices/ · suppliers/ · stock/ · consumables_tools/
-    ├── scanner/ · pairing/ · checklist/ · documents/
+    ├── scanner/ · pairing/ · checklist/
     └── home/ · referrals/ · profit/ · settings/ · onboarding/
 ```
 
@@ -182,7 +192,7 @@ Boundary lint (`import_lint` in `analysis_options.yaml`, checked by `dart run to
 
 | Permission | Why | When requested |
 |---|---|---|
-| `CAMERA` | QR scanning, photos | First scan or photo |
+| `CAMERA` | QR scanning (R3) | First scan. Photos use the camera app of the phone and need no permission |
 | `POST_NOTIFICATIONS` | Alerts | Once, the first time there is something to remind; later in Definições → Avisos |
 | `RECEIVE_BOOT_COMPLETED` | Schedules the alerts again after a restart | — |
 | (none for storage) | Photos via `image_picker` and the app's own cache | — |
