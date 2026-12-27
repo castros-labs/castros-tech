@@ -170,6 +170,58 @@ abstract final class BridgeRules {
 
   static const _stock = 'Stock';
 
+  /// Recording ([before] is null), correcting or deleting a consumable or a tool (RF-TECH-67; `events`
+  /// of `tech-overhead.json`). [current] is the event of [before]. [after] already carries the id of its
+  /// event: see [overheadEventId].
+  static List<BridgeWrite> overhead(
+    String expenseId, {
+    required TechOverheadExpense? before,
+    required TechOverheadExpense after,
+    BridgeEvent? current,
+  }) {
+    final wasTold = before != null && isOverheadTold(before);
+    // Another kind is only another description: it matters while the owner did not confirm it.
+    final isRenamed =
+        wasTold && isOverheadTold(after) && before.kind != after.kind && current!.status == BridgeEventStatus.pending;
+    if (!isRenamed && !movesOverhead(before, after)) return const [];
+    // Never what was bought: only the owner needs to know it.
+    final source = _overheads[(wasTold ? before : after).kind]!;
+    return _write(
+      source,
+      current: wasTold ? current! : null,
+      next: !isOverheadTold(after)
+          ? null
+          : BridgeEvent(
+              eventId: after.bridgeEventId!,
+              kind: BridgeEventKind.overheadPurchase,
+              direction: BridgeEventDirection.moneyOut,
+              amountCents: after.totalCents,
+              occurredOn: after.spentOn,
+              fundingKey: after.fundingKey!,
+              description: '${_overheads[after.kind]} · compra',
+              reference: BridgeEventReference(expenseId: expenseId),
+              status: BridgeEventStatus.pending,
+            ),
+    );
+  }
+
+  static const _overheads = {TechOverheadKind.consumable: 'Consumíveis', TechOverheadKind.tool: 'Ferramentas'};
+
+  static bool isOverheadTold(TechOverheadExpense expense) =>
+      expense.deletedAt == null && expense.fundingKey != null && expense.totalCents.isPositive;
+
+  static bool movesOverhead(TechOverheadExpense? before, TechOverheadExpense after) {
+    final (wasTold, isTold) = (before != null && isOverheadTold(before), isOverheadTold(after));
+    return wasTold != isTold ||
+        isTold &&
+            (before!.totalCents != after.totalCents ||
+                before.spentOn != after.spentOn ||
+                before.fundingKey != after.fundingKey);
+  }
+
+  /// The event after [last]: `ovh-{id}`, `ovh-{id}n2`, `ovh-{id}n3`…
+  static String overheadEventId(String expenseId, {String? last}) => _following('ovh-$expenseId', last);
+
   static Money purchaseAmount(TechPart part) => part.unitCostCents * part.quantity + (part.shippingCents ?? Money.zero);
 
   /// Finance only knows about a purchase that cost something and was not already paid.
@@ -184,15 +236,17 @@ abstract final class BridgeRules {
               before.fundingKey != after.fundingKey);
 
   /// The event after [last], which the part already used: `part-{id}`, `part-{id}n2`, `part-{id}n3`…
-  static String partEventId(String partId, {String? last}) {
-    final first = 'part-$partId';
+  static String partEventId(String partId, {String? last}) => _following('part-$partId', last);
+
+  static String _following(String first, String? last) {
     if (last == null) return first;
     final rest = last.substring(first.length);
     return '${first}n${rest.isEmpty ? 2 : int.parse(rest.substring(1)) + 1}';
   }
 
   /// From [current] to [next]. Null is no money: before the first one, or once it does not count.
-  static List<BridgeWrite> _write(String woNumber, {required BridgeEvent? current, required BridgeEvent? next}) {
+  /// [source] is what the money was for: the number of a work order, or a word.
+  static List<BridgeWrite> _write(String source, {required BridgeEvent? current, required BridgeEvent? next}) {
     if (current == null) return [if (next != null) (kind: BridgeWriteKind.created, event: next)];
     if (current.status == BridgeEventStatus.pending) {
       return [(kind: BridgeWriteKind.same, event: next ?? current.copyWith(status: BridgeEventStatus.dismissed))];
@@ -209,7 +263,7 @@ abstract final class BridgeRules {
           amountCents: current.amountCents,
           occurredOn: current.occurredOn,
           fundingKey: current.fundingKey,
-          description: '$woNumber · estorno',
+          description: '$source · estorno',
           reference: current.reference,
           reversesEventId: current.eventId,
           status: BridgeEventStatus.pending,

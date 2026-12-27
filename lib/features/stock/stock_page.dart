@@ -88,10 +88,13 @@ class _StockPageState extends ConsumerState<StockPage> {
     children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-        child: TextField(
-          controller: _query,
-          decoration: const InputDecoration(hintText: 'Peça ou modelo', prefixIcon: Icon(Icons.search)),
-          onChanged: (_) => setState(() {}),
+        child: Semantics(
+          container: true,
+          child: TextField(
+            controller: _query,
+            decoration: const InputDecoration(hintText: 'Peça ou modelo', prefixIcon: Icon(Icons.search)),
+            onChanged: (_) => setState(() {}),
+          ),
         ),
       ),
       Padding(

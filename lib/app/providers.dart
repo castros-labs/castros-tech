@@ -11,6 +11,8 @@ import '../application/clients/client_actions.dart';
 import '../application/clients/client_repository.dart';
 import '../application/devices/device_actions.dart';
 import '../application/devices/device_repository.dart';
+import '../application/overhead/overhead_actions.dart';
+import '../application/overhead/overhead_repository.dart';
 import '../application/parts/closure_actions.dart';
 import '../application/parts/part_actions.dart';
 import '../application/payments/payment_actions.dart';
@@ -28,6 +30,7 @@ import '../application/workorders/work_order_actions.dart';
 import '../application/workorders/work_order_repository.dart';
 import '../data/firestore/firestore_client_repository.dart';
 import '../data/firestore/firestore_device_repository.dart';
+import '../data/firestore/firestore_overhead_repository.dart';
 import '../data/firestore/firestore_price_book_repository.dart';
 import '../data/firestore/firestore_settings_repository.dart';
 import '../data/firestore/firestore_stock_repository.dart';
@@ -61,6 +64,9 @@ final _supplierRepositoryProvider = Provider<SupplierRepository>(
 );
 final _stockRepositoryProvider = Provider<StockRepository>(
   (ref) => FirestoreStockRepository(ref.watch(_storeProvider)),
+);
+final _overheadRepositoryProvider = Provider<OverheadRepository>(
+  (ref) => FirestoreOverheadRepository(ref.watch(_storeProvider)),
 );
 final _settingsRepositoryProvider = Provider<SettingsRepository>(
   (ref) => FirestoreSettingsRepository(ref.watch(_storeProvider)),
@@ -101,6 +107,9 @@ final closureActionsProvider = Provider<ClosureActions>(
 final stockActionsProvider = Provider<StockActions>(
   (ref) => StockActions(ref.watch(_stockRepositoryProvider), _now, today),
 );
+final overheadActionsProvider = Provider<OverheadActions>(
+  (ref) => OverheadActions(ref.watch(_overheadRepositoryProvider), _now, today),
+);
 final supplierActionsProvider = Provider<SupplierActions>(
   (ref) => SupplierActions(ref.watch(_supplierRepositoryProvider)),
 );
@@ -124,6 +133,15 @@ final suppliersProvider = StreamProvider<DocList<TechSupplier>>(
 
 final stockProvider = StreamProvider<DocList<TechStockItem>>(
   (ref) => _perSession(ref, _stockRepositoryProvider, (r) => r.watchItems()),
+);
+
+final overheadsProvider = StreamProvider<DocList<TechOverheadExpense>>(
+  (ref) => _perSession(ref, _overheadRepositoryProvider, (r) => r.watchExpenses()),
+);
+
+/// What castros-finance did with one of them, while its page is open.
+final overheadEventsProvider = StreamProvider.autoDispose.family<DocList<BridgeEvent>, String>(
+  (ref, id) => _perSession(ref, _overheadRepositoryProvider, (r) => r.watchEvents(id)),
 );
 
 /// Movements of one item of the stock, while its page is open.
@@ -192,6 +210,7 @@ final writeErrorsProvider = StreamProvider<String>(
         (code) => switch (code) {
           FirestoreWorkOrderRepository.eventRefused => TechStrings.eventRefused,
           FirestoreWorkOrderRepository.stockRefused => TechStrings.stockRefused,
+          FirestoreOverheadRepository.refused => TechStrings.eventRefused,
           _ => CoreStrings.writeRefused,
         },
       ),

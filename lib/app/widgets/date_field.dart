@@ -43,12 +43,22 @@ class DateField extends StatelessWidget {
 
 /// Like [DateField], but it can be empty and in the future: a day something should happen.
 class OptionalDateField extends StatelessWidget {
-  const OptionalDateField({super.key, required this.label, required this.value, required this.onChanged, this.first});
+  const OptionalDateField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    this.first,
+    this.last,
+  });
 
   final String label;
   final LisbonDate? value;
   final ValueChanged<LisbonDate?> onChanged;
   final LisbonDate? first;
+
+  /// Two years from now when it is not given.
+  final LisbonDate? last;
 
   Future<void> _pick(BuildContext context) async {
     final from = first ?? today();
@@ -57,7 +67,7 @@ class OptionalDateField extends StatelessWidget {
       context: context,
       initialDate: _midnight(start.isBefore(today()) && value == null ? today() : start),
       firstDate: _midnight(from),
-      lastDate: _midnight(today().addDays(730)),
+      lastDate: _midnight(last ?? today().addDays(730)),
     );
     if (picked != null) onChanged(LisbonDate(picked.year, picked.month, picked.day));
   }
