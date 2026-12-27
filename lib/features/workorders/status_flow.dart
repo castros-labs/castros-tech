@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/parts_now.dart';
 import '../../app/providers.dart';
 import '../../app/routes.dart';
 import '../../app/strings.dart';
@@ -60,8 +61,9 @@ Future<void> changeStatus(BuildContext context, WidgetRef ref, Doc<TechWorkOrder
     context,
     ref,
     order,
-    (current, parts, items) =>
-        ref.read(workOrderActionsProvider).changeStatus(current, accepted, parts: parts, items: items),
+    (current, parts, items) => ref
+        .read(workOrderActionsProvider)
+        .changeStatus(current, accepted, parts: parts, items: items, claimed: claimedParts(ref, order.id)),
   );
   if (!done || !context.mounted) return;
   if (askForCode) unawaited(context.push(Routes.unlockCode(value.deviceId, workOrderId: order.id)));
@@ -78,7 +80,9 @@ Future<void> approveQuote(BuildContext context, WidgetRef ref, Doc<TechWorkOrder
     context,
     ref,
     order,
-    (current, parts, items) => ref.read(quoteActionsProvider).approve(current, parts, on: on, to: to, items: items),
+    (current, parts, items) => ref
+        .read(quoteActionsProvider)
+        .approve(current, parts, on: on, to: to, items: items, claimed: claimedParts(ref, order.id)),
   );
 }
 
@@ -102,18 +106,21 @@ List<String> _shortages(WidgetRef ref, Doc<TechWorkOrder> order) {
 /// Cancelled: why, and what happens to the parts that were bought (RF-TECH-13).
 Future<void> _close(BuildContext context, WidgetRef ref, Doc<TechWorkOrder> order, {TechClosureReason? reason}) async {
   final parts = [...PartRules.current(ref.read(partsProvider(order.id)).value?.docs ?? const [])];
-  final hasBought = parts.any((part) => PartRules.isUndecided(part.value));
+  final claimed = claimedParts(ref, order.id);
+  final hasBought = parts.any((part) => PartRules.isUndecided(part.value) && !claimed.contains(part.id));
   final change = await showDialog<StatusChange>(
     context: context,
     builder: (context) => ClosureDialog(
       reason: reason,
       hasBought: hasBought,
-      hasStock: parts.any((part) => PartRules.isFromStock(part.value) && PartRules.isHere(part.value)),
+      hasStock: parts.any(
+        (part) => PartRules.isFromStock(part.value) && PartRules.isHere(part.value) && !claimed.contains(part.id),
+      ),
     ),
   );
   if (change == null || !context.mounted) return;
   final destinations = hasBought
-      ? await askDestinations(context, order.value, parts, action: 'Concluir como cancelada')
+      ? await askDestinations(context, order.value, parts, action: 'Concluir como cancelada', claimed: claimed)
       : ClosureRules.later;
   if (destinations == null || !context.mounted) return;
   await _run(
@@ -122,7 +129,14 @@ Future<void> _close(BuildContext context, WidgetRef ref, Doc<TechWorkOrder> orde
     order,
     (current, parts, items) => ref
         .read(workOrderActionsProvider)
-        .changeStatus(current, change, parts: parts, items: items, destinations: destinations),
+        .changeStatus(
+          current,
+          change,
+          parts: parts,
+          items: items,
+          destinations: destinations,
+          claimed: claimedParts(ref, order.id),
+        ),
   );
 }
 
@@ -133,8 +147,9 @@ Future<bool> _askReopening(BuildContext context, WidgetRef ref, Doc<TechWorkOrde
   final gone = [
     if (items != null)
       for (final part in ClosureRules.gone(
+        order.value,
         parts,
-        stock: Stock(items.docs, at: DateTime.now(), on: today()),
+        stock: Stock(items.docs, at: DateTime.now(), on: today(), claimed: claimedParts(ref, order.id)),
       ))
         TechStrings.partName(part),
   ];

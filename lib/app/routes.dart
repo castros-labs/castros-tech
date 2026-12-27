@@ -43,6 +43,10 @@ abstract final class Routes {
   static const newSupplier = '/fornecedores/novo';
   static String supplier(String id) => '/fornecedores/ver/$id';
 
+  static const claims = '/reclamacoes';
+  static String claim(String partId) => '$claims/ver/$partId';
+  static String newClaim(String orderId, String partId) => '$claims/nova/$orderId/$partId';
+
   static const stock = '/stock';
   static String newLot({String? itemId}) =>
       Uri(path: '$stock/entrada', queryParameters: itemId == null ? null : {'artigo': itemId}).toString();

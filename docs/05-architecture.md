@@ -70,6 +70,7 @@ flowchart TB
 - A quote is written whole (`quote`, `quoteInternal`, `previousQuote` and the amounts that came from it), so two devices never leave half of each. The last to reach the server stays.
 - `QuoteActions` writes the WO and the price book in **one batch** when sending, and the WO and its parts in another when approving. If the quote or the state changed since the question was opened, nothing is written.
 - `domain/parts/PartRules` (pure Dart) buys, corrects, cancels, receives, installs, and adds up the costs from the parts. `PartActions` writes the part, the WO, the bridge event and the price book in **one batch**. A purchase that Finance already handled is corrected in a server transaction, with its reversal. `BridgeRules` has one reversal logic for payments, purchases, lots and returns.
+- `domain/claims/ClaimRules` (pure Dart) has the start of a claim, its steps, its costs and what is still open. `ClaimActions` writes the claim and its events in **one batch**, or in a server transaction when there is a reversal, and the replacement with its part or movement of stock. The claims (`tech/main/claims`) are kept on the phone like the WOs, for the list, "Hoje", the reminders and the profit. The reference results are in `tech-warranty.json`.
 - `domain/stock/StockRules` (pure Dart) has the average cost, and `Stock` collects the movements of one change, so a change with several parts of the same item adds up. `domain/parts/ClosureRules` decides what happens to the parts of a cancelled WO, its returns and its reopening. The reference results are in `tech-stock.json` and `tech-cancelled-parts.json`.
 - `StockWriter` puts the movements and the items in the **same batch** as the WO, its parts and its events. Movements are only created and their ids come from the part, so a batch sent twice is refused whole. The app then looks whether its movement is already on the server before saying that something failed.
 - The stock is read when a screen needs it, never by the bench.
@@ -103,6 +104,8 @@ Like the finance Ledger Writer, **one component builds every batch that touches 
 | BuyLot / AnnulLot | `stockItems/{item}` · `stockMovements/{id}` · `bridge/main/events/stk-{id}`. Annulling is a transaction, only with a connection |
 | ChangeStatus → closed, DecideParts | `workOrders/{wo}` (closure, `returnShipments.{n}`, costs) · `parts/{id}` · `stockItems` and `stockMovements` · `bridge/main/events/wo-{wo}-ret-{n}` |
 | ReceiveRefund | `workOrders/{wo}.returnShipments.{n}` · `bridge/main/events/wo-{wo}-rfd-{n}` |
+| ChangeClaim | `claims/{part}` · `bridge/main/events/part-{part}-ret`, `-rfd`, `-retrfd` |
+| ReceiveReplacement | `claims/{part}.replacement` · `parts/{part}r` at cost 0, or `stockItems` and `stockMovements/claim-{part}-{n}` |
 | RecordPayment | `workOrders/{wo}.payments.{id}` (only that key: another device may have added others) and its `payment` summary · `bridge/main/events/wo-{wo}-pay-{n}` |
 | ChangeStatus → delivered | `workOrders/{wo}` (status, deliveredOn, warranty, history) · schedule items |
 | RecordConsumableOrTool | `overheadExpenses/{id}` · `bridge/main/events/ovh-{id}` (never touches a WO) |
@@ -151,6 +154,7 @@ quote(lines (+ priceRef per line), shipping, labour?, totalOverride?, settings)
 - Deleting a WO needs a connection. The files go to the trash after the page closes.
 - `application/files/Invoices` does the same for the invoices of the suppliers (`tech/main/invoices`), and both share `DriveFiles`: one change at a time, open or download, trash, and what waits for the number. The PDF of paper is made by `castros_core` (`pdfOfPhotos`).
 - An invoice of a form that was not saved yet is only a copy on the phone, which leaving the form deletes. `app/widgets/invoices.dart` has the one field and the one list that the three kinds of purchase use. Invoices are read only while the page of their purchase is open.
+- `application/files/ClaimFiles` does the same for the videos and the proof of shipment of a claim. `copyVideo` of `castros_core` makes the copy without the place, and the queue sends it in pieces, on Wi-Fi unless this phone says otherwise. A video of a form that was not saved is deleted when leaving it.
 - Files are chosen with `file_selector`. What a file is comes from its content, not from its name.
 
 ## PDF
@@ -168,6 +172,7 @@ lib/
 │   ├── workorders/        # state machine, numbering, warranty
 │   ├── pricing/           # PricingEngine (margins, gifts, totals, competitor step)
 │   ├── parts/ · suppliers/   # orders, arrival, supplier warranty, costs, parts of a cancelled WO
+│   ├── claims/            # claims to the suppliers
 │   ├── payments/          # what was paid and is due, profit, funding sources
 │   ├── bridge/            # events for castros-finance
 │   ├── stock/             # weighted average
@@ -182,7 +187,7 @@ lib/
 │   └── catalog_cache.dart
 └── features/
     ├── files/             # what was not sent to the Drive
-    ├── bench/ · intake/ · workorders/ · quote/ · price_book/ · clients/ · devices/ · suppliers/ · stock/ · consumables_tools/
+    ├── bench/ · intake/ · workorders/ · quote/ · price_book/ · clients/ · devices/ · suppliers/ · claims/ · stock/ · consumables_tools/
     ├── scanner/ · pairing/ · checklist/
     └── home/ · referrals/ · profit/ · settings/ · onboarding/
 ```
@@ -195,7 +200,7 @@ Boundary lint (`import_lint` in `analysis_options.yaml`, checked by `dart run to
 
 | Permission | Why | When requested |
 |---|---|---|
-| `CAMERA` | QR scanning (R3) | First scan. Photos use the camera app of the phone and need no permission |
+| `CAMERA` | QR scanning (R3) | First scan. Photos and videos use the camera app of the phone and need no permission |
 | `POST_NOTIFICATIONS` | Alerts | Once, the first time there is something to remind; later in Definições → Avisos |
 | `RECEIVE_BOOT_COMPLETED` | Schedules the alerts again after a restart | — |
 | (none for storage) | Photos via `image_picker`, files via `file_selector`, and the app's own cache | — |

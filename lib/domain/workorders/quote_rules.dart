@@ -233,7 +233,7 @@ abstract final class QuoteRules {
         (
           id: id,
           before: part,
-          after: PartRules.isFromStock(part)
+          after: PartRules.isFromStock(part) && !stock.claimed.contains(id)
               ? stock.putBack(id, part).copyWith(deletedAt: at)
               : part.state == TechPartState.planned
               ? part.copyWith(deletedAt: at)

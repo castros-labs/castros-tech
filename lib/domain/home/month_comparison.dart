@@ -13,15 +13,16 @@ final class MonthComparison {
   factory MonthComparison.of(
     Iterable<Doc<TechWorkOrder>> orders,
     Iterable<TechOverheadExpense> expenses,
+    Iterable<Doc<TechClaim>> claims,
     LisbonDate today,
   ) {
     final previousMonth = PreviousMonth.of(today);
     final before = Period.month(previousMonth.month);
     return MonthComparison._(
-      Profit.of(orders, expenses, Period.month(today.yearMonth)),
-      Profit.of(orders, expenses, before).isEmpty
+      Profit.of(orders, expenses, claims, Period.month(today.yearMonth)),
+      Profit.of(orders, expenses, claims, before).isEmpty
           ? null
-          : Profit.of(orders, expenses, before.upTo(previousMonth.until)),
+          : Profit.of(orders, expenses, claims, before.upTo(previousMonth.until)),
       previousMonth,
     );
   }

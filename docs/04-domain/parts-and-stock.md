@@ -18,10 +18,9 @@
 | `state` | `planned` Pendente de compra → `ordered` Encomendada → `received` Rececionada → `installed` Instalada; stock parts start `received`; on a cancelled WO: `keptInInventory`, `returnedToSupplier` or `backToStock` ([order tracking](suppliers-and-warranty-claims.md#part-order-tracking)) |
 | `orderedOn`, `orderRef`, `trackingNumber`, `expectedOn`, `receivedOn`, `installedOn` | Order tracking; `receivedOn` starts the supplier warranty |
 | `warranty`, `warrantyUntil` | Term from the supplier (`{unit, value}` or none, editable) and the computed end date |
-| `warrantyClaim` | RMA record ([claims](suppliers-and-warranty-claims.md#claims-rma)) |
 | `isExtra`, `isWarrantyWork` | Added outside the quote (the second one while the WO is in Em Garantia): a cost of the owner, never charged |
 | `isDropped` | Bought or received, but not in the quote approved last: a cost that is not charged |
-| `replacesPartId` | Set on a replacement part received under a supplier claim |
+| `replacesPartId` | Set on a replacement part received under a [supplier claim](suppliers-and-warranty-claims.md#claims-rma), which is a document of its own (`tech/main/claims/{partId}`) |
 | `fundingKey` | Where the money came from (bridge event `part-{partId}`, `out`). Empty when it was already paid: no event. Not used for `stock` parts (already paid when the lot came in) |
 
 Every change writes the WO's `partsCostCents` and `shippingCostCents` again, as the sum of its parts. Two phones without a connection can leave them behind, so the page of the WO adds up the parts. The [profit of the month](pricing-payments-profit.md#profit) uses the stored costs, which the next change of any part puts right. The share bought during a return in warranty (`isWarrantyWork`) is also written apart, in `warrantyCost`.

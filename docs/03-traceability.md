@@ -33,11 +33,11 @@
 | US-TECH-27 | RF-TECH-76 | Escondido até "Mostrar"; sem copiar | TC-TECH-76 | W+G | COD-02 |
 | US-TECH-27 | RF-TECH-77 | Nunca em PDFs, mensagens ou exportações; apagar manual e na anonimização | TC-TECH-77 | U+I+G | COD-05, COD-07 |
 | US-TECH-28 | RF-TECH-78 | Garantia pergunta se é preciso o código | TC-TECH-78 | W+G | GAR-01, GAR-02 |
-| US-TECH-28 | RF-TECH-79 | Reclamação (RMA) com vídeo obrigatório, n.º de RMA, envio com tracking e resultado | TC-TECH-79 | U+W+V+G | GAR-03, GAR-04, `tech-warranty.json` |
-| US-TECH-28 | RF-TECH-80 | Vídeos na WO: ≤ 200 MB, 5 por WO, upload resumível só em Wi-Fi | TC-TECH-80 | I+G | GAR-10 |
+| US-TECH-28 | RF-TECH-79 | Reclamação (RMA) com vídeo obrigatório, n.º de RMA, envio com tracking e resultado | TC-TECH-79 | U+W+I+V+G | GAR-03, GAR-04, GAR-14…17, GAR-21, `tech-warranty.json` |
+| US-TECH-28 | RF-TECH-80 | Vídeos da avaria: ≤ 200 MB, 5 por WO, sem localização, upload resumível só em Wi-Fi | TC-TECH-80 | I+G | GAR-10, GAR-19 |
 | US-TECH-28 | RF-TECH-83 | Exceção sempre possível; aviso de recusa provável depois de 30 dias | TC-TECH-83 | U+V+G | GAR-08, GAR-09 |
-| US-TECH-28 | RF-TECH-84 | Reembolso dos portes só com avaria confirmada, limitado pelo fornecedor; movimentos na ponte | TC-TECH-84 | U+V+G | GAR-05…07 |
-| US-TECH-28 | RF-TECH-86 | Painel de reclamações por resolver e alerta claimStalled | TC-TECH-86 | U+W | — |
+| US-TECH-28 | RF-TECH-84 | Reembolso dos portes só com avaria confirmada, limitado pelo fornecedor; movimentos na ponte | TC-TECH-84 | U+I+V+G | GAR-05…07, GAR-17, GAR-18, `tech-warranty.json`, `tech-profit.json` |
+| US-TECH-28 | RF-TECH-86 | Painel de reclamações por resolver e alerta claimStalled | TC-TECH-86 | U+W+V+G | GAR-20, `tech-dates-alerts.json` |
 | US-TECH-07 | RF-TECH-14 | Garantia da reparação ativa por defeito, 90 dias (configurável por WO) | TC-TECH-14 | U+V+G | REP-05, GAR-11, GAR-12, `tech-dates-alerts.json`, `tech-work-orders.json` |
 | US-TECH-07 | RF-TECH-15 | Em Garantia: só a partir de Entregue e dentro do prazo (fora do prazo, exige confirma… | TC-TECH-15 | U+I+G | GAR-01, GAR-11…13 |
 | US-TECH-08 | RF-TECH-16 | Peça com fornecedor e estado da encomenda (pendente de compra → encomendada → rececionada → instalada) | TC-TECH-16 | U+I+G | ENC-01, ENC-02, ENC-05…12, `tech-part-orders.json`, ORC-19, ORC-20, ORC-23 |

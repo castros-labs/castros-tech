@@ -23,16 +23,20 @@ class MonthCard extends ConsumerWidget {
     final isHidden = ref.watch(hideAmountsProvider);
     final title = 'Este mês · ${PtFormat.monthName(today.month)}';
     final expenses = ref.watch(overheadsProvider).value;
-    if (expenses == null) {
+    final claims = ref.watch(claimsProvider).value;
+    if (expenses == null || claims == null) {
       return HomeSection(
         title: title,
         children: const [Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: LinearProgressIndicator())],
       );
     }
 
-    final MonthComparison(:current, :previous, :previousMonth) = MonthComparison.of(orders.docs, [
-      for (final expense in expenses.docs) expense.value,
-    ], today);
+    final MonthComparison(:current, :previous, :previousMonth) = MonthComparison.of(
+      orders.docs,
+      [for (final expense in expenses.docs) expense.value],
+      claims.docs,
+      today,
+    );
     final receivable = Money.sum(orders.docs.map((order) => PaymentRules.receivable(order.value) ?? Money.zero));
     final more = previous == null ? null : current.deliveredCount - previous.deliveredCount;
 

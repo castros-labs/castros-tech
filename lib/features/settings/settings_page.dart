@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/castros_core.dart';
 import 'package:flutter/services.dart';
@@ -17,7 +19,7 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text(CoreStrings.settings)),
-    body: ListView(children: const [_NumberingSection(), _SecuritySection(), CoreSettingsSection()]),
+    body: ListView(children: const [_NumberingSection(), _VideosSwitch(), _SecuritySection(), CoreSettingsSection()]),
   );
 }
 
@@ -85,6 +87,29 @@ class _NumberingSection extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Of this phone (RF-HUB-40).
+class _VideosSwitch extends ConsumerStatefulWidget {
+  const _VideosSwitch();
+
+  @override
+  ConsumerState<_VideosSwitch> createState() => _VideosSwitchState();
+}
+
+class _VideosSwitchState extends ConsumerState<_VideosSwitch> {
+  late bool _isOn = ref.read(driveUploadsProvider).videosWifiOnly;
+
+  @override
+  Widget build(BuildContext context) => SwitchListTile(
+    title: const Text('Vídeos só em Wi-Fi'),
+    subtitle: const Text('Os vídeos das reclamações esperam por Wi-Fi para seguirem para o Google Drive.'),
+    value: _isOn,
+    onChanged: (isOn) {
+      setState(() => _isOn = isOn);
+      unawaited(ref.read(driveUploadsProvider).setVideosWifiOnly(isOn: isOn));
+    },
+  );
 }
 
 class _FirstNumberDialog extends StatefulWidget {

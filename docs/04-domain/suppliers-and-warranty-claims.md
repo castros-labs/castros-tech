@@ -1,6 +1,6 @@
 # Suppliers, part orders and supplier warranty claims (RMA)
 
-> Requirements: RF-TECH-16, 18, 79, 81…86 · Gherkin: ENC-01…12, GAR-03…09 · Vectors: `tech-part-orders.json`, `tech-warranty.json`, `tech-dates-alerts.json` (`partAlerts`). Fixtures use generic names ("Fornecedor A") and "correio registado" for the carrier.
+> Requirements: RF-TECH-16, 18, 79…86 · Gherkin: ENC-01…12, GAR-03…10, GAR-14…21 · Vectors: `tech-part-orders.json`, `tech-warranty.json`, `tech-dates-alerts.json` (`partAlerts`, `claimReminders`), `tech-profit.json`. Fixtures use generic names ("Fornecedor A") and "correio registado" for the carrier.
 
 ## Suppliers
 
@@ -14,7 +14,7 @@ Managed in the Tech app (Mais → **Fornecedores**), with a quick add while orde
 | `defaultCarrier` | e.g. "Correio registado" |
 | `active` | "Arquivar" hides a supplier from the pickers; "Repor" brings it back. The parts keep the name they were bought with |
 
-The list shows the warranty. The number of parts bought, the open claims and the claim success rate (confirmed / closed claims) come with the claims.
+The list shows the warranty, the open claims and how many were accepted (confirmed / answered). The number of parts bought is only in the Hub: on the phone it would read the parts of every WO.
 
 ## Part order tracking
 
@@ -104,43 +104,77 @@ The term comes from the supplier and can be changed on the part. The warranty on
 | Warranty on the claim date | Starts as | Warning |
 |---|---|---|
 | In warranty | RMA aberto | — |
-| Expired 1–30 days ago | Pedido de exceção | "Garantia expirada há N dias" |
-| Expired more than 30 days ago | Pedido de exceção | "Garantia expirada há N dias · recusa provável" |
-| Part not received yet / supplier without warranty | Pedido de exceção | "Sem garantia registada" |
+| Expired 1–30 days ago | Exceção pedida | "Garantia expirada há N dias" |
+| Expired more than 30 days ago | Exceção pedida | "Garantia expirada há N dias: recusa provável" |
+| Part not received yet / supplier without warranty | Exceção pedida | "Sem garantia registada" |
 
-A claim is opened from a part, usually from a WO in **Em Garantia**, but also for a part that arrives defective. The **anomaly video sent to the supplier is mandatory** to save it.
+A claim is opened from the menu of a part ("Reclamar ao fornecedor"), usually in a WO in **Em Garantia**, but also for a part that arrives defective or of a cancelled WO. The **anomaly video sent to the supplier is mandatory** to save it. One claim per line of parts.
+
+**A part from the stock** can be claimed too. Nobody knows which lot it came from, so the owner chooses the supplier and, if known, the day it was bought. Without that day there is no warranty to count, and the claim starts as an exception request.
 
 ```mermaid
 stateDiagram-v2
-  [*] --> exceptionRequested: expired → Pedir exceção (never blocked)
-  [*] --> rmaOpen: in warranty → Abrir RMA (RMA nº, date)
+  state result <<choice>>
+  [*] --> exceptionRequested: expired or without warranty (never blocked)
+  [*] --> rmaOpen: in warranty
   exceptionRequested --> rmaOpen: Exceção aceite
   exceptionRequested --> exceptionRefused: Exceção recusada
-  rmaOpen --> shipped: Enviada (carrier, tracking, shipping cost)
-  shipped --> confirmedReplacement: Avaria confirmada · substituição
-  shipped --> confirmedRefund: Avaria confirmada · reembolso
-  shipped --> rejected: Avaria não confirmada
-  confirmedReplacement --> [*]: ask "O fornecedor reembolsa os portes?"
-  confirmedRefund --> [*]: ask "O fornecedor reembolsa os portes?"
+  rmaOpen --> shipped: Peça enviada (carrier, tracking, shipping cost)
+  rmaOpen --> result: some suppliers decide with the video alone
+  shipped --> result
+  result --> confirmedReplacement: Avaria confirmada · substituição
+  result --> confirmedRefund: Avaria confirmada · reembolso
+  result --> rejected: Avaria não confirmada
+  confirmedReplacement --> [*]: the part arrived, shipping answered
+  confirmedRefund --> [*]: the money arrived, shipping answered
   rejected --> [*]
   exceptionRefused --> [*]
 ```
 
 | Step | Data |
 |---|---|
-| Open | Anomaly description (≤ 500), **video** (required), for an exception: date requested and the supplier's answer |
+| Open | Anomaly description (≤ 500) and **video** (required). For an exception, the supplier's answer and its day |
 | RMA | RMA number, opened on, supplier instructions (notes) |
-| Shipping | Shipped on, carrier (default "Correio registado"), **tracking number** (opens the carrier's tracking page when a URL template is configured), return shipping cost, proof of shipment photo (optional) |
-| Result | Resolved on; replacement (new part line at cost 0 linked with `replacesPartId`, state `ordered` → `received`, its own warranty from its reception) or refund amount |
-| Shipping refund | Only after a **confirmed** fault: "O fornecedor reembolsa os portes?" Sim → amount, proposed as min(return shipping, supplier limit) and capped by it; Não → recorded |
+| Shipping | Shipped on, carrier (default "Correio registado"), **tracking number** or link, return shipping cost and where the money came from, proof of shipment photo (optional) |
+| Result | Resolved on, and the amount that the supplier promised, for a refund. It can be recorded without a shipment |
+| Received | "Recebido" for a refund, with the real amount and the day, or "Não vai haver reembolso". "Peça chegou" for a replacement ([below](#replacement)) |
+| Shipping refund | Only after a **confirmed** fault, and when shipping was paid: "O fornecedor reembolsa os portes?" Sim → amount, proposed as min(return shipping, supplier limit) and capped by it; Não → recorded |
+
+**Going back.** "Voltar um passo atrás" undoes the last step, and the shipment and the amounts can be corrected. A replacement that arrived has to be taken back first. A claim can be deleted only without money or a replacement; its videos go to the trash of the Drive (30 days).
+
+**While a part has a claim** its purchase cannot be annulled, and it cannot go back to the stock or to the supplier by another way: the claim is deleted first. On a cancelled WO it is not in the question about the destination of the parts.
+
+### Videos
+
+| Topic | Rule |
+|---|---|
+| Where from | The camera of the phone or its gallery. The app does not compress them |
+| Limit | 200 MB each, 5 per WO, over all its claims. They do not count for the 20 photos and are never in the PDFs |
+| Privacy | The app keeps a copy of the picture and the sound, **without the place, the date or the phone** of the recording. A video that it cannot copy like that is refused, with the reason |
+| Folder and name | `Tech/WO/{woNumber}/{woNumber}_avaria_{date}_{time}_{id}.mp4`; proof of shipment `…_envio_….jpg`. With a provisional number they wait for the final one |
+| Sending | In the background, in pieces, going on from where they stopped, and by default only on Wi-Fi: "À espera de Wi-Fi". Each phone has its own choice in Definições ([flow](https://github.com/castros-labs/castros-hub/blob/main/docs/04-flows/seq-drive-upload.md#videos-warranty-claims-of-castros-tech)) |
+| Before it is sent | It can already be seen and shared with the supplier, from the phone that has it |
+
+### Replacement
+
+When it arrives, the owner chooses where it goes. The app proposes the stock when the WO was already delivered.
+
+| Choice | What happens |
+|---|---|
+| **Usar nesta reparação** | A new part in the WO, `{partId}r`, **at cost 0** because the faulty one was already counted, with `replacesPartId` and its own warranty from that day. It can have a claim of its own |
+| **Guardar no stock** | Enters the stock as units already counted (`expensedUnits`), like a part of a cancelled WO, so the next WO that uses it counts 0 and the average cost stays. The stock does not keep warranties |
+
+It never changes the state of the WO nor what the client pays. "Afinal não chegou" takes it back, unless it was already used in another repair.
 
 ### Money and profit
 
 | Movement | Bridge event | Warranty cost |
 |---|---|---|
 | Return shipping paid | `part-{partId}-ret` · out | + amount, on `shippedOn` |
-| Part refunded | `part-{partId}-rfd` · in | − amount, on the refund date |
-| Return shipping refunded | `part-{partId}-retrfd` · in | − amount, on the refund date |
+| Part refunded | `part-{partId}-rfd` · in | − amount, on the day it was **received** |
+| Return shipping refunded | `part-{partId}-retrfd` · in | − amount, on the day it was **received** |
+
+Finance is only told when the money moves. A promised refund counts nowhere until "Recebido". A correction follows the rules of the purchases ([Buying](#buying)): a pending event is rewritten or dismissed, and a confirmed one gets the reversal `part-{partId}-ret-rev-1` and then `part-{partId}n2-ret`.
 
 | Vector claim | Calculation | Net warranty cost |
 |---|---|---|
@@ -150,9 +184,13 @@ stateDiagram-v2
 | Exception refused | — | **0,00 €** (nothing shipped) |
 | Exception accepted, replacement, supplier does not refund shipping | 3,90 | **3,90 €** |
 
-Warranty costs count in the monthly profit on their dates, in the line "Garantias", like the rework costs of a WO in Em Garantia.
+Warranty costs count in the monthly profit on their dates, in the line "Garantias", like the rework costs of a WO in Em Garantia. They are not in the profit of the WO.
 
 ### Alerts and dashboard
 
-- **Reclamações ao fornecedor por resolver**: claims in `exceptionRequested`, `rmaOpen` or `shipped`, oldest first, with the days since the last step.
-- `claimStalled` alert: no step for 14 days (`claimStalledDays`).
+- **Por resolver**: claims in `exceptionRequested`, `rmaOpen` or `shipped`, and confirmed ones that still wait for the part, the money or the answer about the shipping. Mais → Reclamações has them first, with the days since the last step.
+- `claimStalled` alert: one of those without a step for 14 days (`claimStalledDays`), and every 7 days after that.
+
+### Where it is kept
+
+A claim is a document of its own, `tech/main/claims/{partId}`, with its videos and proof inside, and not a field of the part. The list, the alerts and the profit read one collection without opening every WO, and older versions of the app go on reading the parts. Everything works without a connection, except correcting an amount that Finance already confirmed. The ids of the events, of the new part and of the movement of stock come from the claim, so what two phones do twice counts once: the rules refuse the second one and the app tells the owner.

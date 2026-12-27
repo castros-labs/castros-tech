@@ -610,20 +610,21 @@ Funcionalidade: Processos de garantia com código, vídeo, RMA e tracking
     Dado a reclamação do "Ecrã" com o vídeo anexado
     Quando registo o RMA "RMA-0815" aberto a 01/12
     E registo o envio a 02/12 por "Correio registado" com o tracking "RR987654321PT" e portes de 4,50 €
-    Então a reclamação fica "Enviada" com o tracking visível
+    Então a reclamação fica "Peça enviada" com o tracking visível
     E é criado um movimento pendente de saída de 4,50 € na castros-finance
 
   Cenário: GAR-05 — avaria confirmada e reembolso dos portes
-    Dado a reclamação "Enviada" do "Ecrã" ao "Fornecedor A" (limite de reembolso dos portes 5,00 €)
+    Dado a reclamação "Peça enviada" do "Ecrã" ao "Fornecedor A" (limite de reembolso dos portes 5,00 €)
     Quando registo "Avaria confirmada · substituição" a 12/12
     Então a app pergunta "O fornecedor reembolsa os portes?" e propõe 4,50 €
-    E ao confirmar a 15/12 o custo de garantia desta reclamação fica 0,00 €
+    E ao marcar "Recebido" a 15/12 o custo de garantia desta reclamação fica 0,00 €
 
   Cenário: GAR-06 — limite do fornecedor
     Dado uma reclamação ao "Fornecedor B" (limite 3,00 €) com portes de 4,50 € e "Avaria confirmada · reembolso" de 38,50 €
     Quando confirmo o reembolso dos portes
     Então o valor aceite é 3,00 €
-    E a reclamação recupera 37,00 € no total
+    E nada conta como recuperado enquanto não marcar "Recebido"
+    E depois de receber os dois a reclamação recupera 37,00 € no total
 
   Cenário: GAR-07 — avaria não confirmada
     Quando registo "Avaria não confirmada"
@@ -633,18 +634,65 @@ Funcionalidade: Processos de garantia com código, vídeo, RMA e tracking
   Cenário: GAR-08 — exceção dentro de 30 dias
     Dado uma peça do "Fornecedor B" com garantia até 29/01/2026
     Quando abro a reclamação a 20/02/2026
-    Então a app mostra "Garantia expirada há 22 dias · Pedir exceção"
-    E a reclamação fica "Pedido de exceção" até registar a decisão do fornecedor
+    Então a app mostra "Garantia expirada há 22 dias. Começa como pedido de exceção."
+    E a reclamação fica "Exceção pedida" até registar a decisão do fornecedor
 
   Cenário: GAR-09 — muito depois do fim da garantia
     Quando abro a reclamação a 05/03/2026
-    Então a app mostra "Garantia expirada há 35 dias · recusa provável"
-    E deixa criar a reclamação como "Pedido de exceção"
+    Então a app mostra "Garantia expirada há 35 dias: recusa provável"
+    E deixa criar a reclamação como "Exceção pedida"
 
   Cenário: GAR-10 — vídeo grande sem rede
     Dado que gravei um vídeo de 150 MB sem rede
+    Então a reclamação mostra "À espera de Wi-Fi" e já posso partilhar o vídeo com o fornecedor
     Quando o telemóvel se liga ao Wi-Fi
     Então o vídeo é enviado para a pasta da WO no Drive
+    E, se a rede falhar a meio, continua de onde parou
+
+  Cenário: GAR-14 — peça de substituição na reparação
+    Dado a reclamação do "Ecrã" com "Avaria confirmada · substituição"
+    Quando registo "Peça chegou" e escolho "Usar nesta reparação"
+    Então a WO ganha uma peça a custo 0,00 € com a sua própria garantia
+    E o estado e o preço da WO não mudam
+
+  Cenário: GAR-15 — peça de substituição para o stock
+    Dado que a WO-0042 já foi entregue
+    Quando registo "Peça chegou"
+    Então a app propõe "Guardar no stock"
+    E o custo médio não muda, e a próxima WO que a usar conta 0,00 €
+
+  Cenário: GAR-16 — peça do stock com defeito
+    Dado uma peça tirada do stock
+    Quando abro a reclamação, escolho o "Fornecedor B" e não indico o dia da compra
+    Então a app mostra "Sem garantia registada" e começa como "Exceção pedida"
+    Quando indico o dia da compra
+    Então a garantia conta a partir desse dia
+
+  Cenário: GAR-17 — o fornecedor decide só com o vídeo
+    Dado uma reclamação em "RMA aberto" sem envio
+    Quando registo "Avaria confirmada · reembolso" de 38,50 €
+    Então a app não pergunta pelos portes
+    E a Finance só recebe o aviso quando marco "Recebido"
+
+  Cenário: GAR-18 — corrigir o que a Finance já confirmou
+    Dado os portes de 4,50 € já confirmados na castros-finance
+    Quando os corrijo para 3,90 €
+    Então a Finance recebe um estorno de 4,50 € e um movimento de 3,90 €
+
+  Cenário: GAR-19 — limites dos vídeos
+    Quando escolho um vídeo com mais de 200 MB, ou o 6.º da mesma WO
+    Então a app recusa-o e diz porquê
+
+  Cenário: GAR-20 — reclamação parada
+    Dado uma reclamação por resolver sem passos há 14 dias
+    Então o Hoje mostra-a e às 09:00 chega "WO-0042 com reclamação parada há 14 dias"
+    E tocar abre a reclamação
+
+  Cenário: GAR-21 — dois telemóveis
+    Dado a mesma peça de substituição guardada no stock em dois telemóveis sem rede
+    Quando os dois voltam a ter rede
+    Então o stock só aumenta uma unidade
+    E o segundo telemóvel avisa que não gravou
 ```
 
 ## Funcionalidade: Recomendações

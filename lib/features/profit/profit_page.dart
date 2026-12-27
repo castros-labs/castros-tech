@@ -37,36 +37,40 @@ class _ProfitPageState extends ConsumerState<ProfitPage> {
       value: ref.watch(workOrdersProvider),
       builder: (context, orders) => AsyncDocs(
         value: ref.watch(overheadsProvider),
-        builder: (context, expenses) {
-          final spent = [for (final expense in expenses.docs) expense.value];
-          final profit = Profit.of(orders.docs, spent, _period);
-          final isYear = _period.month == null;
-          return ListView(
-            padding: const EdgeInsets.only(bottom: 24),
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(value: false, label: Text('Mês')),
-                    ButtonSegment(value: true, label: Text('Ano')),
-                  ],
-                  selected: {isYear},
-                  onSelectionChanged: (choice) => _show(choice.single ? Period.year(_period.year) : _monthOf(_period)),
+        builder: (context, expenses) => AsyncDocs(
+          value: ref.watch(claimsProvider),
+          builder: (context, claims) {
+            final spent = [for (final expense in expenses.docs) expense.value];
+            final profit = Profit.of(orders.docs, spent, claims.docs, _period);
+            final isYear = _period.month == null;
+            return ListView(
+              padding: const EdgeInsets.only(bottom: 24),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment(value: false, label: Text('Mês')),
+                      ButtonSegment(value: true, label: Text('Ano')),
+                    ],
+                    selected: {isYear},
+                    onSelectionChanged: (choice) =>
+                        _show(choice.single ? Period.year(_period.year) : _monthOf(_period)),
+                  ),
                 ),
-              ),
-              PeriodBar(period: _period, onChanged: _show),
-              InvalidNotice(orders.invalid + expenses.invalid),
-              _Figures(profit, onOverhead: isYear ? null : _openOverheads),
-              if (isYear)
-                ..._months(orders, spent)
-              else if (profit.entries.isNotEmpty) ...[
-                const SectionTitle('Reparações'),
-                for (final entry in profit.entries) _EntryTile(entry),
+                PeriodBar(period: _period, onChanged: _show),
+                InvalidNotice(orders.invalid + expenses.invalid + claims.invalid),
+                _Figures(profit, onOverhead: isYear ? null : _openOverheads),
+                if (isYear)
+                  ..._months(orders, spent, claims)
+                else if (profit.entries.isNotEmpty) ...[
+                  const SectionTitle('Reparações'),
+                  for (final entry in profit.entries) _EntryTile(entry),
+                ],
               ],
-            ],
-          );
-        },
+            );
+          },
+        ),
       ),
     ),
   );
@@ -79,11 +83,11 @@ class _ProfitPageState extends ConsumerState<ProfitPage> {
 
   void _openOverheads() => unawaited(context.push(Routes.overheadsOf(YearMonth(_period.year, _period.month!))));
 
-  List<Widget> _months(DocList<TechWorkOrder> orders, List<TechOverheadExpense> spent) {
+  List<Widget> _months(DocList<TechWorkOrder> orders, List<TechOverheadExpense> spent, DocList<TechClaim> claims) {
     final months = [
       for (var month = 12; month >= 1; month--)
         if (Period.month(YearMonth(_period.year, month)) case final period)
-          (period: period, profit: Profit.of(orders.docs, spent, period)),
+          (period: period, profit: Profit.of(orders.docs, spent, claims.docs, period)),
     ].where((month) => !month.profit.isEmpty);
     return [
       if (months.isNotEmpty) const SectionTitle('Por mês'),
@@ -137,7 +141,7 @@ class _Figures extends StatelessWidget {
         AmountRow('Faturação', PtFormat.money(revenue)),
         AmountRow('Peças', _cost(parts)),
         AmountRow('Portes e devoluções', _cost(shipping)),
-        AmountRow('Garantias', _cost(warranty)),
+        AmountRow('Garantias e reclamações', _cost(warranty)),
         AmountRow('Reparações canceladas', _cost(closedLoss)),
         AmountRow(TechStrings.overheads, _cost(overhead)),
         if (undecidedCount > 0)
@@ -178,13 +182,13 @@ class _EntryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (:order, :kind, :on, :amount) = entry;
-    final waits = !Profit.reworkCost(order.value).isZero && Profit.reworkDay(order.value) == null;
+    final (:order, :claim, :kind, :on, :amount) = entry;
+    final waits = order != null && !Profit.reworkCost(order.value).isZero && Profit.reworkDay(order.value) == null;
     return ListTile(
       title: Text(
         [
-          WorkOrderRules.number(order.value),
-          TechStrings.snapshotName(order.value.deviceSnapshot),
+          if (order != null) WorkOrderRules.number(order.value),
+          claim?.value.partName ?? (order == null ? '' : TechStrings.snapshotName(order.value.deviceSnapshot)),
         ].where((text) => text.isNotEmpty).join(' · '),
       ),
       subtitle: Text(
@@ -193,12 +197,14 @@ class _EntryTile extends StatelessWidget {
             ProfitEntryKind.delivered => 'Entregue a ${PtFormat.date(on)}',
             ProfitEntryKind.warranty => 'Custos de garantia, ${PtFormat.date(on)}',
             ProfitEntryKind.cancelled => 'Cancelada a ${PtFormat.date(on)}',
+            ProfitEntryKind.claim =>
+              '${amount.isNegative ? 'Portes de uma reclamação' : 'Reembolso do fornecedor'}, ${PtFormat.date(on)}',
           },
           if (kind == ProfitEntryKind.delivered && waits) 'Os custos da garantia contam quando a voltar a entregar',
         ].join('\n'),
       ),
       trailing: Text(PtFormat.money(amount), style: Theme.of(context).textTheme.bodyLarge),
-      onTap: () => unawaited(context.push(Routes.workOrder(order.id))),
+      onTap: () => unawaited(context.push(claim == null ? Routes.workOrder(order!.id) : Routes.claim(claim.id))),
     );
   }
 }

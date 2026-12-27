@@ -66,8 +66,15 @@ abstract final class ClosureRules {
     for (final Doc(:id, value: part) in PartRules.current(parts)) {
       final isChosen = keep.contains(id) || sent.contains(id);
       if (isChosen && !PartRules.isUndecided(part)) throw const RefusedException(Refusal.workOrderChanged);
+      // Faulty: it stays as a cost of this one, and its claim says what happens to it.
+      final isClaimed = stock.claimed.contains(id);
+      if (isClaimed && isChosen) throw const RefusedException(Refusal.partHasClaim);
       final after = PartRules.isFromStock(part) && PartRules.isHere(part)
-          ? stock.putBack(id, part)
+          ? isClaimed
+                ? part
+                : stock.putBack(id, part)
+          : isClaimed && PartRules.isUndecided(part)
+          ? part.copyWith(state: TechPartState.returnedToSupplier)
           : keep.contains(id)
           ? PartRules.isHere(part)
                 ? stock.keep(id, part, order.deviceSnapshot.category)
@@ -118,13 +125,30 @@ abstract final class ClosureRules {
     refundCents: shipment.refund == TechRefundState.expected ? draft.refund : shipment.refundCents,
   );
 
+  /// Its claim took it out of a cancelled work order, and no shipment of this one did.
+  static bool isOutForClaim(TechWorkOrder order, String id, TechPart part) =>
+      part.state == TechPartState.returnedToSupplier && shipmentOf(order, id) == null;
+
+  /// The claim of a part was deleted: it waits for a decision like the others.
+  static WorkOrderOutcome unclaim(TechWorkOrder order, Iterable<Doc<TechPart>> parts, String id) =>
+      _outcome(order, parts, [
+        for (final Doc(id: partId, value: part) in PartRules.current(parts))
+          if (partId == id && isOutForClaim(order, id, part))
+            (id: id, before: part, after: part.copyWith(state: _beforeReturn(part))),
+      ], null);
+
   /// Cost with the [parts] to choose sent back in [returns], before anything is written. The ones from
   /// the stock go back to it.
-  static WorkOrderCost preview(TechWorkOrder order, Iterable<Doc<TechPart>> parts, List<ReturnDraft> returns) {
+  static WorkOrderCost preview(
+    TechWorkOrder order,
+    Iterable<Doc<TechPart>> parts,
+    List<ReturnDraft> returns, {
+    Set<String> claimed = const {},
+  }) {
     final cost = PaymentRules.cost(
       PartRules.withCosts(order.copyWith(status: WoStatus.closed), [
         for (final part in PartRules.current(parts))
-          if (!PartRules.isFromStock(part.value)) part.value,
+          if (!PartRules.isFromStock(part.value) || claimed.contains(part.id)) part.value,
       ]),
     );
     final shipping = Money.sum(returns.map((draft) => draft.shipping));
@@ -139,9 +163,10 @@ abstract final class ClosureRules {
   }
 
   /// Parts that a reopened work order does not get back.
-  static List<TechPart> gone(Iterable<Doc<TechPart>> parts, {required Stock stock}) => [
-    for (final Doc(value: part) in PartRules.current(parts))
-      if (part.state == TechPartState.returnedToSupplier ||
+  static List<TechPart> gone(TechWorkOrder order, Iterable<Doc<TechPart>> parts, {required Stock stock}) => [
+    for (final Doc(:id, value: part) in PartRules.current(parts))
+      if (part.state == TechPartState.returnedToSupplier &&
+              !(stock.claimed.contains(id) && isOutForClaim(order, id, part)) ||
           part.state == TechPartState.keptInInventory && !stock.canTakeBack(part))
         part,
   ];
@@ -155,6 +180,8 @@ abstract final class ClosureRules {
                 TechPartState.backToStock => stock.take(id, part, part.stockItemId!),
                 TechPartState.keptInInventory when stock.canTakeBack(part) => stock.takeBack(id, part),
                 TechPartState.ordered when part.keepOnArrival ?? false => part.copyWith(keepOnArrival: null),
+                TechPartState.returnedToSupplier when stock.claimed.contains(id) && isOutForClaim(order, id, part) =>
+                  part.copyWith(state: _beforeReturn(part)),
                 _ => null,
               }
               case final after?)

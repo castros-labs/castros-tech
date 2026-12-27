@@ -41,12 +41,12 @@
 | `alerts.stalledDays` / `alerts.readyDays` / `alerts.testSessionOpenHours` | 14 / 7 / 24 |
 | `referral.source` | `client` Cliente (escolher na lista) · `person` Outra pessoa (nome) · `socialMedia` Redes sociais · `search` Pesquisa na internet · `businessCard` Cartão de visita · `site` Site · `walkIn` Passou na rua / montra · `returning` Já era cliente · `other` Outro (texto) · `unknown` Não sabe / não indicou |
 | `unlockCode.type` | `pin` PIN · `password` Palavra-passe · `pattern` Padrão |
-| `warrantyClaim.status` | `exceptionRequested` Pedido de exceção · `exceptionRefused` Exceção recusada · `rmaOpen` RMA aberto · `shipped` Enviada · `confirmedReplacement` Avaria confirmada: substituição · `confirmedRefund` Avaria confirmada: reembolso · `rejected` Avaria não confirmada |
-| Supplier warranty / exception warning | From the supplier (days or months), counted from `receivedOn` / after expiry a claim starts as an exception request; beyond 30 days (`claimExceptionWindowDays`) it adds "recusa provável" (never blocked) |
+| `claims.status` | `exceptionRequested` Exceção pedida · `exceptionRefused` Exceção recusada · `rmaOpen` RMA aberto · `shipped` Peça enviada · `confirmedReplacement` Avaria confirmada: substituição · `confirmedRefund` Avaria confirmada: reembolso · `rejected` Avaria não confirmada |
+| Supplier warranty / exception warning | From the supplier (days or months), counted from `receivedOn` / after expiry a claim starts as an exception request; beyond 30 days (fixed) it adds "recusa provável" (never blocked) |
 | Order and claim alerts | `partLateDays` 14 · `claimStalledDays` 14 |
-| Carrier | Default "Correio registado"; optional tracking URL template per carrier (`{tracking}` placeholder) |
+| Carrier | Default "Correio registado"; the tracking is a number to copy or a link to open |
 | Supplier fixtures | Fornecedor A (12 meses, limite de portes 5,00 €) · Fornecedor B (90 dias, 3,00 €) · Fornecedor C (24 meses, sem limite) · Fornecedor D (sem garantia) |
-| Videos | ≤ 200 MB each, ≤ 5 per WO, upload on Wi-Fi only (setting `uploads.videosWifiOnly: true`) |
+| Videos | ≤ 200 MB each, ≤ 5 per WO, upload on Wi-Fi only (choice of each phone, on by default) |
 | `defaultRepairWarrantyDays` | 90 |
 | `security.biometricLock` / `security.flagSecure` | false / false |
 | `branding` | `{ name: "castro's tech", logoAsset: "logo-v1" }` |

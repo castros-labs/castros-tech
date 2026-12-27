@@ -24,6 +24,13 @@ class AttentionCard extends ConsumerWidget {
     final waiting = values
         .where((order) => AlertRules.has(AlertKind.woReadyNotPicked, order, today: today, days: days))
         .length;
+    final stalledClaims = [
+      ...?ref
+          .watch(claimsProvider)
+          .value
+          ?.docs
+          .where((claim) => AlertRules.isStalled(claim.value, today: today, days: days)),
+    ].length;
     final scheme = Theme.of(context).colorScheme;
     final tiles = [
       ...uploadNotices(
@@ -53,6 +60,14 @@ class AttentionCard extends ConsumerWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push(Routes.filteredWorkOrders(filter)),
           ),
+      if (stalledClaims > 0)
+        ListTile(
+          leading: Icon(Icons.assignment_late_outlined, color: scheme.error),
+          title: Text(stalledClaims == 1 ? '1 reclamação parada' : '$stalledClaims reclamações paradas'),
+          subtitle: Text('Há ${_atLeast(AlertRules.claimStalledDays(days))} sem novidades do fornecedor'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.push(Routes.claims),
+        ),
     ];
     return HomeSection(
       title: 'Atenção',

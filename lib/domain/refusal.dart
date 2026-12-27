@@ -21,6 +21,10 @@ enum Refusal {
   expenseChanged,
   fileUnreadable,
   fileTooBig,
+  partHasClaim,
+  claimChanged,
+  videoUnreadable,
+  videoTooBig,
 }
 
 final class RefusedException implements Exception {

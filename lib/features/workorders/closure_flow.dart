@@ -3,14 +3,15 @@ import 'package:castros_core/castros_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/parts_now.dart';
 import '../../app/providers.dart';
 import '../../app/strings.dart';
 import '../../app/widgets/feedback.dart';
+import '../../app/widgets/refund_dialog.dart';
 import '../../domain/bridge/bridge_rules.dart';
 import '../../domain/parts/closure_rules.dart';
 import '../../domain/workorders/work_order_rules.dart';
 import 'destinations_page.dart';
-import 'part_flow.dart';
 import 'shipment_fields.dart';
 
 /// Asks what happens to the bought parts of [order]. Null when the owner goes back.
@@ -19,18 +20,27 @@ Future<Destinations?> askDestinations(
   TechWorkOrder order,
   List<Doc<TechPart>> parts, {
   required String action,
-}) =>
-    Navigator.of(context)
-        .push(MaterialPageRoute<Destinations>(builder: (context) => DestinationsPage(order, parts, action: action)));
+  required Set<String> claimed,
+}) => Navigator.of(context).push(
+  MaterialPageRoute<Destinations>(
+    builder: (context) => DestinationsPage(order, parts, action: action, claimed: claimed),
+  ),
+);
 
 /// The destinations that were left for later.
 Future<void> decideParts(BuildContext context, WidgetRef ref, Doc<TechWorkOrder> order) async {
   final parts = ref.read(partsProvider(order.id)).value?.docs ?? const [];
-  final answer = await askDestinations(context, order.value, parts, action: TechStrings.save);
+  final answer = await askDestinations(
+    context,
+    order.value,
+    parts,
+    action: TechStrings.save,
+    claimed: claimedParts(ref, order.id),
+  );
   if (answer == null || answer == ClosureRules.later || !context.mounted) return;
   await attempt(context, () async {
     final now = partsNow(ref, order.id);
-    ref.read(workOrderActionsProvider).decide(now.order, now.parts, answer, items: now.items);
+    ref.read(workOrderActionsProvider).decide(now.order, now.parts, answer, items: now.items, claimed: now.claimed);
   });
 }
 
@@ -57,7 +67,16 @@ Future<void> receiveRefund(
   String number,
   TechReturnShipment shipment,
 ) async {
-  final draft = await showDialog<RefundDraft>(context: context, builder: (context) => RefundDialog(shipment));
+  final draft = await showDialog<RefundDraft>(
+    context: context,
+    builder: (context) => RefundDialog(
+      amount: shipment.refundCents,
+      first: shipment.sentOn,
+      on: shipment.refundedOn,
+      isReceived: shipment.refund == TechRefundState.received,
+      fundingKey: shipment.refundFundingKey,
+    ),
+  );
   if (draft == null || !context.mounted) return;
   await _change(
     context,

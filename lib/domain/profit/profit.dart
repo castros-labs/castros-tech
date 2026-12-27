@@ -1,15 +1,22 @@
 import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/doc.dart';
 
+import '../claims/claim_rules.dart';
 import '../overhead/overhead_rules.dart';
 import '../parts/closure_rules.dart';
 import '../payments/payment_rules.dart';
 import 'period.dart';
 
-enum ProfitEntryKind { delivered, warranty, cancelled }
+enum ProfitEntryKind { delivered, warranty, cancelled, claim }
 
-/// What a work order adds to the profit of a period. A cost is negative.
-typedef ProfitEntry = ({Doc<TechWorkOrder> order, ProfitEntryKind kind, LisbonDate on, Money amount});
+/// What a work order, or the [claim] of one, adds to the profit of a period. A cost is negative.
+typedef ProfitEntry = ({
+  Doc<TechWorkOrder>? order,
+  Doc<TechClaim>? claim,
+  ProfitEntryKind kind,
+  LisbonDate on,
+  Money amount,
+});
 
 /// Profit of a month or of a year (RF-TECH-29, 30, 51, 52; docs/04-domain/pricing-payments-profit.md,
 /// `tech-profit.json`). Worked out each time from the work orders: no totals are stored, so none can be
@@ -27,7 +34,12 @@ final class Profit {
     required this.entries,
   });
 
-  factory Profit.of(Iterable<Doc<TechWorkOrder>> orders, Iterable<TechOverheadExpense> expenses, Period period) {
+  factory Profit.of(
+    Iterable<Doc<TechWorkOrder>> orders,
+    Iterable<TechOverheadExpense> expenses,
+    Iterable<Doc<TechClaim>> claims,
+    Period period,
+  ) {
     var (revenue, parts, shipping) = (Money.zero, Money.zero, Money.zero);
     var (warranty, closedLoss, undecided) = (Money.zero, Money.zero, 0);
     final byCategory = <DeviceCategory, int>{};
@@ -39,7 +51,7 @@ final class Profit {
         if (!period.contains(closedOn)) continue;
         closedLoss += cost.total;
         if (ClosureRules.needsDecision(value)) undecided++;
-        entries.add((order: order, kind: ProfitEntryKind.cancelled, on: closedOn, amount: -cost.total));
+        entries.add((order: order, claim: null, kind: ProfitEntryKind.cancelled, on: closedOn, amount: -cost.total));
         continue;
       }
       final deliveredOn = value.deliveredOn;
@@ -58,11 +70,30 @@ final class Profit {
         parts += quoted;
         shipping += sent;
         byCategory.update(value.deviceSnapshot.category, (count) => count + 1, ifAbsent: () => 1);
-        entries.add((order: order, kind: ProfitEntryKind.delivered, on: deliveredOn, amount: price - quoted - sent));
+        entries.add((
+          order: order,
+          claim: null,
+          kind: ProfitEntryKind.delivered,
+          on: deliveredOn,
+          amount: price - quoted - sent,
+        ));
       }
       if (reworkDay(value) case final day? when !rework.isZero && period.contains(day)) {
         warranty += rework;
-        entries.add((order: order, kind: ProfitEntryKind.warranty, on: day, amount: -rework));
+        entries.add((order: order, claim: null, kind: ProfitEntryKind.warranty, on: day, amount: -rework));
+      }
+    }
+    for (final claim in claims) {
+      for (final (:on, :amount) in ClaimRules.costs(claim.value)) {
+        if (!period.contains(on)) continue;
+        warranty += amount;
+        entries.add((
+          order: orders.where((order) => order.id == claim.value.woId).firstOrNull,
+          claim: claim,
+          kind: ProfitEntryKind.claim,
+          on: on,
+          amount: -amount,
+        ));
       }
     }
     final spent = OverheadRules.totals(expenses, period);
@@ -86,6 +117,8 @@ final class Profit {
 
   /// With what was sent back to the suppliers, less their refunds: it can be below zero.
   final Money shipping;
+
+  /// Returns in warranty, and the claims to the suppliers: below zero when they gave back more.
   final Money warranty;
   final Money closedLoss;
   final Money overhead;
