@@ -150,7 +150,7 @@ stateDiagram-v2
 | Exception refused | — | **0,00 €** (nothing shipped) |
 | Exception accepted, replacement, supplier does not refund shipping | 3,90 | **3,90 €** |
 
-Warranty costs count in the monthly profit on their dates (`monthlyStats.warrantyCostCents`), like the rework costs of a WO in Em Garantia.
+Warranty costs count in the monthly profit on their dates, in the line "Garantias", like the rework costs of a WO in Em Garantia.
 
 ### Alerts and dashboard
 

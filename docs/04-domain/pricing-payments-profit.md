@@ -213,7 +213,7 @@ The expected refund counts at once. Finance is only told when it is marked as re
 | Received, 55,94 € | −16,89 € |
 | None | −72,83 € |
 
-The loss is **not stored**: whoever shows it adds up the parts and the returns, so it cannot be left behind. It is shown on the WO, with the calculation, and in "Concluídas" on the bench. `closure.undecidedParts` is the only summary, for the filter "Peças por decidir". The total of the month joins `monthlyStats`, on `closedOn`, with the screen "Hoje". Vectors: `tech-cancelled-parts.json`.
+The loss is **not stored**: whoever shows it adds up the parts and the returns, so it cannot be left behind. It is shown on the WO, with the calculation, and in "Concluídas" on the bench. `closure.undecidedParts` is the only summary, for the filter "Peças por decidir". It counts in the [profit of the month](#profit) of `closedOn`. Vectors: `tech-cancelled-parts.json`.
 
 ## Payments
 
@@ -279,4 +279,12 @@ A part kept in inventory from a cancelled WO was already counted in that WO's lo
 | 2026-03 | 3 + 1 cancelled (keyboard 12,00 € kept in inventory) | 255,00 € | 133,19 € | 0 | 12,00 € | 2,94 € | **106,87 €** | 40,60 € |
 | 2026-04 | 2 (one uses the kept keyboard: cost 0) + 1 cancelled (parts returned) | 45,00 € | 0 | 15,00 € | 10,67 € | 5,27 € | **14,06 €** | 15,00 € |
 
-`monthlyStats/{YYYY-MM}` is maintained with `increment()` (delivery, cancellation loss, warranty rework, consumables & tools, and their reversals). Profit is derived on read.
+**The totals of a month are not stored.** The app already has every WO and every consumable or tool on the phone, so `domain/profit` works them out each time. Nothing has to be reversed when a delivery is undone, a date is corrected or a WO is reopened.
+
+| Case | Rule |
+|---|---|
+| Delivered, not paid yet | Counts whole in the month of `deliveredOn` |
+| Bought during a return in warranty | `warrantyCost` of the WO (`partsCents`, `shippingCents`) keeps that share of its costs. It counts in the month of `redeliveredOn`, and nowhere while the WO is still in Em Garantia. With two returns, both count in the month of the last delivery |
+| Reopened after a cancellation | Return shipping less refunds joins the shipping of the delivery month |
+| Cancelled, parts not decided | The whole cost counts, and the screen says that it can change |
+| Costs of a WO | The ones stored in the WO, written again with every change of its parts ([parts](parts-and-stock.md)) |

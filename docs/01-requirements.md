@@ -176,8 +176,8 @@
 
 | RF | Descrição | Critérios de aceitação |
 |---|---|---|
-| **RF-TECH-23** | **Aba "Consumíveis & Ferramentas"**: registo com tipo (consumível / ferramenta), data, loja, descrição, quantidade, total, origem do dinheiro (gera um evento na ponte) e fatura opcional. **Sem impacto direto nas WOs**: conta apenas no lucro líquido do mês da despesa. Ver [consumables-and-tools.md](04-domain/consumables-and-tools.md). | • Nenhuma WO mostra ou soma estes valores.<br>• Aparecem como linha de custo própria no dashboard. |
-| **RF-TECH-67** | **Gestão** na aba: lista por mês com filtros por tipo, pesquisa, totais do mês e do ano, e um registo de ferramentas (data de compra, preço, notas). | • Editar ou apagar atualiza `monthlyStats` e, se o evento da ponte já estiver confirmado, gera um estorno. |
+| **RF-TECH-23** | **Aba "Consumíveis & Ferramentas"**: registo com tipo (consumível / ferramenta), data, loja (texto livre, com sugestões das já usadas), descrição, quantidade, total pago, origem do dinheiro (gera um evento na ponte; "Já estava paga" não gera) e fatura opcional (chega com as fotografias). **Sem impacto direto nas WOs**: conta apenas no lucro líquido do mês da despesa. Ver [consumables-and-tools.md](04-domain/consumables-and-tools.md). | • Nenhuma WO mostra ou soma estes valores.<br>• Aparecem como linha de custo própria no ecrã "Lucro" e no dashboard.<br>• O preço de uma ferramenta conta todo no mês da compra.<br>• Passa 100% de `tech-overhead.json`. |
+| **RF-TECH-67** | **Gestão** na aba: lista por mês com filtros por tipo, pesquisa em todos os meses, totais do mês e do ano, e um registo de ferramentas (data de compra, preço, notas, garantia opcional). "Já não a tenho" (avariada, vendida ou perdida) tira a ferramenta da lista sem mexer no gasto. | • Editar ou apagar muda logo os totais e o lucro e, se o evento da ponte já estiver confirmado, gera um estorno.<br>• "Já não a tenho" pode ser desfeito e nunca avisa a Finance. |
 
 ## E4 — Preço, pagamentos e lucro
 
@@ -206,8 +206,8 @@
 | RF | Descrição | Critérios de aceitação |
 |---|---|---|
 | **RF-TECH-28** | **Lucro por WO** (interno) = total − custo das peças (incluindo ofertas; unidades já contabilizadas a 0) − portes (e, se a WO foi reaberta, os portes de devolução menos os reembolsos) = margens das peças + mão de obra. Numa WO cancelada: − prejuízo (RF-TECH-70). Mostrado na WO a partir de `Entregue` ou `Concluída`. | • Usa o custo real das peças compradas.<br>• As WOs não entregues mostram "lucro previsto" (a partir do orçamento). |
-| **RF-TECH-29** | **Lucro mensal e anual** contado pela **data de entrega**: receitas − custo das peças − portes − custos de garantia − prejuízos de WOs canceladas (no mês da conclusão) − consumíveis e ferramentas. | • Passa 100% de `tech-profit.json` (março de 2026: 106,87 €; abril de 2026: 14,06 €). |
-| **RF-TECH-30** | `monthlyStats/{YYYY-MM}` é mantido com `increment()` na entrega, na conclusão por cancelamento (`closedLossCents`), nos custos de garantia, nos consumíveis e ferramentas, e nas suas reversões. | • Uma reconstrução a partir das WOs dá os mesmos valores (teste de integridade). |
+| **RF-TECH-29** | **Lucro mensal e anual** contado pela **data de entrega**: receitas − custo das peças − portes − custos de garantia − prejuízos de WOs canceladas (no mês da conclusão) − consumíveis e ferramentas. Ecrã "Lucro", por mês e por ano, com as reparações que entram nas contas. | • Passa 100% de `tech-profit.json` (março de 2026: 106,87 €; abril de 2026: 14,06 €).<br>• Uma WO entregue conta no mês da entrega, mesmo por pagar.<br>• O que se comprou num regresso em garantia conta no mês da nova entrega.<br>• Uma WO cancelada com peças por decidir conta o custo todo, com aviso de que pode mudar. |
+| **RF-TECH-30** | Os **totais do mês não são guardados**: calculam-se na hora a partir das WOs e dos gastos que o telemóvel já tem. Cada WO guarda à parte os custos de garantia (`warrantyCost`). | • Entregar, desfazer, corrigir a data, cancelar, reabrir ou corrigir um gasto muda logo o mês certo.<br>• O lucro de uma WO e o do mês nunca discordam. |
 
 ## E5 — Ponte com a castros-finance (produtor)
 
@@ -217,9 +217,9 @@
 
 | RF | Descrição | Critérios de aceitação |
 |---|---|---|
-| **RF-TECH-31** | Gera eventos `bridge/main/events` com ID determinístico para: pagamentos/sinais/reembolsos de WO, peças compradas, portes de devolução e reembolsos de fornecedores numa WO cancelada (`wo-{id}-ret-{n}` / `wo-{id}-rfd-{n}`), lotes de stock e consumíveis/ferramentas (RF-HUB-19). A descrição é genérica (`"WO-0042 · pagamento"`), sem nomes de clientes. | • Cada peça comprada é um evento, criado ao encomendar. Os portes seguem na primeira peça da compra.<br>• O reembolso de um fornecedor só gera o evento quando é marcado como **recebido**, com o valor real.<br>• Um lote gera `stk-{movimento}`; uma peça guardada ou tirada do stock não gera nada, porque o dinheiro já saiu.<br>• Repetir a gravação offline não duplica eventos.<br>• Dois telemóveis sem rede nunca escolhem o mesmo ID. |
+| **RF-TECH-31** | Gera eventos `bridge/main/events` com ID determinístico para: pagamentos/sinais/reembolsos de WO, peças compradas, portes de devolução e reembolsos de fornecedores numa WO cancelada (`wo-{id}-ret-{n}` / `wo-{id}-rfd-{n}`), lotes de stock e consumíveis/ferramentas (`ovh-{gasto}`) (RF-HUB-19). A descrição é genérica (`"WO-0042 · pagamento"`), sem nomes de clientes. | • Cada peça comprada é um evento, criado ao encomendar. Os portes seguem na primeira peça da compra.<br>• O reembolso de um fornecedor só gera o evento quando é marcado como **recebido**, com o valor real.<br>• Um lote gera `stk-{movimento}`; uma peça guardada ou tirada do stock não gera nada, porque o dinheiro já saiu.<br>• Repetir a gravação offline não duplica eventos.<br>• Dois telemóveis sem rede nunca escolhem o mesmo ID. |
 | **RF-TECH-32** | **Origens de dinheiro** (`fundingSources`) configuráveis nas definições da Tech (ex.: `cash` "Numerário", `checking` "Conta à ordem", `cardA` "Cartão A"), e um mapa **método de pagamento → origem** (Numerário → `cash`; MB Way e Transferência → `checking`). | • A Tech nunca lê contas da Finance; só conhece as chaves.<br>• Uma origem já usada pode mudar de nome, mas não pode ser removida. |
-| **RF-TECH-33** | Alterar ou anular um movimento cujo evento já foi **confirmado** gera um **estorno** (`-rev-k`) e, se for o caso, um novo evento (RF-HUB-21). Movimentos com evento `pending` reescrevem o mesmo evento. | • Mudar só o tipo de `Sinal` para `Pagamento` não mexe na ponte.<br>• Anular com o evento `pending` muda-o para `dismissed`.<br>• Vale também para lotes, portes de devolução e reembolsos de fornecedores.<br>• O estorno precisa de rede. Se a Finance confirmou enquanto o telemóvel estava sem rede, a correção é recusada inteira e a app explica. |
+| **RF-TECH-33** | Alterar ou anular um movimento cujo evento já foi **confirmado** gera um **estorno** (`-rev-k`) e, se for o caso, um novo evento (RF-HUB-21). Movimentos com evento `pending` reescrevem o mesmo evento. | • Mudar só o tipo de `Sinal` para `Pagamento` não mexe na ponte.<br>• Anular com o evento `pending` muda-o para `dismissed`.<br>• Vale também para lotes, portes de devolução, reembolsos de fornecedores, e consumíveis e ferramentas.<br>• O estorno precisa de rede. Se a Finance confirmou enquanto o telemóvel estava sem rede, a correção é recusada inteira e a app explica. |
 
 ## E6 — Fotos e documentos
 
@@ -302,7 +302,7 @@
 | RF | Descrição | Critérios de aceitação |
 |---|---|---|
 | **RF-TECH-51** | Indicadores: reparações por categoria e por mês; **faturação vs. custos vs. lucro líquido**; **lucro médio por WO**; **valor por receber** (WOs Pronta/Entregue com dívida); tempo médio de reparação (entrega − receção); WOs em aberto por estado; peças ainda na garantia do fornecedor. | • O lucro médio usa só as WOs entregues no mês (março de 2026: 40,60 €). |
-| **RF-TECH-52** | Fonte: `monthlyStats/*` para as séries; consultas por índice para as WOs em aberto e por receber. | • A vista anual lê ≤ 30 documentos (RNF-02). |
+| **RF-TECH-52** | Fonte: as WOs e os gastos que a app já tem no telemóvel (só lê o que mudou), sem totais guardados. | • Mudar de mês ou de ano não lê nada do servidor. |
 
 ### US-TECH-23 — Alertas da bancada · `M` · R2
 

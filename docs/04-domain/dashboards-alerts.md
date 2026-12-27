@@ -6,12 +6,12 @@
 
 | KPI | Definition | Source |
 |---|---|---|
-| Reparações por categoria / mês | `deliveredCount`, `byCategory` | `monthlyStats/*` |
-| Faturação vs. custos vs. lucro líquido | revenue · (parts cost + shipping + warranty cost + cancelled-WO losses + consumables & tools) · profit | `monthlyStats/*` |
-| Prejuízo de WOs canceladas | `closedCount`, `closedLossCents` per month | `monthlyStats/*` |
+| Reparações por categoria / mês | `deliveredCount`, `byCategory` | [Profit of the month](pricing-payments-profit.md#profit), worked out from the WOs on the phone |
+| Faturação vs. custos vs. lucro líquido | revenue · (parts cost + shipping + warranty cost + cancelled-WO losses + consumables & tools) · profit | The same, with the consumables and tools. Screen "Lucro" |
+| Prejuízo de WOs canceladas | `closedCount`, `closedLossCents` per month | The same |
 | Posição face à concorrência | Share of quotes 🟢 / 🟡 / 🔴 / ⚪ in the period; price-book entries without a reference or stale | WO `quoteInternal.comparison.status` · `priceBook` |
 | Margem das peças | Σ (client price − cost) of parts of delivered WOs, € and % | Delivered WOs of the period |
-| Lucro médio por WO | margin of delivered WOs (parts margins + labour) / delivered count (no consumables & tools) | `monthlyStats/*` + delivered WOs of the month |
+| Lucro médio por WO | margin of delivered WOs (parts margins + labour) / delivered count (no consumables & tools) | The same |
 | Valor por receber | Σ due of WOs in `ready` or `delivered` with payment ≠ paid | Query on `payment.status` (index 16) |
 | Tempo médio de reparação | mean(`deliveredOn − receivedOn`) in days, per month | Delivered WOs of the month |
 | WO em aberto por estado | count by status (not delivered/closed) | Query on `status` (index 13) |
