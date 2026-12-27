@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../app/strings.dart';
 import '../../app/widgets/feedback.dart';
+import '../../app/widgets/stock_picker.dart';
 import '../../app/widgets/work_order_undo.dart';
 import '../../application/parts/part_actions.dart';
 import '../../domain/bridge/bridge_rules.dart';
@@ -16,13 +17,14 @@ import 'part_dialogs.dart';
 import 'purchase_page.dart';
 
 /// The question may have been open for a while: every change is made on what is stored now.
-PartsNow _now(WidgetRef ref, String orderId) {
+PartsNow partsNow(WidgetRef ref, String orderId) {
   final order = ref.read(workOrdersProvider).value?.find(orderId);
   if (order == null) throw const RefusedException(Refusal.workOrderChanged);
   return (
     order: order,
     parts: ref.read(partsProvider(orderId)).value?.docs ?? const [],
     events: ref.read(bridgeEventsProvider(orderId)).value,
+    items: ref.read(stockProvider).value,
   );
 }
 
@@ -36,7 +38,7 @@ Future<void> buyParts(BuildContext context, WidgetRef ref, String orderId, List<
   late final PartsNow now;
   late final WorkOrderOutcome outcome;
   final done = await attempt(context, () async {
-    now = _now(ref, orderId);
+    now = partsNow(ref, orderId);
     outcome = ref.read(partActionsProvider).buy(now, draft, ref.read(priceBookProvider).value);
   });
   if (!done || !context.mounted) return;
@@ -56,7 +58,7 @@ Future<void> correctPurchase(BuildContext context, WidgetRef ref, String orderId
     context,
     () => ref
         .read(partActionsProvider)
-        .correct(_now(ref, orderId), part.id, draft, ref.read(priceBookProvider).value, before: part.value),
+        .correct(partsNow(ref, orderId), part.id, draft, ref.read(priceBookProvider).value, before: part.value),
   );
   if (!done || !context.mounted) return;
   final after = part.value.copyWith(
@@ -89,7 +91,10 @@ Future<void> cancelPurchase(BuildContext context, WidgetRef ref, String orderId,
     action: 'Anular',
   );
   if (!accepted || !context.mounted) return;
-  await attempt(context, () => ref.read(partActionsProvider).cancel(_now(ref, orderId), part.id, before: part.value));
+  await attempt(
+    context,
+    () => ref.read(partActionsProvider).cancel(partsNow(ref, orderId), part.id, before: part.value),
+  );
 }
 
 Future<void> receivePart(BuildContext context, WidgetRef ref, String orderId, Doc<TechPart> part) async {
@@ -118,6 +123,24 @@ Future<void> addExtraPart(BuildContext context, WidgetRef ref, Doc<TechWorkOrder
   await _run(context, ref, order.id, (actions, now) => actions.addExtra(now, draft));
 }
 
+Future<void> useStock(BuildContext context, WidgetRef ref, String orderId, Doc<TechPart> part) async {
+  final item = await pickFromStock(context, model: part.value.model);
+  if (item == null || !context.mounted) return;
+  if (item.value.quantityOnHand < part.value.quantity) {
+    final accepted = await confirm(
+      context,
+      title: 'Usar do stock?',
+      body: stockNote(item.value, part.value.quantity),
+      action: 'Usar',
+    );
+    if (!accepted || !context.mounted) return;
+  }
+  await _run(context, ref, orderId, (actions, now) => actions.useStock(now, part.id, item.id));
+}
+
+Future<void> returnToStock(BuildContext context, WidgetRef ref, String orderId, String id) =>
+    _run(context, ref, orderId, (actions, now) => actions.returnToStock(now, id));
+
 Future<void> removePart(BuildContext context, WidgetRef ref, String orderId, String id) =>
     _run(context, ref, orderId, (actions, now) => actions.remove(now, id));
 
@@ -131,7 +154,7 @@ Future<void> _run(
   late final PartsNow now;
   late final WorkOrderOutcome outcome;
   final done = await attempt(context, () async {
-    now = _now(ref, orderId);
+    now = partsNow(ref, orderId);
     outcome = change(ref.read(partActionsProvider), now);
   });
   if (done && context.mounted && outcome.order.status != now.order.value.status) {

@@ -11,6 +11,8 @@ import '../../app/widgets/section_title.dart';
 import '../../domain/bridge/bridge_rules.dart';
 import '../../domain/parts/part_rules.dart';
 import '../../domain/suppliers/supplier_rules.dart';
+import '../../domain/workorders/work_order_rules.dart';
+import 'closure_flow.dart';
 import 'part_flow.dart';
 
 /// The parts of a work order, from the purchase to the installation (RF-TECH-16, 18, 82, 85).
@@ -74,19 +76,46 @@ class _PartTile extends ConsumerWidget {
     TechPartState.ordered: Icons.local_shipping_outlined,
     TechPartState.received: Icons.inventory_2_outlined,
     TechPartState.installed: Icons.build_circle_outlined,
+    TechPartState.keptInInventory: Icons.inventory_2_outlined,
+    TechPartState.returnedToSupplier: Icons.assignment_return_outlined,
+    TechPartState.backToStock: Icons.inventory_2_outlined,
   };
 
   String get _state {
     final TechPart(:state, :orderedOn, :receivedOn, :installedOn, :supplierName) = part.value;
     return [
       switch (state) {
+        TechPartState.planned when order.value.status == WoStatus.closed => 'Não chegou a ser comprada',
         TechPartState.planned => 'Pendente de compra',
         TechPartState.ordered => 'Encomendada a ${PtFormat.date(orderedOn!)}',
+        TechPartState.received when PartRules.isFromStock(part.value) => 'Do stock, a ${PtFormat.date(receivedOn!)}',
         TechPartState.received => 'Rececionada a ${PtFormat.date(receivedOn!)}',
         TechPartState.installed => 'Instalada a ${PtFormat.date(installedOn!)}',
+        TechPartState.keptInInventory => 'Guardada em inventário',
+        TechPartState.returnedToSupplier => 'Devolvida ao fornecedor',
+        TechPartState.backToStock => 'Voltou ao stock',
       },
       ?supplierName,
     ].join(' · ');
+  }
+
+  /// Its cost is already the loss of a cancelled work order (RF-TECH-71).
+  String _expensed(WidgetRef ref) {
+    final TechPart(:quantity, :expensedUnits, :expensedWoIds) = part.value;
+    final orders = ref.watch(workOrdersProvider).value;
+    final numbers = [
+      for (final id in expensedWoIds ?? const <String>[])
+        if (orders?.find(id)?.value case final order?) WorkOrderRules.number(order),
+    ];
+    return [
+      expensedUnits == quantity ? 'Custo já contabilizado' : 'Custo de $expensedUnits já contabilizado',
+      // The stock does not tell which of them the unit came from.
+      switch (numbers) {
+        [] => 'noutra reparação',
+        [final only] => 'na $only',
+        [...final others, final last] => 'na ${others.join(', ')} ou $last',
+      },
+    ].join(' ');
   }
 
   /// "Prevista para 05/12/2026". A late one is bold, not only coloured.
@@ -121,6 +150,9 @@ class _PartTile extends ConsumerWidget {
               : 'Garantia do fornecedor até ${PtFormat.date(warrantyUntil)}'
         else if (warranty == null)
           'Sem garantia do fornecedor',
+      if (part.value.keepOnArrival ?? false) 'Entra no stock quando chegar',
+      if (state == TechPartState.installed && PartRules.isFromStock(part.value)) 'Do stock',
+      if (PartRules.isHere(part.value) && part.value.expensedUnits != null) _expensed(ref),
       if (PartRules.isDropped(part.value)) 'Ficou fora do orçamento: não é cobrada',
       if (part.value.isWarrantyWork ?? false)
         'Usada em garantia: não é cobrada'
@@ -174,11 +206,29 @@ class _PartTile extends ConsumerWidget {
   }
 
   Widget? _menu(BuildContext context, WidgetRef ref) {
-    final isBought = PartRules.isBought(part.value);
     final state = part.value.state;
     final isHere = PartRules.isHere(part.value);
-    final canBuy = !isBought && (isHere || PartRules.canAddExtra(order.value));
-    if (!isBought && !canBuy && !PartRules.canRemove(part.value)) return null;
+    final isClosed = order.value.status == WoStatus.closed;
+    final isWaiting = part.value.keepOnArrival ?? false;
+    if (isClosed && (state == TechPartState.keptInInventory || isWaiting)) {
+      return PopupMenuButton<void>(
+        tooltip: 'Opções da peça',
+        itemBuilder: (_) => [
+          PopupMenuItem(
+            onTap: () => undecidePart(context, ref, order.id, part.id),
+            child: const Text('Voltar a decidir'),
+          ),
+        ],
+      );
+    }
+    // Sent back, kept or in the stock again: the purchase is what it was.
+    if (!isHere && state != TechPartState.planned && state != TechPartState.ordered) return null;
+    final isFromStock = PartRules.isFromStock(part.value);
+    final isBought = PartRules.isBought(part.value);
+    final canBuy = !isBought && !isFromStock && (isHere || PartRules.canAddExtra(order.value));
+    final canUseStock = state == TechPartState.planned && PartRules.canAddExtra(order.value);
+    final canReturn = PartRules.canReturnToStock(order.value, part.value);
+    if (!isBought && !canBuy && !canReturn && !PartRules.canRemove(part.value)) return null;
     return PopupMenuButton<void>(
       tooltip: 'Opções da peça',
       itemBuilder: (_) => [
@@ -186,6 +236,13 @@ class _PartTile extends ConsumerWidget {
           PopupMenuItem(
             onTap: () => buyParts(context, ref, order.id, [part]),
             child: Text(isHere ? 'Registar compra' : 'Encomendar'),
+          ),
+        if (canUseStock)
+          PopupMenuItem(onTap: () => useStock(context, ref, order.id, part), child: const Text('Usar do stock')),
+        if (canReturn)
+          PopupMenuItem(
+            onTap: () => returnToStock(context, ref, order.id, part.id),
+            child: const Text('Devolver ao stock'),
           ),
         if (isBought) ...[
           PopupMenuItem(
@@ -197,12 +254,12 @@ class _PartTile extends ConsumerWidget {
             child: Text(isHere ? 'Anular compra' : 'Anular encomenda'),
           ),
         ],
-        if (state == TechPartState.received)
+        if (state == TechPartState.received && !isFromStock)
           PopupMenuItem(
             onTap: () => putPartBack(context, ref, order.id, part.id),
             child: const Text('Afinal não chegou'),
           ),
-        if (isHere)
+        if (isHere && !isClosed)
           PopupMenuItem(
             onTap: () =>
                 setPartInstalled(context, ref, order.id, part.id, isInstalled: state != TechPartState.installed),

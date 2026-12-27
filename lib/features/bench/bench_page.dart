@@ -11,6 +11,7 @@ import '../../app/routes.dart';
 import '../../app/strings.dart';
 import '../../app/widgets/device_icon.dart';
 import '../../app/widgets/work_order_tiles.dart';
+import '../../domain/parts/closure_rules.dart';
 import '../../domain/parts/part_rules.dart';
 import '../../domain/payments/payment_rules.dart';
 import '../../domain/workorders/work_order_rules.dart';
@@ -24,6 +25,27 @@ class BenchPage extends ConsumerStatefulWidget {
 }
 
 enum _View { open, delivered, closed }
+
+/// Whatever the tab: also those of a repair already finished.
+enum _Only {
+  receivable('Por receber', Icons.payments_outlined),
+  late('Encomendas atrasadas', Icons.local_shipping_outlined),
+  undecided('Peças por decidir', Icons.inventory_2_outlined),
+  refunds('Reembolsos por receber', Icons.assignment_return_outlined);
+
+  const _Only(this.label, this.icon);
+
+  final String label;
+  final IconData icon;
+
+  /// RF-TECH-51, 85, 13 and 70.
+  bool has(TechWorkOrder order) => switch (this) {
+    receivable => PaymentRules.receivable(order) != null,
+    late => PartRules.hasLateOrder(order, today()),
+    undecided => order.status == WoStatus.closed && ClosureRules.needsDecision(order),
+    refunds => ClosureRules.awaitsRefund(order),
+  };
+}
 
 class _BenchPageState extends ConsumerState<BenchPage> {
   /// What waits for the owner comes first; the rest follows the life of a repair.
@@ -42,13 +64,9 @@ class _BenchPageState extends ConsumerState<BenchPage> {
   _View _view = _View.open;
   DeviceCategory? _category;
 
-  /// Only what is still to be paid, whatever the tab (RF-TECH-51).
-  bool _isReceivable = false;
+  final _only = <_Only>{};
 
-  /// Only those with an order that is late, also one of a repair already finished (RF-TECH-85).
-  bool _isLate = false;
-
-  bool get _isEverywhere => _isReceivable || _isLate || _query.text.trim().isNotEmpty;
+  bool get _isEverywhere => _only.isNotEmpty || _query.text.trim().isNotEmpty;
 
   @override
   void dispose() {
@@ -85,8 +103,7 @@ class _BenchPageState extends ConsumerState<BenchPage> {
         final found = [
           ...orders.docs.where(
             (order) =>
-                (!_isReceivable || PaymentRules.receivable(order.value) != null) &&
-                (!_isLate || PartRules.hasLateOrder(order.value, today())) &&
+                _only.every((only) => only.has(order.value)) &&
                 (_category == null || order.value.deviceSnapshot.category == _category) &&
                 WorkOrderRules.matches(order.value, _query.text, clientName: clientName(order.value)),
           ),
@@ -140,35 +157,25 @@ class _BenchPageState extends ConsumerState<BenchPage> {
                   ),
                 ),
               ),
-            if (_isReceivable)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: InputChip(
-                    avatar: const Icon(Icons.payments_outlined),
-                    label: Text(
-                      'Por receber: '
-                      '${PtFormat.money(Money.sum(found.map((order) => PaymentRules.receivable(order.value)!)))}',
+            for (final only in _Only.values)
+              if (_only.contains(only))
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: InputChip(
+                      avatar: Icon(only.icon),
+                      label: Text(
+                        only == _Only.receivable
+                            ? '${only.label}: '
+                                  '${PtFormat.money(Money.sum(found.map((order) => PaymentRules.receivable(order.value)!)))}'
+                            : only.label,
+                      ),
+                      onDeleted: () => setState(() => _only.remove(only)),
+                      deleteButtonTooltipMessage: 'Todas as reparações',
                     ),
-                    onDeleted: () => setState(() => _isReceivable = false),
-                    deleteButtonTooltipMessage: 'Todas as reparações',
                   ),
                 ),
-              ),
-            if (_isLate)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: InputChip(
-                    avatar: const Icon(Icons.local_shipping_outlined),
-                    label: const Text('Encomendas atrasadas'),
-                    onDeleted: () => setState(() => _isLate = false),
-                    deleteButtonTooltipMessage: 'Todas as reparações',
-                  ),
-                ),
-              ),
             InvalidNotice(orders.invalid),
             Expanded(
               child: rows.isEmpty
@@ -187,20 +194,16 @@ class _BenchPageState extends ConsumerState<BenchPage> {
   );
 
   Widget _filter() => PopupMenuButton<DeviceCategory?>(
-    icon: Badge(isLabelVisible: _isReceivable || _isLate || _category != null, child: const Icon(Icons.filter_list)),
+    icon: Badge(isLabelVisible: _only.isNotEmpty || _category != null, child: const Icon(Icons.filter_list)),
     tooltip: 'Filtrar',
     onSelected: (category) => setState(() => _category = category == _category ? null : category),
     itemBuilder: (context) => [
-      CheckedPopupMenuItem(
-        onTap: () => setState(() => _isReceivable = !_isReceivable),
-        checked: _isReceivable,
-        child: const Text('Por receber'),
-      ),
-      CheckedPopupMenuItem(
-        onTap: () => setState(() => _isLate = !_isLate),
-        checked: _isLate,
-        child: const Text('Encomendas atrasadas'),
-      ),
+      for (final only in _Only.values)
+        CheckedPopupMenuItem(
+          onTap: () => setState(() => _only.contains(only) ? _only.remove(only) : _only.add(only)),
+          checked: _only.contains(only),
+          child: Text(only.label),
+        ),
       const PopupMenuDivider(),
       for (final MapEntry(key: category, value: label) in TechStrings.categories.entries)
         CheckedPopupMenuItem(value: category, checked: category == _category, child: Text(label)),

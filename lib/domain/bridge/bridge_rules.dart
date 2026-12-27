@@ -68,6 +68,108 @@ abstract final class BridgeRules {
     );
   }
 
+  static String shippingEventId(String woId, String number) => 'wo-$woId-ret-$number';
+  static String refundEventId(String woId, String number) => 'wo-$woId-rfd-$number';
+  static String lotEventId(String movementId) => 'stk-$movementId';
+
+  /// Sending parts back to a supplier ([before] is null), correcting it, or annulling it ([after] is
+  /// null). The refund is only told once received. [current] finds the events of [before]. [after]
+  /// already carries the ids of its events: see [withEventIds].
+  static List<BridgeWrite> shipment({
+    required String woId,
+    required String woNumber,
+    required TechReturnShipment? before,
+    required TechReturnShipment? after,
+    required BridgeEvent? Function(String eventId) current,
+  }) => [
+    for (final isRefund in const [false, true])
+      if ((_money(before, isRefund: isRefund), _money(after, isRefund: isRefund)) case (final old, final next)
+          when old != next)
+        ..._write(
+          woNumber,
+          current: old == null ? null : current(_eventId(before!, isRefund: isRefund))!,
+          next: next == null
+              ? null
+              : BridgeEvent(
+                  eventId: _eventId(after!, isRefund: isRefund),
+                  kind: isRefund ? BridgeEventKind.partRefund : BridgeEventKind.partReturnShipping,
+                  direction: isRefund ? BridgeEventDirection.moneyIn : BridgeEventDirection.moneyOut,
+                  amountCents: next.amount,
+                  occurredOn: next.on,
+                  fundingKey: next.fundingKey,
+                  description: '$woNumber · ${isRefund ? 'reembolso do fornecedor' : 'portes de devolução'}',
+                  reference: BridgeEventReference(woId: woId, woNumber: woNumber),
+                  status: BridgeEventStatus.pending,
+                ),
+        ),
+  ];
+
+  /// Events of [shipment] that Finance knows about: the change needs them.
+  static List<String> toldEvents(TechReturnShipment shipment) => [
+    for (final isRefund in const [false, true])
+      if (_money(shipment, isRefund: isRefund) != null) _eventId(shipment, isRefund: isRefund),
+  ];
+
+  /// An event that Finance already dealt with, or that stopped counting, is never used again: the money
+  /// goes on in the next one.
+  static TechReturnShipment withEventIds(
+    TechReturnShipment before,
+    TechReturnShipment after,
+    BridgeEvent? Function(String eventId) current,
+  ) {
+    String next({required bool isRefund}) {
+      final id = _eventId(before, isRefund: isRefund);
+      final (old, now) = (_money(before, isRefund: isRefund), _money(after, isRefund: isRefund));
+      if (old == null || old == now) return id;
+      return now != null && current(id)!.status == BridgeEventStatus.pending ? id : _nextNumber(id);
+    }
+
+    return after.copyWith(shippingEventId: next(isRefund: false), refundEventId: next(isRefund: true));
+  }
+
+  static String _eventId(TechReturnShipment shipment, {required bool isRefund}) =>
+      isRefund ? shipment.refundEventId : shipment.shippingEventId;
+
+  static ({Money amount, LisbonDate on, String fundingKey})? _money(
+    TechReturnShipment? shipment, {
+    required bool isRefund,
+  }) {
+    if (shipment == null || isRefund && shipment.refund != TechRefundState.received) return null;
+    final amount = isRefund ? shipment.refundCents : shipment.shippingCents;
+    final on = isRefund ? shipment.refundedOn : shipment.sentOn;
+    final fundingKey = isRefund ? shipment.refundFundingKey : shipment.shippingFundingKey;
+    return on == null || fundingKey == null || !amount.isPositive
+        ? null
+        : (amount: amount, on: on, fundingKey: fundingKey);
+  }
+
+  /// A lot of the stock (RF-TECH-20). Annulled, [current] is its event.
+  static List<BridgeWrite> lot(String movementId, TechStockMovement movement, {BridgeEvent? current}) {
+    if (!isLotTold(movement)) return const [];
+    return _write(
+      _stock,
+      current: current,
+      next: current != null
+          ? null
+          : BridgeEvent(
+              eventId: lotEventId(movementId),
+              kind: BridgeEventKind.stockPurchase,
+              direction: BridgeEventDirection.moneyOut,
+              amountCents: movement.totalCents!,
+              occurredOn: movement.movedOn,
+              fundingKey: movement.fundingKey!,
+              description: '$_stock · compra',
+              reference: BridgeEventReference(movementId: movementId),
+              status: BridgeEventStatus.pending,
+            ),
+    );
+  }
+
+  static bool isLotTold(TechStockMovement movement) =>
+      movement.fundingKey != null && (movement.totalCents?.isPositive ?? false);
+
+  static const _stock = 'Stock';
+
   static Money purchaseAmount(TechPart part) => part.unitCostCents * part.quantity + (part.shippingCents ?? Money.zero);
 
   /// Finance only knows about a purchase that cost something and was not already paid.
@@ -123,10 +225,12 @@ abstract final class BridgeRules {
 
   /// Event of a payment after a correction. The number that follows, and not another at random: the
   /// same correction made twice stays one.
-  static String eventIdAfter(BridgeEvent current) {
-    if (current.status == BridgeEventStatus.pending) return current.eventId;
-    final at = current.eventId.lastIndexOf('-') + 1;
-    return '${current.eventId.substring(0, at)}${int.parse(current.eventId.substring(at)) + 1}';
+  static String eventIdAfter(BridgeEvent current) =>
+      current.status == BridgeEventStatus.pending ? current.eventId : _nextNumber(current.eventId);
+
+  static String _nextNumber(String eventId) {
+    final at = eventId.lastIndexOf('-') + 1;
+    return '${eventId.substring(0, at)}${int.parse(eventId.substring(at)) + 1}';
   }
 
   /// False when Finance has nothing to know, as a deposit that after all was a payment.

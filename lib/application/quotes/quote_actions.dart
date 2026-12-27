@@ -5,6 +5,7 @@ import '../../domain/parts/part_rules.dart';
 import '../../domain/price_book/price_book_rules.dart';
 import '../../domain/pricing/pricing.dart';
 import '../../domain/refusal.dart';
+import '../../domain/stock/stock_rules.dart';
 import '../../domain/workorders/quote_rules.dart';
 import '../price_book/price_book_actions.dart';
 import '../price_book/price_book_repository.dart';
@@ -41,22 +42,24 @@ final class QuoteActions {
       reason: reason,
       at: _now(),
     );
-    _write(order, (order: after, parts: const []), book: _learn(order, priced, book));
-    return (order: after, parts: const []);
+    return _write(order, (order: after, parts: const [], stock: const []), book: _learn(order, priced, book));
   }
 
   WorkOrderOutcome approve(
     Doc<TechWorkOrder> order,
     Iterable<Doc<TechPart>> parts, {
     required LisbonDate on,
+    required DocList<TechStockItem>? items,
     TechWorkOrderStatus? to,
   }) {
     checkKnown(order.value, parts);
-    return _write(order, QuoteRules.approve(order.value, parts, on: on, at: _now(), to: to));
+    final at = _now();
+    final stock = Stock(items?.docs, at: at, on: _today(), woId: order.id);
+    return _write(order, QuoteRules.approve(order.value, parts, on: on, at: at, stock: stock, to: to));
   }
 
   WorkOrderOutcome putBack(Doc<TechWorkOrder> order) =>
-      _write(order, (order: QuoteRules.putBack(order.value, at: _now()), parts: const []));
+      _write(order, (order: QuoteRules.putBack(order.value, at: _now()), parts: const [], stock: const []));
 
   WorkOrderOutcome _write(Doc<TechWorkOrder> order, WorkOrderOutcome outcome, {List<PriceBookWrite> book = const []}) {
     final isNewState = outcome.order.lastStatusChangeAt != order.value.lastStatusChangeAt;
@@ -65,6 +68,7 @@ final class QuoteActions {
       outcome.order,
       history: isNewState ? (add: outcome.order.statusHistory.last, remove: null) : null,
       parts: outcome.parts,
+      stock: outcome.stock,
       book: book,
     );
     return outcome;

@@ -18,7 +18,12 @@ void offerUndo(BuildContext context, String id, {required TechWorkOrder before, 
     try {
       container
           .read(workOrderActionsProvider)
-          .undo(container.read(workOrdersProvider).value?.find(id), before: before, outcome: outcome);
+          .undo(
+            container.read(workOrdersProvider).value?.find(id),
+            before: before,
+            outcome: outcome,
+            items: container.read(stockProvider).value,
+          );
     } on RefusedException catch (refused) {
       messenger.showSnackBar(SnackBar(content: Text(TechStrings.refusal(refused.refusal))));
     }

@@ -5,13 +5,20 @@ import '../../domain/bridge/bridge_rules.dart';
 import '../../domain/parts/part_rules.dart';
 import '../../domain/price_book/price_book_rules.dart';
 import '../../domain/refusal.dart';
+import '../../domain/stock/stock_rules.dart';
 import '../../domain/workorders/work_order_rules.dart';
 import '../price_book/price_book_repository.dart';
 import '../quotes/quote_actions.dart';
 import '../workorders/work_order_repository.dart';
 
-/// The work order as it is now, with its parts and their bridge events as this phone knows them.
-typedef PartsNow = ({Doc<TechWorkOrder> order, List<Doc<TechPart>> parts, DocList<BridgeEvent>? events});
+/// The work order as it is now, with its parts, their bridge events and the stock as this phone knows
+/// them.
+typedef PartsNow = ({
+  Doc<TechWorkOrder> order,
+  List<Doc<TechPart>> parts,
+  DocList<BridgeEvent>? events,
+  DocList<TechStockItem>? items,
+});
 
 /// Use cases of the parts from the purchase to the installation (RF-TECH-16, 18, 31, 33, 82). The
 /// part, the work order and the event for castros-finance are written together. A refused change
@@ -62,7 +69,7 @@ final class PartActions {
   }
 
   WorkOrderOutcome arrive(PartsNow now, String id, LisbonDate on) =>
-      _write(now, PartRules.arrive(now.order.value, now.parts, id, on: on, at: _now()));
+      _write(now, PartRules.arrive(now.order.value, now.parts, id, on: on, at: _now(), stock: _stock(now)));
 
   WorkOrderOutcome putBack(PartsNow now, String id) =>
       _write(now, PartRules.putBack(now.order.value, now.parts, id, at: _now()));
@@ -72,15 +79,31 @@ final class PartActions {
     PartRules.setInstalled(now.order.value, now.parts, id, on: isInstalled ? _today() : null, at: _now()),
   );
 
-  WorkOrderOutcome addExtra(PartsNow now, ExtraDraft draft) =>
-      _write(now, PartRules.addExtra(now.order.value, now.parts, _repository.newPartId(), draft, at: _now()));
+  WorkOrderOutcome addExtra(PartsNow now, ExtraDraft draft) => _write(
+    now,
+    PartRules.addExtra(now.order.value, now.parts, _repository.newPartId(), draft, at: _now(), stock: _stock(now)),
+  );
+
+  WorkOrderOutcome useStock(PartsNow now, String id, String itemId) =>
+      _write(now, PartRules.useStock(now.order.value, now.parts, id, itemId, at: _now(), stock: _stock(now)));
+
+  WorkOrderOutcome returnToStock(PartsNow now, String id) =>
+      _write(now, PartRules.returnToStock(now.order.value, now.parts, id, at: _now(), stock: _stock(now)));
 
   WorkOrderOutcome remove(PartsNow now, String id) =>
       _write(now, PartRules.remove(now.order.value, now.parts, id, at: _now()));
 
+  Stock _stock(PartsNow now) => Stock(now.items?.docs, at: _now(), on: _today(), woId: now.order.id);
+
   WorkOrderOutcome _write(PartsNow now, WorkOrderOutcome outcome) {
     QuoteActions.checkKnown(now.order.value, now.parts);
-    _repository.update(now.order, outcome.order, history: _history(now.order, outcome.order), parts: outcome.parts);
+    _repository.update(
+      now.order,
+      outcome.order,
+      history: _history(now.order, outcome.order),
+      parts: outcome.parts,
+      stock: outcome.stock,
+    );
     return outcome;
   }
 
@@ -130,6 +153,7 @@ final class PartActions {
               : after,
         ),
     ],
+    stock: outcome.stock,
   );
 
   /// Its event was not seen by Finance yet, so it only gets the new values.

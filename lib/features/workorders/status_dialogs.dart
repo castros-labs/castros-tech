@@ -123,12 +123,15 @@ class _ResolutionDialogState extends State<ResolutionDialog> {
 
 /// "Concluída" is always cancelled, with a reason (RF-TECH-13).
 class ClosureDialog extends StatefulWidget {
-  const ClosureDialog({super.key, this.reason, this.hasParts = false});
+  const ClosureDialog({super.key, this.reason, this.hasBought = false, this.hasStock = false});
 
   final TechClosureReason? reason;
 
-  /// Parts were quoted or bought for it.
-  final bool hasParts;
+  /// Parts were bought for it: their destination is asked next.
+  final bool hasBought;
+
+  /// Parts were taken from the stock: they go back by themselves.
+  final bool hasStock;
 
   @override
   State<ClosureDialog> createState() => _ClosureDialogState();
@@ -148,7 +151,7 @@ class _ClosureDialogState extends State<ClosureDialog> {
   @override
   Widget build(BuildContext context) => _ChangeDialog(
     title: 'Concluir como cancelada',
-    action: 'Concluir',
+    action: widget.hasBought ? 'Continuar' : 'Concluir',
     onSave: () => _form.currentState!.validate()
         ? StatusChange(
             WoStatus.closed,
@@ -159,10 +162,8 @@ class _ClosureDialogState extends State<ClosureDialog> {
         : null,
     children: [
       const Text('Terminou sem reparação. O orçamento é gratuito e nada é cobrado.'),
-      if (widget.hasParts) ...[
-        const SizedBox(height: 8),
-        const Text('As peças ficam registadas na reparação. Dizer o destino delas e o prejuízo ainda não é possível.'),
-      ],
+      if (widget.hasStock) ...[const SizedBox(height: 8), const Text('As peças do stock voltam ao stock.')],
+      if (widget.hasBought) ...[const SizedBox(height: 8), const Text('A seguir, diz o destino das peças compradas.')],
       const SizedBox(height: 16),
       Form(
         key: _form,
@@ -206,10 +207,13 @@ class _ClosureDialogState extends State<ClosureDialog> {
 
 /// Day the client accepted the quote.
 class ApprovalDialog extends StatefulWidget {
-  const ApprovalDialog(this.quote, {super.key, this.to});
+  const ApprovalDialog(this.quote, {super.key, this.to, this.shortages = const []});
 
   final TechQuote quote;
   final WoStatus? to;
+
+  /// What the stock does not have enough of.
+  final List<String> shortages;
 
   @override
   State<ApprovalDialog> createState() => _ApprovalDialogState();
@@ -231,6 +235,7 @@ class _ApprovalDialogState extends State<ApprovalDialog> {
           '${widget.quote.lines.isEmpty ? 'O valor fica' : 'O valor e os preços das peças ficam'} fechados.',
         ),
         if (widget.to case final to?) Text('A reparação passa a ${TechStrings.statuses[to]}.'),
+        for (final shortage in widget.shortages) ...[const SizedBox(height: 8), Text(shortage)],
         const SizedBox(height: 8),
         DateField(
           label: 'Aprovado a',

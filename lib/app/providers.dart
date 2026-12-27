@@ -11,12 +11,15 @@ import '../application/clients/client_actions.dart';
 import '../application/clients/client_repository.dart';
 import '../application/devices/device_actions.dart';
 import '../application/devices/device_repository.dart';
+import '../application/parts/closure_actions.dart';
 import '../application/parts/part_actions.dart';
 import '../application/payments/payment_actions.dart';
 import '../application/price_book/price_book_actions.dart';
 import '../application/price_book/price_book_repository.dart';
 import '../application/quotes/quote_actions.dart';
 import '../application/settings/settings_repository.dart';
+import '../application/stock/stock_actions.dart';
+import '../application/stock/stock_repository.dart';
 import '../application/suppliers/supplier_actions.dart';
 import '../application/suppliers/supplier_repository.dart';
 import '../application/workorders/intake_actions.dart';
@@ -27,6 +30,7 @@ import '../data/firestore/firestore_client_repository.dart';
 import '../data/firestore/firestore_device_repository.dart';
 import '../data/firestore/firestore_price_book_repository.dart';
 import '../data/firestore/firestore_settings_repository.dart';
+import '../data/firestore/firestore_stock_repository.dart';
 import '../data/firestore/firestore_supplier_repository.dart';
 import '../data/firestore/firestore_work_order_repository.dart';
 import '../data/firestore/tech_store.dart';
@@ -55,6 +59,9 @@ final _priceBookRepositoryProvider = Provider<PriceBookRepository>(
 final _supplierRepositoryProvider = Provider<SupplierRepository>(
   (ref) => FirestoreSupplierRepository(ref.watch(_storeProvider)),
 );
+final _stockRepositoryProvider = Provider<StockRepository>(
+  (ref) => FirestoreStockRepository(ref.watch(_storeProvider)),
+);
 final _settingsRepositoryProvider = Provider<SettingsRepository>(
   (ref) => FirestoreSettingsRepository(ref.watch(_storeProvider)),
 );
@@ -77,7 +84,7 @@ final intakeActionsProvider = Provider<IntakeActions>(
   (ref) => IntakeActions(ref.watch(_workOrderRepositoryProvider), _now),
 );
 final workOrderActionsProvider = Provider<WorkOrderActions>(
-  (ref) => WorkOrderActions(ref.watch(_workOrderRepositoryProvider), _now, today),
+  (ref) => WorkOrderActions(ref.watch(_workOrderRepositoryProvider), _now, today, Random()),
 );
 final quoteActionsProvider = Provider<QuoteActions>(
   (ref) => QuoteActions(ref.watch(_workOrderRepositoryProvider), _now, today),
@@ -87,6 +94,12 @@ final paymentActionsProvider = Provider<PaymentActions>(
 );
 final partActionsProvider = Provider<PartActions>(
   (ref) => PartActions(ref.watch(_workOrderRepositoryProvider), _now, today),
+);
+final closureActionsProvider = Provider<ClosureActions>(
+  (ref) => ClosureActions(ref.watch(_workOrderRepositoryProvider), _now, today),
+);
+final stockActionsProvider = Provider<StockActions>(
+  (ref) => StockActions(ref.watch(_stockRepositoryProvider), _now, today),
 );
 final supplierActionsProvider = Provider<SupplierActions>(
   (ref) => SupplierActions(ref.watch(_supplierRepositoryProvider)),
@@ -107,6 +120,15 @@ final workOrdersProvider = StreamProvider<DocList<TechWorkOrder>>(
 
 final suppliersProvider = StreamProvider<DocList<TechSupplier>>(
   (ref) => _perSession(ref, _supplierRepositoryProvider, (r) => r.watchSuppliers()),
+);
+
+final stockProvider = StreamProvider<DocList<TechStockItem>>(
+  (ref) => _perSession(ref, _stockRepositoryProvider, (r) => r.watchItems()),
+);
+
+/// Movements of one item of the stock, while its page is open.
+final movementsProvider = StreamProvider.autoDispose.family<DocList<TechStockMovement>, String>(
+  (ref, itemId) => _perSession(ref, _stockRepositoryProvider, (r) => r.watchMovements(itemId)),
 );
 
 /// Parts of one work order, while its page is open.
@@ -167,8 +189,11 @@ final writeErrorsProvider = StreamProvider<String>(
       .watch(_storeProvider)
       .writeErrors
       .map(
-        (code) =>
-            code == FirestoreWorkOrderRepository.eventRefused ? TechStrings.eventRefused : CoreStrings.writeRefused,
+        (code) => switch (code) {
+          FirestoreWorkOrderRepository.eventRefused => TechStrings.eventRefused,
+          FirestoreWorkOrderRepository.stockRefused => TechStrings.stockRefused,
+          _ => CoreStrings.writeRefused,
+        },
       ),
 );
 

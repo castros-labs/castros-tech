@@ -5,6 +5,8 @@ import 'package:castros_contracts/castros_contracts.dart';
 /// What the client paid and still owes. [due] is null while there is no final price to charge.
 typedef PaymentSummary = ({TechPaymentStatus status, Money paid, Money deposit, Money? due});
 
+typedef WorkOrderCost = ({Money parts, Money shipping, Money returnShipping, Money refunds, Money total});
+
 /// Payments of a work order (docs/04-domain/pricing-payments-profit.md; `paymentStatus` of
 /// `tech-pricing.json`, `totals` and `profit` of `tech-payments.json`). They are always added up from
 /// `payments`: the summary kept in the work order can be behind.
@@ -68,12 +70,31 @@ abstract final class PaymentRules {
   /// The client already has the device and still owes (RF-TECH-55).
   static bool isOverdue(TechWorkOrder order) => order.status != TechWorkOrderStatus.ready && receivable(order) != null;
 
-  /// Internal (RF-TECH-28). Null while there is no final price; the loss of a cancelled one comes
-  /// with the destination of its parts.
-  static Money? profit(TechWorkOrder order) => order.status == TechWorkOrderStatus.closed
-      ? null
-      : switch (order.finalPriceCents) {
-          final price? => price - order.partsCostCents - order.shippingCostCents,
-          null => null,
-        };
+  /// Internal (RF-TECH-28). Null while there is no final price. Cancelled, it is the loss; null when that
+  /// was before the destination of the parts was asked.
+  static Money? profit(TechWorkOrder order) {
+    final (:total, parts: _, shipping: _, returnShipping: _, refunds: _) = cost(order);
+    if (order.status == TechWorkOrderStatus.closed) return order.closure?.undecidedParts == null ? null : -total;
+    return switch (order.finalPriceCents) {
+      final price? => price - total,
+      null => null,
+    };
+  }
+
+  /// What the work order costs, with what was sent back to the suppliers. A refund counts from the
+  /// moment it is expected (`costs` of `tech-cancelled-parts.json`).
+  static WorkOrderCost cost(TechWorkOrder order) {
+    final shipments = (order.returnShipments ?? const {}).values;
+    final returnShipping = Money.sum(shipments.map((shipment) => shipment.shippingCents));
+    final refunds = Money.sum(
+      shipments.where((shipment) => shipment.refund != TechRefundState.none).map((shipment) => shipment.refundCents),
+    );
+    return (
+      parts: order.partsCostCents,
+      shipping: order.shippingCostCents,
+      returnShipping: returnShipping,
+      refunds: refunds,
+      total: order.partsCostCents + order.shippingCostCents + returnShipping - refunds,
+    );
+  }
 }

@@ -3,6 +3,7 @@ import 'package:castros_core/doc.dart';
 
 import '../../domain/bridge/bridge_rules.dart';
 import '../../domain/parts/part_rules.dart';
+import '../../domain/stock/stock_rules.dart';
 import '../price_book/price_book_repository.dart';
 
 /// What an intake writes, all together or nothing.
@@ -28,15 +29,15 @@ abstract interface class WorkOrderRepository {
   String newPartId();
   void create(IntakeWrites writes);
 
-  /// Writes only what changed, together with the [parts], what the price [book] learns and the
-  /// [events] for castros-finance. The
-  /// history only changes through [history]. A new quote is always written whole, with the price and
+  /// Writes only what changed, together with the [parts], what they take from the [stock] or give
+  /// back to it, what the price [book] learns and the [events] for castros-finance. The history only changes through [history]. A new quote is always written whole, with the price and
   /// the costs that came from it: two devices never leave half of each.
   void update(
     Doc<TechWorkOrder> before,
     TechWorkOrder after, {
     HistoryEdit? history,
     List<PartEdit> parts,
+    List<StockWrite> stock,
     List<PriceBookWrite> book,
     List<BridgeWrite> events,
   });
@@ -62,6 +63,15 @@ abstract interface class WorkOrderRepository {
   /// it was before.
   Future<void> reversePurchase(Doc<TechWorkOrder> order, WorkOrderOutcome outcome, List<BridgeWrite> events);
 
+  /// The same for the shipment [number]: only while it is still [before] there.
+  Future<void> reverseShipment(
+    Doc<TechWorkOrder> order,
+    String number,
+    WorkOrderOutcome outcome,
+    List<BridgeWrite> events, {
+    required TechReturnShipment before,
+  });
+
   /// Gives the final number. Nothing happens when it already has one or was deleted. Offline it
   /// throws `RefusedException(needsConnection)`, like the other three below.
   Future<void> assignNumber(String id);
@@ -71,6 +81,7 @@ abstract interface class WorkOrderRepository {
   Future<int?> nextNumber();
   Future<void> setFirstNumber(int number);
 
-  /// Only one that is still in the first state and has no money received nor parts bought.
+  /// Only one that is still in the first state and has no money received nor parts bought or taken
+  /// from the stock.
   Future<void> delete(String id);
 }

@@ -5,6 +5,7 @@ import '../parts/part_rules.dart';
 import '../payments/payment_rules.dart';
 import '../price_book/price_book_rules.dart';
 import '../refusal.dart';
+import '../stock/stock_rules.dart';
 import 'work_order_rules.dart';
 
 enum QuoteIssue { notAllowed, needsReason }
@@ -78,6 +79,7 @@ abstract final class QuoteRules {
     Iterable<Doc<TechPart>> parts, {
     required LisbonDate on,
     required DateTime at,
+    required Stock stock,
     WoStatus? to,
   }) {
     final (quote, internal) = (order.quote, order.quoteInternal);
@@ -89,8 +91,12 @@ abstract final class QuoteRules {
     final edits = <PartEdit>[
       for (final (index, line) in internal.input.lines.indexed)
         if (stored.remove(line.id) case final before)
-          (id: line.id, before: before, after: _part(order, line, quote!.lines[index].clientUnitCents, before, on: on)),
-      ..._leaveOut(stored, at),
+          (
+            id: line.id,
+            before: before,
+            after: _part(order, line, quote!.lines[index].clientUnitCents, before, on: on, stock: stock),
+          ),
+      ..._leaveOut(stored, at, stock),
     ];
     final after = order.copyWith(
       quote: quote!.copyWith(approvedOn: on),
@@ -108,18 +114,29 @@ abstract final class QuoteRules {
         at: at,
       ),
       parts: _changed(edits),
+      stock: stock.writes,
     );
   }
 
-  /// One step back to "Aguarda Aprovação": the parts still to buy go, the others stay as a cost.
+  /// One step back to "Aguarda Aprovação": the parts still to buy go, the ones from the stock go back to
+  /// it, and the others stay as a cost.
   /// [order] is already in that state.
-  static WorkOrderOutcome takeBackApproval(TechWorkOrder order, Iterable<Doc<TechPart>> parts, {required DateTime at}) {
+  static WorkOrderOutcome takeBackApproval(
+    TechWorkOrder order,
+    Iterable<Doc<TechPart>> parts, {
+    required DateTime at,
+    required Stock stock,
+  }) {
     final quote = order.quote;
-    if (quote == null || quote.approvedOn == null) return (order: order, parts: const []);
-    final edits = _leaveOut({
-      for (final part in parts)
-        if (!PartRules.isExtra(part.value)) part.id: part.value,
-    }, at);
+    if (quote == null || quote.approvedOn == null) return (order: order, parts: const [], stock: const []);
+    final edits = _leaveOut(
+      {
+        for (final part in parts)
+          if (!PartRules.isExtra(part.value)) part.id: part.value,
+      },
+      at,
+      stock,
+    );
     final after = order.copyWith(
       quote: quote.copyWith(approvedOn: null),
       finalPriceCents: null,
@@ -130,6 +147,7 @@ abstract final class QuoteRules {
     return (
       order: PartRules.withCosts(PaymentRules.withSummary(after), PartRules.merged(parts, edits)),
       parts: _changed(edits),
+      stock: stock.writes,
     );
   }
 
@@ -155,8 +173,16 @@ abstract final class QuoteRules {
     Money clientUnit,
     TechPart? before, {
     required LisbonDate on,
+    required Stock stock,
   }) {
-    final kept = before?.deletedAt == null ? before : null;
+    var kept = before?.deletedAt == null ? before : null;
+    final stockItemId = kept != null && PartRules.isBought(kept) ? null : line.stockItemId;
+    if (kept != null && PartRules.isFromStock(kept)) {
+      // The same units stay where they are.
+      if (kept.stockItemId != stockItemId || kept.quantity != line.quantity) {
+        kept = PartRules.notFromStock(stock.putBack(line.id, kept)).copyWith(state: TechPartState.planned);
+      }
+    }
     final isBought = kept != null && PartRules.isBought(kept);
     // Buying more of it is another line: this purchase is what it is.
     if (isBought && kept.quantity != line.quantity) throw const RefusedException(Refusal.orderedQuantity);
@@ -170,6 +196,7 @@ abstract final class QuoteRules {
           source: TechPartSource.purchase,
           state: TechPartState.planned,
           bridgeEventId: before?.bridgeEventId,
+          stockMovementId: before?.stockMovementId,
           priceBookId: priceBookId,
           partType: line.partType,
           description: line.description,
@@ -181,7 +208,8 @@ abstract final class QuoteRules {
           isGift: line.isGift,
           schemaVersion: 1,
         );
-    return part.copyWith(
+    final isTaken = PartRules.isFromStock(part);
+    final after = part.copyWith(
       state: isHere && part.state == TechPartState.planned ? TechPartState.received : part.state,
       receivedOn: isHere ? part.receivedOn ?? on : null,
       priceBookId: priceBookId,
@@ -189,22 +217,25 @@ abstract final class QuoteRules {
       description: line.description,
       model: line.model,
       quantity: line.quantity,
-      unitCostCents: isBought ? part.unitCostCents : line.unitCostCents,
+      unitCostCents: isBought || isTaken ? part.unitCostCents : line.unitCostCents,
       margin: line.margin,
       clientUnitCents: clientUnit,
       isGift: line.isGift,
       giftHostPartId: line.giftHostId,
       isDropped: null,
     );
+    return stockItemId == null || isTaken ? after : stock.take(line.id, after, stockItemId);
   }
 
-  static List<PartEdit> _leaveOut(Map<String, TechPart> parts, DateTime at) => [
+  static List<PartEdit> _leaveOut(Map<String, TechPart> parts, DateTime at, Stock stock) => [
     for (final MapEntry(key: id, value: part) in parts.entries)
       if (part.deletedAt == null)
         (
           id: id,
           before: part,
-          after: part.state == TechPartState.planned
+          after: PartRules.isFromStock(part)
+              ? stock.putBack(id, part).copyWith(deletedAt: at)
+              : part.state == TechPartState.planned
               ? part.copyWith(deletedAt: at)
               : part.copyWith(isDropped: true, clientUnitCents: Money.zero),
         ),

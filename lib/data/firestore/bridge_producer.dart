@@ -40,6 +40,9 @@ class BridgeProducer {
   void addToTransaction(Transaction transaction, BridgeWrite write) =>
       transaction.set(document(write.event.eventId), _new(write.event));
 
+  void updateInTransaction(Transaction transaction, BridgeWrite write) =>
+      transaction.update(document(write.event.eventId), _changed(write.event));
+
   static Map<String, Object?> _new(BridgeEvent event) => forCreate(_checked(event));
 
   static Map<String, Object?> _changed(BridgeEvent event) => {

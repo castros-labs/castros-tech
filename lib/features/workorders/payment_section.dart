@@ -11,6 +11,7 @@ import '../../app/widgets/section_title.dart';
 import '../../domain/parts/part_rules.dart';
 import '../../domain/payments/payment_rules.dart';
 import '../../domain/workorders/work_order_rules.dart';
+import 'closure_section.dart';
 import 'payment_flow.dart';
 
 /// What the client paid and still owes (RF-TECH-25…28, 55).
@@ -68,7 +69,7 @@ class PaymentSection extends ConsumerWidget {
             container: true,
             child: _PaymentTile(order, id, payments[id]!, events?.find(payments[id]!.eventId)?.value),
           ),
-        if (order.value.deliveredOn != null)
+        if (order.value.deliveredOn != null && !isClosed)
           if (PaymentRules.profit(costed) case final profit?)
             ExpansionTile(
               leading: const Icon(Icons.visibility_off_outlined),
@@ -79,10 +80,7 @@ class PaymentSection extends ConsumerWidget {
               expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 AmountRow('Valor final', PtFormat.money(order.value.finalPriceCents!)),
-                if (costed.partsCostCents.isPositive)
-                  AmountRow('Custo das peças', PtFormat.money(costed.partsCostCents)),
-                if (costed.shippingCostCents.isPositive)
-                  AmountRow('Custo dos portes', PtFormat.money(costed.shippingCostCents)),
+                ...costRows(PaymentRules.cost(costed)),
                 AmountRow('Lucro', PtFormat.money(profit), isStrong: true),
               ],
             ),
