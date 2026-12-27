@@ -82,18 +82,19 @@ Five destinations: six do not fit on a phone with a large font. The app opens on
 
 ## Hub — Tech module
 
+> **State (R2):** Bancada, WO, Clientes, Equipamento, Reclamações and Dashboard exist to **read only**: what the app changes, the Hub shows with "Muda-se na app Tech". Status changes, creating, editing, QR, PDFs and the other pages come in later slices.
+
 | Page | Hub-specific capabilities |
 |---|---|
-| Bancada | Kanban with drag-and-drop status change (same guards), dense table view |
-| WO | Same tabs. QR import via **webcam or uploaded image**. PDF generation with `@react-pdf` |
-| Dashboard | Hub Tech dashboard (all KPIs of [dashboards-alerts](04-domain/dashboards-alerts.md)), drill-down (RF-TECH-91) |
-| Clientes | **"Rever clientes inativos"** → GDPR anonymisation (Hub only) |
-| Recomendações | Ranking of referrers (referred clients, delivered WOs, revenue, profit), share by source and "boca a boca", rewards given; CSV export (RF-TECH-89) |
+| Bancada | Columns by status or a dense table (the browser remembers), tabs Em curso, Entregues and Concluídas, search, filters by status, category, client, payment and alert. The filters stay in the address; the text of the search does not, because it can be a name. On a phone or a tablet, one list by status, as in the app. Later: drag-and-drop status change (same guards) |
+| WO | One page with everything: status and history, client, device, quote, parts, payments, files, claims, warranty. Costs and profit closed in "Só para si". Photos and PDFs open in the Drive; one that was not sent shows "por enviar, no telemóvel". Later: QR import via **webcam or uploaded image**. PDF generation with `@react-pdf` |
+| Clientes, Equipamento | Search by name or phone, history, recommendations, "Possível garantia". The unlock code hides again when the page or the window is left, and is never printed. Later: **"Rever clientes inativos"** → GDPR anonymisation (Hub only) |
+| Recomendações | In the dashboard: ranking of referrers (referred clients, delivered WOs, revenue, profit), new clients of the period by source and "boca a boca". Later: rewards given and CSV export (RF-TECH-89) |
 | Fornecedores | List with **warranty** (e.g. "12 meses", "90 dias", "Sem garantia"), shipping refund limit, default carrier, parts bought, open claims, claim success rate; create/edit/deactivate (RF-TECH-81) |
 | Reclamações | All supplier claims with status, RMA number, tracking, days since the last step, net warranty cost (RF-TECH-86) |
 | Stock, Consumíveis & Ferramentas | Bulk entry, CSV export |
 | Preços de referência | Same as the app, plus history chart, merge, bulk editing of shop prices and CSV export |
-| Dashboard | Full charts (12 months), drill-down to WOs |
+| Dashboard | Month or year: the KPIs of [dashboards-alerts](04-domain/dashboards-alerts.md#on-the-hub), charts of 12 months with a table, drill-down to the WOs and to each amount (RF-TECH-91) |
 | Definições | Same as the app, plus the margin and competitor brackets |
 
-Keyboard shortcuts: `W` new WO, `/` search, `G B` bancada, `G D` dashboard.
+Keyboard shortcuts: `W` new WO (later), `/` search, `G B` bancada, `G D` dashboard.

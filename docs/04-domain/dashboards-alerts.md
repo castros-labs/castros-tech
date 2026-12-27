@@ -21,6 +21,20 @@
 | Reclamações ao fornecedor por resolver | claims without an answer, or with a part, money or shipping answer still to come, days since the last step | `tech/main/claims` ([rules](suppliers-and-warranty-claims.md#alerts-and-dashboard)) |
 | Encomendas em curso | parts Pendente de compra or Encomendada, with expected date and tracking | Parts |
 
+### On the Hub
+
+The dashboard of the Hub (RF-TECH-91) shows these KPIs for a month or a year, worked out from its local copy with the rules of the app (`tech-*.json`). Every number opens the list behind it.
+
+| Rule | Detail |
+|---|---|
+| Comparison | A month is compared as in ["Hoje"](#hoje); a year is not compared |
+| Quotes | Count on the day the last one was sent. Acceptance is approved / sent |
+| Reference shops | Shares of the quotes with parts to compare; labour alone has no position |
+| Encomendas em curso | WOs with parts to buy or to arrive. The dates and the tracking are in the WO |
+| Referrers | Ranking of all time, as in the app; the new clients are of the period |
+| Amounts | Always visible: the Hub is not used next to clients. In a WO, costs and profit are closed in "Só para si" |
+| Not yet | Parts under the warranty of the supplier (needs the parts of every WO) and stale reference prices: with Fornecedores and Preços de referência |
+
 ## Alerts
 
 | Alert | Condition | Default | Vector examples |
