@@ -14,3 +14,11 @@ Future<bool> attempt(BuildContext context, Future<void> Function() change) async
     return false;
   }
 }
+
+/// Why [what] did not come from the Drive, such as "a fotografia".
+String driveFailure(Object error, String what) => switch (error) {
+  DriveException(failure: DriveFailure.unauthorized) => 'Falta autorizar o Google Drive.',
+  DriveException(failure: DriveFailure.transient) => 'Sem ligação: $what está no Google Drive.',
+  DriveException(code: 404) => 'Já não está no Google Drive.',
+  _ => 'Não foi possível abrir $what.',
+};

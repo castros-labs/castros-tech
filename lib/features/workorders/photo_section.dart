@@ -113,7 +113,7 @@ class _Thumb extends ConsumerWidget {
     return Semantics(
       button: true,
       image: true,
-      label: [TechStrings.photoKinds[photo.value.kind]!, if (!isSent) 'por enviar'].join(', '),
+      label: [TechStrings.photoKind(photo.value.kind), if (!isSent) 'por enviar'].join(', '),
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,

@@ -31,10 +31,12 @@ final class OverheadActions {
   final DateTime Function() _now;
   final LisbonDate Function() _today;
 
-  void record(OverheadDraft draft) {
+  /// Returns its id.
+  String record(OverheadDraft draft) {
     final id = _repository.newId();
     final expense = _numbered(id, null, _filled(null, draft), null);
     _repository.create(id, expense, BridgeRules.overhead(id, before: null, after: expense));
+    return id;
   }
 
   Future<void> correct(OverheadNow now, OverheadDraft draft) => _change(now, _filled(now.expense.value, draft));

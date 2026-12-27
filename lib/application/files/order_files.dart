@@ -10,6 +10,7 @@ import '../../domain/files/document_rules.dart';
 import '../../domain/files/photo_rules.dart';
 import '../../domain/workorders/work_order_rules.dart';
 import '../workorders/work_order_repository.dart';
+import 'drive_files.dart';
 import 'file_repository.dart';
 
 /// What the PDFs need besides the work order.
@@ -23,7 +24,7 @@ typedef MadeDocument = ({File file, String name});
 /// Photos and PDFs of a work order: a copy on this phone, their place in Firestore and the file on its
 /// way to the owner's Google Drive (RF-TECH-34, 35, 38; RF-HUB-12, 18).
 final class OrderFiles {
-  OrderFiles(this._repository, this._orders, this._uploads, this._renderer, this._now, {required this._onError});
+  OrderFiles(this._repository, this._orders, this._uploads, this._renderer, this._now, this._files);
 
   static const _photoSide = 1600;
   static const _thumbSide = 320;
@@ -33,10 +34,7 @@ final class OrderFiles {
   final DriveUploads _uploads;
   final DocumentRenderer _renderer;
   final DateTime Function() _now;
-  final void Function(Object error) _onError;
-
-  /// One change at a time: each one counts the photos that are there.
-  Future<void> _turn = Future.value();
+  final DriveFiles _files;
 
   static String _photoTarget(String orderId, String id) => 'workOrders/$orderId/photos/$id';
   static String _documentTarget(String orderId, String id) => 'workOrders/$orderId/documents/$id';
@@ -54,40 +52,33 @@ final class OrderFiles {
       uploads.where((upload) => upload.kind == UploadKind.upload && upload.target.startsWith('workOrders/$orderId/'));
 
   static Upload? waitingPhoto(List<Upload> uploads, String orderId, String id) =>
-      _waiting(uploads, _photoTarget(orderId, id));
+      DriveFiles.waiting(uploads, _photoTarget(orderId, id));
   static Upload? waitingDocument(List<Upload> uploads, String orderId, String id) =>
-      _waiting(uploads, _documentTarget(orderId, id));
-  static Upload? _waiting(List<Upload> uploads, String target) =>
-      uploads.where((upload) => upload.kind == UploadKind.upload && upload.target == target).firstOrNull;
-
-  Future<T> _inTurn<T>(Future<T> Function() change) {
-    final result = _turn.then((_) => change());
-    _turn = result.then((_) {}, onError: (_) {});
-    return result;
-  }
+      DriveFiles.waiting(uploads, _documentTarget(orderId, id));
 
   // ------------------------------------------------------------------ photos
 
   /// Takes the [shots] away from where they are. Each one is stored before the next: an app that
   /// closes halfway keeps those before.
-  Future<PhotosAdded> addPhotos(Doc<TechWorkOrder> order, List<File> shots, TechPhotoKind kind) => _inTurn(() async {
-    var count = (await _repository.watchPhotos(order.id).first).docs.length;
-    final fits = PhotoRules.room(count, adding: shots.length);
-    var added = 0;
-    var unreadable = 0;
-    for (final (index, shot) in shots.indexed) {
-      if (index < fits) {
-        if (await _addPhoto(order, shot, kind, count: count + 1)) {
-          count++;
-          added++;
-        } else {
-          unreadable++;
+  Future<PhotosAdded> addPhotos(Doc<TechWorkOrder> order, List<File> shots, TechPhotoKind kind) =>
+      _files.inTurn(() async {
+        var count = (await _repository.watchPhotos(order.id).first).docs.length;
+        final fits = PhotoRules.room(count, adding: shots.length);
+        var added = 0;
+        var unreadable = 0;
+        for (final (index, shot) in shots.indexed) {
+          if (index < fits) {
+            if (await _addPhoto(order, shot, kind, count: count + 1)) {
+              count++;
+              added++;
+            } else {
+              unreadable++;
+            }
+          }
+          if (shot.existsSync()) await shot.delete();
         }
-      }
-      if (shot.existsSync()) await shot.delete();
-    }
-    return (added: added, unreadable: unreadable, isFull: fits < shots.length);
-  });
+        return (added: added, unreadable: unreadable, isFull: fits < shots.length);
+      });
 
   Future<bool> _addPhoto(Doc<TechWorkOrder> order, File shot, TechPhotoKind kind, {required int count}) async {
     final orderId = order.id;
@@ -127,11 +118,11 @@ final class OrderFiles {
   void setKind(String orderId, String id, TechPhotoKind kind) => _repository.setPhotoKind(orderId, id, kind);
 
   /// One that was sent goes to the trash of the Drive.
-  Future<void> deletePhoto(String orderId, Doc<TechPhoto> photo) => _inTurn(() async {
+  Future<void> deletePhoto(String orderId, Doc<TechPhoto> photo) => _files.inTurn(() async {
     final stored = (await _repository.watchPhotos(orderId).first).docs;
     if (stored.every((other) => other.id != photo.id)) return;
     _repository.deletePhoto(orderId, photo.id, count: stored.length - 1);
-    await _forget(_photoTarget(orderId, photo.id), stored.firstWhere((other) => other.id == photo.id).value.file);
+    await _files.forget(_photoTarget(orderId, photo.id), stored.firstWhere((other) => other.id == photo.id).value.file);
     await _deleteCopies(photo.id);
   });
 
@@ -139,24 +130,16 @@ final class OrderFiles {
 
   /// The whole photo: from this phone, or from the Drive when it was sent. Throws a [DriveException].
   Future<File?> photo(String orderId, Doc<TechPhoto> photo) async {
-    if (await KeptFiles.whilePossible.find(_photo(photo.id)) case final kept?) return kept;
-    final waiting = waitingPhoto(await _uploads.watch().first, orderId, photo.id);
-    if (waiting != null) {
-      final file = await _uploads.fileOf(waiting);
-      if (file.existsSync()) return file;
-    }
-    final driveId = photo.value.file?.fileId;
-    if (driveId == null) return null;
-    final kept = await KeptFiles.whilePossible.write(_photo(photo.id), await _uploads.download(driveId));
+    final file = await _files.open(_photo(photo.id), target: _photoTarget(orderId, photo.id), sent: photo.value.file);
     // Taken with another phone.
-    if (await thumb(photo.id) == null) {
-      final small = File('${kept.path}.small');
-      if (await shrinkImage(kept, small, maxSide: _thumbSide)) {
+    if (file != null && await thumb(photo.id) == null) {
+      final small = File('${file.path}.small');
+      if (await shrinkImage(file, small, maxSide: _thumbSide)) {
         await KeptFiles.always.write(_thumb(photo.id), await small.readAsBytes());
         await small.delete();
       }
     }
-    return kept;
+    return file;
   }
 
   // ------------------------------------------------------------------ PDFs
@@ -188,7 +171,7 @@ final class OrderFiles {
   /// The PDF of what the work order says now: the last version while nothing changed, or a new one.
   /// Null when it cannot be made yet.
   Future<MadeDocument?> document(TechDocumentKind kind, Doc<TechWorkOrder> order, DocumentSources sources) =>
-      _inTurn(() async {
+      _files.inTurn(() async {
         final at = _now();
         final now = model(kind, order, sources, at: at);
         if (now == null) return null;
@@ -249,7 +232,6 @@ final class OrderFiles {
 
   // ------------------------------------------------------------------ Drive
 
-  /// With a provisional number there is no folder yet: it waits on the phone (RF-HUB-18).
   Future<void> _send({
     required String target,
     required TechWorkOrder order,
@@ -257,76 +239,45 @@ final class OrderFiles {
     required DriveFileRefMimeType mimeType,
     required File file,
     required Map<String, Object?> details,
-  }) {
-    final isBlocked = order.woNumber == null;
-    final (:folder, :name) = place(WorkOrderRules.number(order));
-    return _uploads.add(
-      target: target,
-      folder: isBlocked ? '' : folder,
-      name: name,
-      mimeType: mimeType.wire,
-      file: file,
-      details: details,
-      isBlocked: isBlocked,
-    );
-  }
+  }) => _files.send(
+    target: target,
+    place: place(WorkOrderRules.number(order)),
+    isBlocked: order.woNumber == null,
+    mimeType: mimeType,
+    file: file,
+    details: details,
+  );
 
-  final _releasing = <int>{};
-  final _missing = <int>{};
-
-  /// Sends what was waiting for the final number, on the phone that has the files. Called with every
-  /// version of the work orders and of the queue.
+  /// Sends what was waiting for the final number.
   void release(
     DocList<TechWorkOrder> orders,
     List<Upload> uploads,
     DocumentSources Function(TechWorkOrder order)? sources,
-  ) {
-    for (final upload in uploads) {
-      if (upload.state != UploadState.blocked || _releasing.contains(upload.id)) continue;
-      final (:orderId, :collection, id: _) = _parse(upload);
-      final order = orders.find(orderId);
-      if (order != null && order.value.woNumber == null) continue;
-      final isDocument = collection == 'documents';
-      if (order != null && isDocument && sources == null) continue;
-      // The server is asked once.
-      if (order == null && !_missing.add(upload.id)) continue;
-      _releasing.add(upload.id);
-      unawaited(
-        _release(
-          upload,
-          order,
-          isDocument ? sources : null,
-        ).catchError(_onError).whenComplete(() => _releasing.remove(upload.id)),
-      );
-    }
+  ) => _files.release(
+    orders,
+    uploads,
+    orderOf: (upload) => upload.target.startsWith('workOrders/') ? _parse(upload).orderId : null,
+    onNumber: (upload) => switch (_parse(upload).collection) {
+      'documents' => sources == null ? null : (order) => _releaseDocument(upload, order, sources(order.value)),
+      _ => (order) => _releasePhoto(upload, order.value),
+    },
+    onOrderGone: (upload) => _deleteCopies(_parse(upload).id),
+  );
+
+  Future<void> _releasePhoto(Upload upload, TechWorkOrder order) {
+    final details = jsonDecode(upload.details) as Map<String, Object?>;
+    final (:folder, :name) = PhotoRules.place(
+      order.woNumber!,
+      _parse(upload).id,
+      DateTime.parse(details['takenAt']! as String),
+    );
+    return _uploads.release(upload, folder: folder, name: name);
   }
 
-  Future<void> _release(
-    Upload upload,
-    Doc<TechWorkOrder>? order,
-    DocumentSources Function(TechWorkOrder order)? sources,
-  ) async {
-    final (:orderId, collection: _, :id) = _parse(upload);
-    if (order == null) {
-      // Deleted on another device, or created a moment ago.
-      if (!await _repository.orderExists(orderId)) {
-        await _uploads.discard(upload);
-        await _deleteCopies(id);
-      }
-      return;
-    }
-    if (sources == null) {
-      final details = jsonDecode(upload.details) as Map<String, Object?>;
-      final (:folder, :name) = PhotoRules.place(
-        order.value.woNumber!,
-        id,
-        DateTime.parse(details['takenAt']! as String),
-      );
-      return _uploads.release(upload, folder: folder, name: name);
-    }
-    // It says the provisional number: made again, and only the new one goes. Cancelled meanwhile, a
-    // summary cannot be made and nothing goes.
-    await document(_kindOf(upload)!, order, sources(order.value));
+  /// It says the provisional number: made again, and only the new one goes. Cancelled meanwhile, a
+  /// summary cannot be made and nothing goes.
+  Future<void> _releaseDocument(Upload upload, Doc<TechWorkOrder> order, DocumentSources sources) async {
+    await document(_kindOf(upload)!, order, sources);
     await _uploads.discard(upload);
   }
 
@@ -339,7 +290,7 @@ final class OrderFiles {
       _repository.deleteDocument(orderId, id);
       return _deleteCopies(id);
     }
-    return _inTurn(() async {
+    return _files.inTurn(() async {
       final stored = (await _repository.watchPhotos(orderId).first).docs;
       if (stored.any((photo) => photo.id == id)) _repository.deletePhoto(orderId, id, count: stored.length - 1);
       await _deleteCopies(id);
@@ -349,7 +300,7 @@ final class OrderFiles {
   /// Deletes a work order created by mistake. Its files go after it, without the owner waiting for them.
   Future<void> deleteOrder(String orderId) async {
     final files = await _orders.delete(orderId);
-    unawaited(_forgetAll(orderId, files).catchError(_onError));
+    unawaited(_forgetAll(orderId, files).catchError(_files.onError));
   }
 
   Future<void> _forgetAll(String orderId, List<DeletedFile> files) async {
@@ -357,14 +308,9 @@ final class OrderFiles {
       await _uploads.discard(upload);
     }
     for (final (:id, :isPhoto, :file) in files) {
-      await _forget(isPhoto ? _photoTarget(orderId, id) : _documentTarget(orderId, id), file);
+      await _files.forget(isPhoto ? _photoTarget(orderId, id) : _documentTarget(orderId, id), file);
       await _deleteCopies(id);
     }
-  }
-
-  Future<void> _forget(String target, DriveFileRef? file) async {
-    await _uploads.discardOf(target);
-    if (file != null) await _uploads.trash(target: target, driveId: file.fileId, name: file.name);
   }
 
   static Future<void> _deleteCopies(String id) async {

@@ -9,6 +9,7 @@ import '../../app/strings.dart';
 import '../../app/widgets/contact_buttons.dart';
 import '../../app/widgets/section_title.dart';
 import '../../domain/bridge/bridge_rules.dart';
+import '../../domain/files/invoice_rules.dart';
 import '../../domain/parts/part_rules.dart';
 import '../../domain/suppliers/supplier_rules.dart';
 import '../../domain/workorders/work_order_rules.dart';
@@ -31,13 +32,24 @@ class PartsSection extends ConsumerWidget {
     final events = parts.any((part) => part.value.bridgeEventId != null)
         ? ref.watch(bridgeEventsProvider(order.id)).value
         : null;
+    final invoices = parts.any((part) => PartRules.isBought(part.value))
+        ? ref.watch(invoicesOfProvider((of: InvoiceOf.order, id: order.id))).value
+        : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SectionTitle('Peças'),
         for (final part in parts)
           // One element of the screen reader each, with its own place.
-          Semantics(container: true, child: _PartTile(order, part, events?.find(part.value.bridgeEventId)?.value)),
+          Semantics(
+            container: true,
+            child: _PartTile(
+              order,
+              part,
+              events?.find(part.value.bridgeEventId)?.value,
+              invoices: InvoiceRules.of(invoices, part.id),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: Wrap(
@@ -65,11 +77,14 @@ class PartsSection extends ConsumerWidget {
 }
 
 class _PartTile extends ConsumerWidget {
-  const _PartTile(this.order, this.part, this.event);
+  const _PartTile(this.order, this.part, this.event, {required this.invoices});
 
   final Doc<TechWorkOrder> order;
   final Doc<TechPart> part;
   final BridgeEvent? event;
+
+  /// How many it has.
+  final int invoices;
 
   static const _icons = {
     TechPartState.planned: Icons.shopping_cart_outlined,
@@ -158,6 +173,7 @@ class _PartTile extends ConsumerWidget {
         'Usada em garantia: não é cobrada'
       else if (PartRules.isExtra(part.value))
         'Fora do orçamento: não é cobrada',
+      if (PartRules.isBought(part.value) && invoices > 0) 'Com ${TechStrings.invoices(invoices)}',
       if (BridgeRules.isTold(part.value)) ?TechStrings.bridgeStatuses[event?.status],
     ];
     return Column(
@@ -205,6 +221,11 @@ class _PartTile extends ConsumerWidget {
     );
   }
 
+  PopupMenuItem<void> _invoicesItem(BuildContext context, WidgetRef ref) => PopupMenuItem(
+    onTap: () => openPartInvoices(context, ref, order, part),
+    child: Text(invoices == 0 ? 'Juntar fatura' : 'Faturas'),
+  );
+
   Widget? _menu(BuildContext context, WidgetRef ref) {
     final state = part.value.state;
     final isHere = PartRules.isHere(part.value);
@@ -214,6 +235,7 @@ class _PartTile extends ConsumerWidget {
       return PopupMenuButton<void>(
         tooltip: 'Opções da peça',
         itemBuilder: (_) => [
+          if (PartRules.isBought(part.value)) _invoicesItem(context, ref),
           PopupMenuItem(
             onTap: () => undecidePart(context, ref, order.id, part.id),
             child: const Text('Voltar a decidir'),
@@ -221,10 +243,14 @@ class _PartTile extends ConsumerWidget {
         ],
       );
     }
-    // Sent back, kept or in the stock again: the purchase is what it was.
-    if (!isHere && state != TechPartState.planned && state != TechPartState.ordered) return null;
-    final isFromStock = PartRules.isFromStock(part.value);
     final isBought = PartRules.isBought(part.value);
+    // Sent back, kept or in the stock again: the purchase is what it was.
+    if (!isHere && state != TechPartState.planned && state != TechPartState.ordered) {
+      return isBought
+          ? PopupMenuButton<void>(tooltip: 'Opções da peça', itemBuilder: (_) => [_invoicesItem(context, ref)])
+          : null;
+    }
+    final isFromStock = PartRules.isFromStock(part.value);
     final canBuy = !isBought && !isFromStock && (isHere || PartRules.canAddExtra(order.value));
     final canUseStock = state == TechPartState.planned && PartRules.canAddExtra(order.value);
     final canReturn = PartRules.canReturnToStock(order.value, part.value);
@@ -245,6 +271,7 @@ class _PartTile extends ConsumerWidget {
             child: const Text('Devolver ao stock'),
           ),
         if (isBought) ...[
+          _invoicesItem(context, ref),
           PopupMenuItem(
             onTap: () => correctPurchase(context, ref, order.id, part),
             child: const Text('Corrigir compra'),

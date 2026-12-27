@@ -43,7 +43,7 @@
 | US-TECH-08 | RF-TECH-16 | Peça com fornecedor e estado da encomenda (pendente de compra → encomendada → rececionada → instalada) | TC-TECH-16 | U+I+G | ENC-01, ENC-02, ENC-05…12, `tech-part-orders.json`, ORC-19, ORC-20, ORC-23 |
 | US-TECH-08 | RF-TECH-17 | Linhas só de portes ou de custos de devolução (preço 0, portes > 0). | TC-TECH-17 | U | — |
 | US-TECH-08 | RF-TECH-18 | Garantia do fornecedor a contar da receção, com o prazo do fornecedor | TC-TECH-18 | U+V | `tech-warranty.json` |
-| US-TECH-08 | RF-TECH-19 | Fatura do fornecedor como foto (tipo Fatura do fornecedor) ou PDF, enviada para a pas… | TC-TECH-19 | I | — |
+| US-TECH-08 | RF-TECH-19 | Fatura do fornecedor ligada à compra (peças, lote ou gasto), em PDF no Drive | TC-TECH-19 | U+I+V+G | FAT-01…08, `tech-documents.json` |
 | US-TECH-08 | RF-TECH-81 | Fornecedores com garantia por defeito e limite de reembolso dos portes | TC-TECH-81 | E+W | — |
 | US-TECH-08 | RF-TECH-82 | A WO segue as peças: Aguarda Peças → Aguarda Reparação | TC-TECH-82 | U+V+G | ENC-01, ENC-03, ENC-10, `tech-warranty.json` |
 | US-TECH-08 | RF-TECH-85 | Alerta de encomenda atrasada | TC-TECH-85 | U+V+G | ENC-04, AVI-01, AVI-04, `tech-dates-alerts.json` |
@@ -63,7 +63,7 @@
 | US-TECH-14 | RF-TECH-31 | Gera eventos bridge/main/events com ID determinístico para | TC-TECH-31 | U+I+V+G | PAG-06, PAG-09, ENC-05…09, GAS-01, GAS-02, `tech-part-orders.json`, `tech-payments.json`, `tech-overhead.json` |
 | US-TECH-14 | RF-TECH-32 | Origens de dinheiro (fundingSources) configuráveis nas definições da Tech (ex. | TC-TECH-32 | I+G | PAG-12 |
 | US-TECH-14 | RF-TECH-33 | Alterar ou anular um movimento cujo evento já foi confirmado gera um estorno (-rev-k)… | TC-TECH-33 | U+I+V+G | PAG-07, PAG-08, ENC-05, ENC-06, GAS-03…05, `tech-payments.json`, `tech-overhead.json` |
-| US-TECH-15 | RF-TECH-34 | Tipos: Entrada/Danos, Durante, Saída, Fatura do fornecedor | TC-TECH-34 | W+I+V+G | FOT-01…07, `tech-documents.json` |
+| US-TECH-15 | RF-TECH-34 | Tipos: Entrada/Danos, Durante, Saída | TC-TECH-34 | W+I+V+G | FOT-01…07, `tech-documents.json` |
 | US-TECH-16 | RF-TECH-35 | PDF Comprovativo de Receção (opcional) | TC-TECH-35 | S+V+G | DOC-01, DOC-08, `tech-documents.json` |
 | US-TECH-17 | RF-TECH-36 | PDF Resumo de Reparação | TC-TECH-36 | S+V+G | DOC-02, DOC-03, DOC-07, `tech-documents.json` |
 | US-TECH-17 | RF-TECH-37 | Checkbox "Incluir diagnóstico" | TC-TECH-37 | S | — |

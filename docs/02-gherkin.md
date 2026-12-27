@@ -1023,6 +1023,61 @@ Funcionalidade: Documentar o estado do equipamento
     Então ao abrir a fotografia ela é descarregada do Google Drive
 ```
 
+## Funcionalidade: Fatura do fornecedor
+
+```gherkin
+# language: pt
+Funcionalidade: Guardar a fatura de cada compra
+  Como dono
+  Quero a fatura ligada ao que comprei
+  Para a encontrar quando reclamar uma garantia
+
+  Cenário: FAT-01 — uma fatura de várias peças
+    Dada a WO-0042 com um ecrã e uma bateria por comprar
+    Quando encomendo as duas e fotografo a fatura, com duas páginas
+    Então cada peça mostra "Com 1 fatura"
+    E há um só PDF com duas páginas em "castro's labs/Tech/WO/WO-0042", sem localização
+
+  Cenário: FAT-02 — juntar mais tarde
+    Dadas duas peças do mesmo fornecedor, dia e número de encomenda
+    Quando junto a fatura na ficha de uma delas
+    Então a app propõe também a outra, e eu confirmo ou tiro
+
+  Cenário: FAT-03 — lote e gasto
+    Quando dou entrada de um lote e registo um gasto, cada um com um PDF
+    Então ficam em "Tech/Stock/2026" e em "Tech/Consumiveis/2026", sem alterações
+    E abrem-se a partir do movimento da entrada e do gasto
+
+  Cenário: FAT-04 — o que não é aceite
+    Quando escolho um ficheiro que não é um PDF nem uma imagem, ou um PDF com mais de 5 MB
+    Então a app recusa e explica porquê, e a compra pode ser guardada na mesma
+    E uma compra com 5 faturas não aceita outra
+
+  Cenário: FAT-05 — sem rede e com número provisório
+    Dada a "WO-TMP-7F3A", criada sem rede, com uma peça comprada
+    Quando junto a fatura
+    Então vejo "Espera pelo número definitivo."
+    Quando a WO passa a "WO-0043"
+    Então a fatura segue para a pasta "WO-0043"
+
+  Cenário: FAT-06 — anular a compra de uma peça
+    Dada uma fatura de duas peças e outra só da primeira
+    Quando anulo a compra da primeira
+    Então a fatura das duas fica com a segunda
+    E a outra vai para o lixo do Google Drive
+
+  Cenário: FAT-07 — eliminar um gasto
+    Dado um gasto com fatura
+    Quando o elimino e toco em "Desfazer"
+    Então a fatura continua lá
+    Quando o elimino e deixo passar o "Desfazer"
+    Então a fatura vai para o lixo do Google Drive
+
+  Cenário: FAT-08 — desistir do formulário
+    Quando junto uma fatura e saio sem guardar a compra
+    Então não fica nenhuma cópia no telemóvel nem no Google Drive
+```
+
 ## Funcionalidade: PDFs para o cliente
 
 ```gherkin

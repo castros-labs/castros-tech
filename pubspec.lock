@@ -93,20 +93,20 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/castros_contracts"
-      ref: ccc6255a91ab206b942d79585bf16e3dd03d6355
-      resolved-ref: ccc6255a91ab206b942d79585bf16e3dd03d6355
+      ref: "1f9a8a46797ed055b8c6e6a1d2af68b1b935846a"
+      resolved-ref: "1f9a8a46797ed055b8c6e6a1d2af68b1b935846a"
       url: "https://github.com/castros-labs/castros-hub.git"
     source: git
-    version: "0.23.0"
+    version: "0.24.0"
   castros_core:
     dependency: "direct main"
     description:
       path: "packages/castros_core"
-      ref: "core-v0.7.0"
-      resolved-ref: ccc6255a91ab206b942d79585bf16e3dd03d6355
+      ref: "core-v0.8.0"
+      resolved-ref: "1f9a8a46797ed055b8c6e6a1d2af68b1b935846a"
       url: "https://github.com/castros-labs/castros-hub.git"
     source: git
-    version: "0.7.0"
+    version: "0.8.0"
   characters:
     dependency: transitive
     description:
@@ -251,6 +251,30 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "7.0.1"
+  file_selector:
+    dependency: "direct main"
+    description:
+      name: file_selector
+      sha256: bd15e43e9268db636b53eeaca9f56324d1622af30e5c34d6e267649758c84d9a
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.1.0"
+  file_selector_android:
+    dependency: transitive
+    description:
+      name: file_selector_android
+      sha256: "944cc90a64dff8198abf280d96efb79ef1ebc634a4f8b7f23ed6e3b1c26faded"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.5.2+13"
+  file_selector_ios:
+    dependency: transitive
+    description:
+      name: file_selector_ios
+      sha256: "5b42ec0ef7626124b4624ea244341e9df780406793c204e89fa68a2e71af115c"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.5.3+7"
   file_selector_linux:
     dependency: transitive
     description:
@@ -275,6 +299,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.7.0"
+  file_selector_web:
+    dependency: transitive
+    description:
+      name: file_selector_web
+      sha256: "73181fbc5257776d8ecaa6a94ab3c8e920ad143b9132a6d984a9271dfc6928d3"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.9.5"
   file_selector_windows:
     dependency: transitive
     description:

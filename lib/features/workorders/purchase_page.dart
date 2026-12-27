@@ -8,12 +8,17 @@ import '../../app/strings.dart';
 import '../../app/widgets/date_field.dart';
 import '../../app/widgets/form_fields_view.dart';
 import '../../app/widgets/funding_field.dart';
+import '../../app/widgets/invoices.dart';
 import '../../app/widgets/section_title.dart';
 import '../../app/widgets/supplier_field.dart';
 import '../../app/widgets/supplier_warranty_fields.dart';
+import '../../application/files/invoices.dart';
 import '../../domain/parts/part_rules.dart';
 
-/// The purchase of one or more parts, new or to correct (RF-TECH-16, 18, 32).
+/// The purchase as it was filled in, with its invoices.
+typedef PurchaseAnswer = ({PurchaseDraft purchase, List<InvoiceDraft> invoices});
+
+/// The purchase of one or more parts, new or to correct (RF-TECH-16, 18, 19, 32).
 class PurchasePage extends ConsumerStatefulWidget {
   const PurchasePage(this.parts, {super.key});
 
@@ -44,6 +49,7 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
   late String? _funding = _isCorrection ? _first.fundingKey ?? FundingField.untoldKey : null;
   late final _orderRef = TextEditingController(text: _first.orderRef);
   late final _tracking = TextEditingController(text: _first.trackingNumber);
+  late final InvoiceDrafts _invoices;
   bool _isInHand = false;
 
   /// The fields of the warranty start again after another supplier is chosen.
@@ -51,7 +57,14 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
   bool _noneChosen = false;
 
   @override
+  void initState() {
+    super.initState();
+    _invoices = InvoiceDrafts(ref.read(invoicesProvider));
+  }
+
+  @override
   void dispose() {
+    _invoices.dispose();
     _orderRef.dispose();
     _tracking.dispose();
     super.dispose();
@@ -69,8 +82,8 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
   void _save() {
     final isValid = _form.currentState!.validate();
     setState(() => _noneChosen = _chosen.isEmpty);
-    if (!isValid || _noneChosen) return;
-    Navigator.pop<PurchaseDraft>(context, (
+    if (!isValid || _noneChosen || _invoices.isWorking) return;
+    final purchase = (
       supplierId: _supplierId,
       supplierName: _supplierName,
       warranty: _warranty,
@@ -89,7 +102,8 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
         for (final part in widget.parts)
           if (_chosen.contains(part.id)) part.id: _costs[part.id]!,
       },
-    ));
+    );
+    Navigator.pop<PurchaseAnswer>(context, (purchase: purchase, invoices: _invoices.take()));
   }
 
   @override
@@ -213,6 +227,7 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
                       ),
                     ),
                   ],
+                  if (!_isCorrection) ...[gap, InvoiceDraftsField(_invoices)],
                 ],
               ),
             ),

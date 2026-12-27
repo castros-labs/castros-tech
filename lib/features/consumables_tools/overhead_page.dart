@@ -13,9 +13,11 @@ import '../../app/widgets/date_field.dart';
 import '../../app/widgets/feedback.dart';
 import '../../app/widgets/form_fields_view.dart';
 import '../../app/widgets/funding_field.dart';
+import '../../app/widgets/invoices.dart';
 import '../../app/widgets/missing_page.dart';
 import '../../application/overhead/overhead_actions.dart';
 import '../../domain/bridge/bridge_rules.dart';
+import '../../domain/files/invoice_rules.dart';
 import '../../domain/overhead/overhead_rules.dart';
 import '../../domain/refusal.dart';
 
@@ -66,11 +68,20 @@ class _OverheadFormState extends ConsumerState<_OverheadForm> {
   late LisbonDate? _warrantyUntil = _before?.warrantyUntil;
   late String? _funding = _before == null ? null : _before.fundingKey ?? FundingField.untoldKey;
 
-  /// Something is being done on the server.
+  late final InvoiceDrafts _invoices;
+
+  /// Something is being stored.
   bool _isBusy = false;
 
   @override
+  void initState() {
+    super.initState();
+    _invoices = InvoiceDrafts(ref.read(invoicesProvider));
+  }
+
+  @override
   void dispose() {
+    _invoices.dispose();
     for (final controller in [_description, _quantity, _store, _notes]) {
       controller.dispose();
     }
@@ -110,26 +121,39 @@ class _OverheadFormState extends ConsumerState<_OverheadForm> {
   }
 
   Future<void> _save() async {
-    if (!_form.currentState!.validate()) return;
+    if (!_form.currentState!.validate() || _isBusy || _invoices.isWorking) return;
+    var isKept = true;
     if (_before == null) {
-      ref.read(overheadActionsProvider).record(_draft);
+      setState(() => _isBusy = true);
+      final id = ref.read(overheadActionsProvider).record(_draft);
+      isKept = await keepInvoices(ref, Purchase.expense(id, _spentOn), _invoices.take());
     } else if (!await _change((actions, now) => actions.correct(now, _draft))) {
       return;
     }
     if (!mounted) return;
-    showMessage(context, _before == null ? 'Gasto registado' : 'Gasto alterado');
+    showMessage(
+      context,
+      _before != null
+          ? 'Gasto alterado'
+          : isKept
+          ? 'Gasto registado'
+          : 'Gasto registado. ${TechStrings.invoiceNotStored}',
+    );
     context.pop();
   }
 
   Future<void> _delete() async {
     final event = ref.read(overheadEventsProvider(widget.initial!.id)).value?.find(_before!.bridgeEventId)?.value;
+    final purchase = Purchase.expense(widget.initial!.id, _before!.spentOn);
     final accepted = await confirm(
       context,
       title: 'Eliminar este gasto?',
       body: [
         'Deixa de contar no lucro do mês.',
-        if (BridgeRules.isOverheadTold(_before!) && event?.status != BridgeEventStatus.pending)
+        if (BridgeRules.isOverheadTold(_before) && event?.status != BridgeEventStatus.pending)
           'Se a Finance já confirmou a compra, recebe um estorno para confirmar.',
+        if (ref.read(invoicesOfProvider(purchase.owner)).value?.docs.isNotEmpty ?? false)
+          'A fatura vai para o lixo do Google Drive.',
         if (_kind == TechOverheadKind.tool) 'Se só já não tem a ferramenta, use antes "Já não a tenho".',
       ].join(' '),
       action: TechStrings.delete,
@@ -143,11 +167,20 @@ class _OverheadFormState extends ConsumerState<_OverheadForm> {
   /// It outlives the page, so it keeps nothing of it.
   void _offerUndo(String id) {
     final container = ProviderScope.containerOf(context, listen: false);
-    showUndo(context, 'Gasto eliminado', () {
-      final expense = container.read(overheadsProvider).value?.find(id);
-      if (expense?.value.deletedAt == null) return;
-      unawaited(container.read(overheadActionsProvider).restore((expense: expense!, events: null)));
-    });
+    showUndo(
+      context,
+      'Gasto eliminado',
+      () {
+        final expense = container.read(overheadsProvider).value?.find(id);
+        if (expense?.value.deletedAt == null) return;
+        unawaited(container.read(overheadActionsProvider).restore((expense: expense!, events: null)));
+      },
+      onExpired: () {
+        final expense = container.read(overheadsProvider).value?.find(id)?.value;
+        if (expense?.deletedAt == null) return;
+        container.read(invoicesProvider).removeAllOf(Purchase.expense(id, expense!.spentOn));
+      },
+    );
   }
 
   Future<void> _setGone() async {
@@ -273,6 +306,8 @@ class _OverheadFormState extends ConsumerState<_OverheadForm> {
               textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(labelText: 'Notas (opcional)', counterText: ''),
             ),
+            gap,
+            if (id == null) InvoiceDraftsField(_invoices) else InvoiceList(Purchase.expense(id, _before!.spentOn)),
             if (_before case TechOverheadExpense(kind: TechOverheadKind.tool, :final gone)) ...[
               const SizedBox(height: 24),
               if (gone == null)

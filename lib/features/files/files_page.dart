@@ -3,8 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
+import '../../application/files/invoices.dart';
 
-/// Photos and PDFs that are not in Google Drive yet (RF-HUB-16).
+/// Photos, PDFs and invoices that are not in Google Drive yet (RF-HUB-16).
 class FilesPage extends ConsumerWidget {
   const FilesPage({super.key});
 
@@ -12,10 +13,14 @@ class FilesPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => UploadsPage(
     title: 'Ficheiros por enviar',
     discardText: (upload) => upload.kind == UploadKind.trash
-        ? 'Já saiu da reparação, mas fica no Google Drive.'
+        ? 'Já não é preciso, mas fica no Google Drive.'
+        : Invoices.isOne(upload)
+        ? 'A fatura perde-se.'
         : upload.mimeType == 'application/pdf'
         ? 'Este PDF não fica guardado. Pode criá-lo outra vez na reparação.'
         : 'A fotografia perde-se.',
-    onDiscard: ref.read(orderFilesProvider).discard,
+    onDiscard: (upload) => Invoices.isOne(upload)
+        ? ref.read(invoicesProvider).discard(upload)
+        : ref.read(orderFilesProvider).discard(upload),
   );
 }
