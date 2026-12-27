@@ -381,9 +381,9 @@ class FirestoreWorkOrderRepository implements WorkOrderRepository {
   }
 
   @override
-  Future<void> delete(String id) async {
+  Future<List<DeletedFile>> delete(String id) async {
     final found = await _store.fromServer(_orders.where(FieldPath.documentId, isEqualTo: id));
-    if (found.docs.isEmpty) return;
+    if (found.docs.isEmpty) return const [];
     if (found.docs.single.data()['status'] != TechWorkOrderStatus.received.wire) {
       throw const RefusedException(Refusal.workOrderInProgress);
     }
@@ -401,10 +401,21 @@ class FirestoreWorkOrderRepository implements WorkOrderRepository {
     )) {
       throw const RefusedException(Refusal.hasStockParts);
     }
+    final photos = await _store.fromServer(_orders.doc(id).collection('photos'));
+    final documents = await _store.fromServer(_orders.doc(id).collection('documents'));
     _store.commit((batch) {
-      _store.deleteForGood(batch, [for (final part in parts.docs) part.reference, _orders.doc(id)]);
+      _store.deleteForGood(batch, [
+        for (final doc in [...parts.docs, ...photos.docs, ...documents.docs]) doc.reference,
+        _orders.doc(id),
+      ]);
       _store.audit(batch, _orders.doc(id), 'WO em Receção apagada');
-    });
+    }, wasApplied: () => _store.isGone(_orders.doc(id)));
+    return [
+      for (final doc in photos.docs)
+        (id: doc.id, isPhoto: true, file: _store.read(doc, TechPhoto.fromJson)?.value.file),
+      for (final doc in documents.docs)
+        (id: doc.id, isPhoto: false, file: _store.read(doc, TechDocument.fromJson)?.value.file),
+    ];
   }
 
   static Map<String, Object?> _checked(TechWorkOrder order) => TechWorkOrder.fromJson(order.toJson()).toJson();

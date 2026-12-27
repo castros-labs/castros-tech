@@ -35,6 +35,9 @@ abstract final class Routes {
   static String workOrder(String id) => '/reparacoes/ver/$id';
   static String editWorkOrder(String id) => '/reparacoes/editar/$id';
   static String quote(String id) => '/reparacoes/orcamento/$id';
+  static String afterIntake(String id) => '/reparacoes/rececao/$id';
+  static String photo(String orderId, String photoId) => '/reparacoes/fotografias/$orderId/$photoId';
+  static const files = '/ficheiros';
 
   static const suppliers = '/fornecedores';
   static const newSupplier = '/fornecedores/novo';
@@ -57,4 +60,5 @@ abstract final class Routes {
   static const pricing = '/definicoes/orcamentos';
   static const funding = '/definicoes/origens';
   static const alerts = '/definicoes/avisos';
+  static const documents = '/definicoes/documentos';
 }

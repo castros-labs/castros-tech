@@ -25,9 +25,13 @@ dependencies:
       path: packages/castros_core
       ref: core-v0.6.0
   cloud_firestore: 7.3.0 # same version as castros_core
+  crypto: 3.0.8 # same version as castros_core
   flutter_riverpod: 3.5.0
   go_router: 18.2.1
+  image_picker: 1.2.4
   material_ui: 1.14.0
+  pdf: 3.14.0
+  shared_preferences: 2.5.6 # same version as castros_core
 
 dev_dependencies:
   flutter_lints: ^6.0.0
@@ -35,3 +39,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # Only for the PDFs, which embed what they use (docs/04-domain/documents-pdf.md).
+  assets:
+    - assets/brand/castros-logo-black.svg
+    - assets/fonts/Inter-Regular.ttf
+    - assets/fonts/Inter-SemiBold.ttf
+    - assets/fonts/OFL.txt

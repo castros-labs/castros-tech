@@ -12,6 +12,7 @@ import '../features/consumables_tools/overheads_page.dart';
 import '../features/devices/device_form_page.dart';
 import '../features/devices/device_page.dart';
 import '../features/devices/unlock_code_page.dart';
+import '../features/files/files_page.dart';
 import '../features/home/customize_home_page.dart';
 import '../features/home/home_page.dart';
 import '../features/intake/intake_page.dart';
@@ -22,6 +23,7 @@ import '../features/profit/profit_page.dart';
 import '../features/quote/quote_page.dart';
 import '../features/referrals/referrals_page.dart';
 import '../features/settings/alerts_page.dart';
+import '../features/settings/documents_page.dart';
 import '../features/settings/funding_page.dart';
 import '../features/settings/pricing_page.dart';
 import '../features/settings/settings_page.dart';
@@ -30,6 +32,8 @@ import '../features/stock/stock_item_page.dart';
 import '../features/stock/stock_page.dart';
 import '../features/suppliers/supplier_page.dart';
 import '../features/suppliers/suppliers_page.dart';
+import '../features/workorders/after_intake_page.dart';
+import '../features/workorders/photo_page.dart';
 import '../features/workorders/work_order_form_page.dart';
 import '../features/workorders/work_order_page.dart';
 import 'routes.dart';
@@ -80,6 +84,12 @@ GoRouter buildRouter() => GoRouter(
       path: Routes.editWorkOrder(':id'),
       builder: (context, state) => WorkOrderFormPage(state.pathParameters['id']!),
     ),
+    GoRoute(path: Routes.afterIntake(':id'), builder: (context, state) => AfterIntakePage(state.pathParameters['id']!)),
+    GoRoute(
+      path: Routes.photo(':id', ':photo'),
+      builder: (context, state) => PhotoPage(state.pathParameters['id']!, state.pathParameters['photo']!),
+    ),
+    GoRoute(path: Routes.files, builder: (context, state) => const FilesPage()),
     GoRoute(path: Routes.quote(':id'), builder: (context, state) => QuotePage(state.pathParameters['id']!)),
     GoRoute(
       path: '${Routes.stock}/entrada',
@@ -117,6 +127,7 @@ GoRouter buildRouter() => GoRouter(
     GoRoute(path: Routes.pricing, builder: (context, state) => const PricingPage()),
     GoRoute(path: Routes.funding, builder: (context, state) => const FundingPage()),
     GoRoute(path: Routes.alerts, builder: (context, state) => const AlertsPage()),
+    GoRoute(path: Routes.documents, builder: (context, state) => const DocumentsPage()),
     GoRoute(path: Routes.settings, builder: (context, state) => const SettingsPage()),
     GoRoute(path: Routes.newClient, builder: (context, state) => const ClientFormPage()),
     GoRoute(path: Routes.client(':id'), builder: (context, state) => ClientPage(state.pathParameters['id']!)),

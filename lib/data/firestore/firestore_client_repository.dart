@@ -46,7 +46,7 @@ class FirestoreClientRepository implements ClientRepository {
     _store.commit((batch) {
       _store.deleteForGood(batch, [for (final device in devices.docs) device.reference, _clients.doc(id)]);
       _store.audit(batch, _clients.doc(id), 'Cliente sem WO apagado (equipamentos: ${devices.size})');
-    });
+    }, wasApplied: () => _store.isGone(_clients.doc(id)));
   }
 
   static Map<String, Object?> _checked(TechClient client) => TechClient.fromJson(client.toJson()).toJson();

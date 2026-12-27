@@ -20,7 +20,8 @@ class AppShell extends ConsumerWidget {
     ref
       ..listen(clientsProvider, (_, _) {})
       ..listen(devicesProvider, (_, _) {})
-      ..listen(numberingProvider, (_, _) {});
+      ..listen(numberingProvider, (_, _) {})
+      ..listen(releaseProvider, (_, _) {});
     return Scaffold(
       body: navigation,
       bottomNavigationBar: NavigationBar(

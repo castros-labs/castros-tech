@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:castros_contracts/castros_contracts.dart';
@@ -12,6 +13,8 @@ import '../application/clients/client_actions.dart';
 import '../application/clients/client_repository.dart';
 import '../application/devices/device_actions.dart';
 import '../application/devices/device_repository.dart';
+import '../application/files/file_repository.dart';
+import '../application/files/order_files.dart';
 import '../application/overhead/overhead_actions.dart';
 import '../application/overhead/overhead_repository.dart';
 import '../application/parts/closure_actions.dart';
@@ -31,6 +34,7 @@ import '../application/workorders/work_order_actions.dart';
 import '../application/workorders/work_order_repository.dart';
 import '../data/firestore/firestore_client_repository.dart';
 import '../data/firestore/firestore_device_repository.dart';
+import '../data/firestore/firestore_file_repository.dart';
 import '../data/firestore/firestore_overhead_repository.dart';
 import '../data/firestore/firestore_price_book_repository.dart';
 import '../data/firestore/firestore_settings_repository.dart';
@@ -38,10 +42,12 @@ import '../data/firestore/firestore_stock_repository.dart';
 import '../data/firestore/firestore_supplier_repository.dart';
 import '../data/firestore/firestore_work_order_repository.dart';
 import '../data/firestore/tech_store.dart';
+import '../data/pdf/pdf_renderer.dart';
 import '../domain/alerts/alert_rules.dart';
 import '../domain/home/home_card.dart';
 import '../domain/payments/funding_rules.dart';
 import '../domain/pricing/pricing.dart';
+import 'photo_picker.dart';
 import 'strings.dart';
 
 /// Composition root: the only place that knows which repositories are used.
@@ -71,6 +77,7 @@ final _stockRepositoryProvider = Provider<StockRepository>(
 final _overheadRepositoryProvider = Provider<OverheadRepository>(
   (ref) => FirestoreOverheadRepository(ref.watch(_storeProvider)),
 );
+final _fileRepositoryProvider = Provider<FileRepository>((ref) => FirestoreFileRepository(ref.watch(_storeProvider)));
 final _settingsRepositoryProvider = Provider<SettingsRepository>(
   (ref) => FirestoreSettingsRepository(ref.watch(_storeProvider)),
 );
@@ -119,6 +126,19 @@ final priceBookActionsProvider = Provider<PriceBookActions>(
   (ref) => PriceBookActions(ref.watch(_priceBookRepositoryProvider), today),
 );
 
+final orderFilesProvider = Provider<OrderFiles>(
+  (ref) => OrderFiles(
+    ref.watch(_fileRepositoryProvider),
+    ref.watch(_workOrderRepositoryProvider),
+    ref.watch(driveUploadsProvider),
+    const PdfRenderer(),
+    _now,
+    // The type only: a message can hold data.
+    onError: (error) => debugPrint('tech: files failed (${error.runtimeType})'),
+  ),
+);
+final photoPickerProvider = Provider<PhotoPicker>((ref) => PhotoPicker(ref.watch(sharedPreferencesProvider)));
+
 final clientsProvider = StreamProvider<DocList<TechClient>>(
   (ref) => _perSession(ref, _clientRepositoryProvider, (r) => r.watchClients()),
 );
@@ -156,6 +176,19 @@ final partsProvider = StreamProvider.autoDispose.family<DocList<TechPart>, Strin
   (ref, orderId) => _perSession(ref, _workOrderRepositoryProvider, (r) => r.watchParts(orderId)),
 );
 
+/// Photos and PDFs of one work order, while its page is open.
+final photosProvider = StreamProvider.autoDispose.family<DocList<TechPhoto>, String>(
+  (ref, orderId) => _perSession(ref, _fileRepositoryProvider, (r) => r.watchPhotos(orderId)),
+);
+final documentsProvider = StreamProvider.autoDispose.family<DocList<TechDocument>, String>(
+  (ref, orderId) => _perSession(ref, _fileRepositoryProvider, (r) => r.watchDocuments(orderId)),
+);
+
+/// The small copy of a photo that stays on this phone.
+final thumbProvider = FutureProvider.autoDispose.family<File?, String>(
+  (ref, photoId) => ref.watch(orderFilesProvider).thumb(photoId),
+);
+
 /// What castros-finance did with the payments and purchases of one work order, while its page is open.
 final bridgeEventsProvider = StreamProvider.autoDispose.family<DocList<BridgeEvent>, String>(
   (ref, orderId) => _perSession(ref, _workOrderRepositoryProvider, (r) => r.watchEvents(orderId)),
@@ -186,6 +219,39 @@ final numberingProvider = Provider<void>((ref) {
 final _settingsProvider = StreamProvider<TechSettings>(
   (ref) => _perSession(ref, _settingsRepositoryProvider, (r) => r.watchSettings()),
 );
+
+/// What the PDFs say about the owner. Null until something is filled in.
+final documentSettingsProvider = Provider<TechDocumentSettings?>(
+  (ref) => ref.watch(_settingsProvider).value?.documents,
+);
+final setDocumentsProvider = Provider<void Function(TechDocumentSettings documents)>(
+  (ref) => ref.watch(_settingsRepositoryProvider).setDocuments,
+);
+
+/// What the PDFs of a work order need besides it.
+final documentSourcesProvider = Provider.autoDispose.family<DocumentSources, String>(
+  (ref, deviceId) =>
+      (device: ref.watch(devicesProvider).value?.find(deviceId)?.value, settings: ref.watch(documentSettingsProvider)),
+);
+
+/// Sends what was waiting for the final number. Runs while something listens to it: the shell does.
+final releaseProvider = Provider<void>((ref) {
+  final orders = ref.watch(workOrdersProvider).value;
+  final uploads = ref.watch(uploadsProvider).value;
+  if (orders == null || uploads == null || uploads.every((upload) => upload.state != UploadState.blocked)) return;
+  final devices = ref.watch(devicesProvider).value;
+  final settings = ref.watch(_settingsProvider);
+  ref
+      .watch(orderFilesProvider)
+      .release(
+        orders,
+        uploads,
+        // A PDF without the owner's phone would stay like that.
+        devices == null || !settings.hasValue
+            ? null
+            : (order) => (device: devices.find(order.deviceId)?.value, settings: settings.value?.documents),
+      );
+});
 
 /// Rules of the quotes: the defaults until the owner changes something.
 final pricingProvider = Provider<TechPricing>((ref) => ref.watch(_settingsProvider).value?.pricing ?? Pricing.defaults);

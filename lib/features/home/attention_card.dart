@@ -26,6 +26,12 @@ class AttentionCard extends ConsumerWidget {
         .length;
     final scheme = Theme.of(context).colorScheme;
     final tiles = [
+      ...uploadNotices(
+        context,
+        ref,
+        words: (one: 'ficheiro', many: 'ficheiros', sent: 'enviado'),
+        openUploads: () => context.push(Routes.files),
+      ),
       for (final filter in BenchFilter.attention)
         if (values.where((order) => filter.has(order, today: today, days: days)).length case final count when count > 0)
           ListTile(

@@ -76,6 +76,12 @@ class _NumberingSection extends ConsumerWidget {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => context.push(Routes.alerts),
         ),
+        ListTile(
+          title: const Text('Documentos'),
+          subtitle: const Text('Contacto e condições dos PDFs para o cliente'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.push(Routes.documents),
+        ),
       ],
     );
   }

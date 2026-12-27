@@ -2,6 +2,8 @@ import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/castros_core.dart';
 
 import '../domain/alerts/alert_rules.dart';
+import '../domain/files/document_rules.dart';
+import '../domain/files/photo_rules.dart';
 import '../domain/payments/payment_rules.dart';
 import '../domain/profit/period.dart';
 import '../domain/refusal.dart';
@@ -270,6 +272,25 @@ abstract final class TechStrings {
     TechUnlockCodeType.pin: 'PIN',
     TechUnlockCodeType.password: 'Palavra-passe',
     TechUnlockCodeType.pattern: 'Padrão',
+  };
+
+  static const photoKinds = {
+    TechPhotoKind.intake: 'Entrada/Danos',
+    TechPhotoKind.during: 'Durante',
+    TechPhotoKind.output: 'Saída',
+    TechPhotoKind.supplierInvoice: 'Fatura do fornecedor',
+  };
+  static const photosFull = 'Cada reparação leva até ${PhotoRules.max} fotografias.';
+
+  static const documents = {
+    TechDocumentKind.intakeReceipt: 'Comprovativo de Receção',
+    TechDocumentKind.serviceSummary: 'Resumo de Reparação',
+  };
+  static String documentIssue(DocumentIssue issue) => switch (issue) {
+    DocumentIssue.notReady => 'Disponível quando a reparação estiver Pronta.',
+    DocumentIssue.cancelled => 'A reparação foi cancelada.',
+    DocumentIssue.needsPrice => 'Falta o valor final.',
+    DocumentIssue.needsResolution => 'Falta escrever a resolução.',
   };
 
   static const referralSources = {
