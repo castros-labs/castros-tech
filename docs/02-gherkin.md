@@ -972,6 +972,90 @@ Funcionalidade: Saber quanto ganhei em cada mês
     Então nem custos, nem margens, nem lucro aparecem nas mensagens ao cliente
 ```
 
+## Funcionalidade: Ecrã Hoje
+
+```gherkin
+# language: pt
+Funcionalidade: Saber o que tratar hoje
+  Como dono
+  Quero abrir a app e ver o que está pendente e como vai o mês
+  Para não ter de procurar na Bancada
+
+  Cenário: HOJ-01 — o que precisa de atenção
+    Dadas 2 WOs prontas, uma delas há 7 dias, e 1 entregue por pagar
+    Quando abro a app
+    Então a Atenção mostra "2 prontas por levantar", com "1 há 7 dias ou mais", e "1 entregue por pagar"
+    E tocar numa linha abre a Bancada só com essas WOs
+
+  Cenário: HOJ-02 — nada pendente
+    Dado que nenhuma WO precisa de atenção
+    Então a Atenção mostra "Nada pendente"
+
+  Cenário: HOJ-03 — valores escondidos
+    Quando abro a app
+    Então a faturação, o lucro, o valor por receber e o nome de quem mais recomendou aparecem como "•••"
+    E as contagens estão à vista
+    Quando toco no olho e depois saio da app
+    Então voltam a estar escondidos, também na lista de apps recentes
+
+  Cenário: HOJ-04 — comparação com o mês anterior
+    Dado que é dia 27 de dezembro
+    Então o mês compara-se com novembro até ao dia 27
+    E no último dia do mês compara-se com o mês anterior inteiro
+
+  Cenário: HOJ-05 — resumo da Bancada
+    Então cada estado mostra quantas WOs tem e há quantos dias está a mais antiga
+    E "Aguarda Reparação" está em destaque
+    E tocar num estado abre a Bancada só com esse estado
+
+  Cenário: HOJ-06 — personalizar
+    Quando escondo "Atalhos" e ponho "Recomendações" em primeiro
+    Então os meus outros telemóveis mostram a mesma ordem
+    E a Atenção continua no topo e não se pode esconder
+
+  Cenário: HOJ-07 — recomendações
+    Dados 6 clientes novos este mês, 3 deles recomendados
+    Então o cartão mostra "6" e "3 vieram recomendados"
+    E tocar abre o ranking e as origens dos clientes
+```
+
+## Funcionalidade: Avisos
+
+```gherkin
+# language: pt
+Funcionalidade: Ser avisado com a app fechada
+  Como dono
+  Quero uma notificação quando uma reparação espera por mim
+  Para não me esquecer dela
+
+  Cenário: AVI-01 — às 09:00, só com o número
+    Dada a "WO-0042" pronta há 7 dias
+    Então às 09:00 o telemóvel mostra "WO-0042 pronta há 7 dias"
+    E não mostra o cliente, o equipamento nem valores
+    E tocar abre a WO
+
+  Cenário: AVI-02 — repete até resolver
+    Dada uma WO entregue e por pagar
+    Então o aviso chega na manhã seguinte e depois de 7 em 7 dias
+    E quando fica paga desaparece do ecrã e não volta
+
+  Cenário: AVI-03 — um por reparação e por dia
+    Dada uma WO parada e com a encomenda atrasada no mesmo dia
+    Então recebo só o aviso mais urgente
+    E o Hoje mostra os dois assuntos
+
+  Cenário: AVI-04 — mudar os prazos
+    Quando mudo "pronta sem ser levantada" para 3 dias em Definições → Avisos
+    Então a Bancada, o Hoje e os avisos passam a usar 3 dias
+    E só aceita entre 1 e 90
+
+  Cenário: AVI-05 — reiniciar e terminar sessão
+    Quando o telemóvel reinicia
+    Então os avisos continuam marcados sem abrir a app
+    Quando termino sessão
+    Então não fica nenhum aviso marcado nem no ecrã
+```
+
 ## Funcionalidade: Site público
 
 ```gherkin

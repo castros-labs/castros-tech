@@ -54,7 +54,7 @@ flowchart LR
 - The automatic move is written to the status history ("Todas as peças rececionadas").
 - A dropped part does not hold the WO. An extra one does while the WO is in Aguarda Peças, but adding it never moves the WO back.
 - If two phones without a connection each receive one of the last two parts, neither sees the other. The WO stays in Aguarda Peças and its page offers "Passar a Aguarda Reparação".
-- **Late order (`partOrderLate`)**: `today > expectedOn`, or, without an expected date, 14 days after `orderedOn`. The WO keeps `openOrders` (what is on its way, by part), so the bench shows "encomenda atrasada" without reading the parts. The notification and `partLateDays` come with the Hoje screen.
+- **Late order (`partOrderLate`)**: `today > expectedOn`, or, without an expected date, `partLateDays` (14) after `orderedOn`. The WO keeps `openOrders` (what is on its way, by part), so the bench shows "encomenda atrasada" without reading the parts. Notification and days: [dashboards-alerts](dashboards-alerts.md#notifications).
 
 ## Buying
 

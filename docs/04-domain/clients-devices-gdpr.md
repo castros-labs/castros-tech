@@ -41,7 +41,7 @@ flowchart TD
   H -. "later: client remembers" .-> I["Ficha do cliente → Recomendado por → Alterar<br/>history kept · counts for the new referrer"]
 ```
 
-**Statistics** (vector `tech-referrals.json`): direct referrals only (no chains), per referrer: referred clients, their delivered WOs, revenue and profit; ties by revenue. "Boca a boca" share = (client + person) / clients with a known source.
+**Statistics** (vector `tech-referrals.json`): direct referrals only (no chains), per referrer: referred clients, their delivered WOs (also while one is back in warranty), revenue and profit; ties by revenue. A deleted referrer still counts, as "Cliente eliminado". The Hoje screen shows the new clients of the month (by the day their card was created), how many came by a client or another person, and the top referrer among the new clients of the year. "Boca a boca" share = (client + person) / clients with a known source.
 
 | Vector | Referred clients | Delivered WOs | Revenue | Profit |
 |---|---|---|---|---|

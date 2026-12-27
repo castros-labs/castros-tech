@@ -84,6 +84,14 @@ flowchart TB
 - `WorkOrderNumbering` watches the provisional WOs that the server already has and numbers them one at a time, oldest first, while the owner is signed in. It tries again on every change of the list and every 30 seconds ([flow](https://github.com/castros-labs/castros-hub/blob/main/docs/04-flows/seq-wo-numbering.md)).
 - The fields of a client, a device, a recommendation and an unlock code are in `app/widgets`, shared by their own pages and by the intake.
 
+## "Hoje" and notifications
+
+- `domain/alerts/AlertRules` (pure Dart) says when each subject starts and which reminders to schedule. `domain/workorders/BenchFilter` has the lists of the bench and of "Atenção", so a count and the list it opens never disagree. The reference results are in `tech-dates-alerts.json`.
+- `domain/home/MonthComparison` uses `Profit`, like the Lucro page. `domain/clients/ReferralStats` has the ranking and the sources (`tech-referrals.json`).
+- `LocalAlertScheduler`, the order of the cards and their frame come from `castros_core`, shared with castros-finance. The app only gives its kinds and channels.
+- `hideAmountsProvider` lives in memory and turns on again when the app is no longer in front, before Android takes the picture for the recent apps.
+- Nothing new is read: everything comes from the WOs, clients and purchases already on the phone, plus one document (`system/settings`).
+
 ## TechWriter
 
 Like the finance Ledger Writer, **one component builds every batch that touches money or counters**:
@@ -163,15 +171,18 @@ lib/
 └── features/
     ├── bench/ · intake/ · workorders/ · quote/ · price_book/ · clients/ · devices/ · suppliers/ · stock/ · consumables_tools/
     ├── scanner/ · pairing/ · checklist/ · documents/
-    └── dashboard/ · settings/ · onboarding/
+    └── home/ · referrals/ · profit/ · settings/ · onboarding/
 ```
 
 Boundary lint (`import_lint` in `analysis_options.yaml`, checked by `dart run tool/check_boundaries.dart`): no imports from any `finance` package or folder. Bridge events are built only from `contracts/bridge_event.dart`.
+
+`check_boundaries.dart` compares every pair of folders in `features/`, so a new feature needs no rule of its own.
 
 ## Permissions (Android)
 
 | Permission | Why | When requested |
 |---|---|---|
 | `CAMERA` | QR scanning, photos | First scan or photo |
-| `POST_NOTIFICATIONS` | Alerts | First alert configuration |
+| `POST_NOTIFICATIONS` | Alerts | Once, the first time there is something to remind; later in Definições → Avisos |
+| `RECEIVE_BOOT_COMPLETED` | Schedules the alerts again after a restart | — |
 | (none for storage) | Photos via `image_picker` and the app's own cache | — |
