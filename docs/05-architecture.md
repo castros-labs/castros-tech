@@ -73,6 +73,12 @@ flowchart TB
 - `domain/stock/StockRules` (pure Dart) has the average cost, and `Stock` collects the movements of one change, so a change with several parts of the same item adds up. `domain/parts/ClosureRules` decides what happens to the parts of a cancelled WO, its returns and its reopening. The reference results are in `tech-stock.json` and `tech-cancelled-parts.json`.
 - `StockWriter` puts the movements and the items in the **same batch** as the WO, its parts and its events. Movements are only created and their ids come from the part, so a batch sent twice is refused whole. The app then looks whether its movement is already on the server before saying that something failed.
 - The stock is read when a screen needs it, never by the bench.
+
+## Consumables, tools and profit
+
+- `domain/overhead/OverheadRules` (pure Dart) has the totals, the search and the register of tools. `OverheadActions` writes the purchase and its event in one batch, or in a server transaction when there is a reversal. The reference results are in `tech-overhead.json`.
+- `domain/profit/Profit` (pure Dart) works out a month or a year from the WOs and the purchases on the phone. **No totals are stored.** It uses the same cost of a WO as `PaymentRules`, so the two never disagree. The reference results are in `tech-profit.json`.
+- Both screens read the purchases only when they open, and then only what changed.
 - `workOrders/{wo}.openOrders.{partId}` is written one key at a time, like the payments: two phones that order different parts keep both.
 - The parts of a WO are read when its page opens. Without a connection, a change that needs parts that are not on the phone is refused.
 - `WorkOrderNumbering` watches the provisional WOs that the server already has and numbers them one at a time, oldest first, while the owner is signed in. It tries again on every change of the list and every 30 seconds ([flow](https://github.com/castros-labs/castros-hub/blob/main/docs/04-flows/seq-wo-numbering.md)).
@@ -84,16 +90,16 @@ Like the finance Ledger Writer, **one component builds every batch that touches 
 
 | Use case | Batch content |
 |---|---|
-| BuyPart / ReceivePart | `parts/{id}` (a purchase is written whole) · `workOrders/{wo}` costs, `openOrders.{id}` and status when the last part arrives · `priceBook` · (if delivered) `monthlyStats/{deliveredMonth}` · `bridge/main/events/part-{id}` |
+| BuyPart / ReceivePart | `parts/{id}` (a purchase is written whole) · `workOrders/{wo}` costs, `openOrders.{id}` and status when the last part arrives · `priceBook` · `bridge/main/events/part-{id}` |
 | ConsumeStock | `parts/{id}` (source stock, unit cost = avg) · `stockItems/{item}.quantityOnHand += −q` · `stockMovements/{part}-{n}` · WO costs. The same batch as the approval, when it comes from a quote |
 | BuyLot / AnnulLot | `stockItems/{item}` · `stockMovements/{id}` · `bridge/main/events/stk-{id}`. Annulling is a transaction, only with a connection |
 | ChangeStatus → closed, DecideParts | `workOrders/{wo}` (closure, `returnShipments.{n}`, costs) · `parts/{id}` · `stockItems` and `stockMovements` · `bridge/main/events/wo-{wo}-ret-{n}` |
 | ReceiveRefund | `workOrders/{wo}.returnShipments.{n}` · `bridge/main/events/wo-{wo}-rfd-{n}` |
 | RecordPayment | `workOrders/{wo}.payments.{id}` (only that key: another device may have added others) and its `payment` summary · `bridge/main/events/wo-{wo}-pay-{n}` |
-| ChangeStatus → delivered | `workOrders/{wo}` (status, deliveredOn, warranty, history) · `monthlyStats/{month}` increments · schedule items |
-| RecordConsumableOrTool | `overheadExpenses/{id}` · `monthlyStats/{month}.overheadCents` · `bridge/main/events/ovh-{id}` (never touches a WO) |
+| ChangeStatus → delivered | `workOrders/{wo}` (status, deliveredOn, warranty, history) · schedule items |
+| RecordConsumableOrTool | `overheadExpenses/{id}` · `bridge/main/events/ovh-{id}` (never touches a WO) |
 | IssueQuote / ApproveQuote | `workOrders/{wo}.quote` snapshot (client prices, labour, total) and `quoteInternal` · `priceBook` entries and observations · on approval: parts `planned` with `clientUnitCents` frozen · status change |
-| Edit/annul after a confirmed bridge event | Original movement updated · reversal event `-rev-k` (+ new event) · `audit/` entry. In a **transaction**, only with a connection |
+| Edit/annul after a confirmed bridge event | Original movement updated · reversal event `-rev-k` (+ new event) · `audit/` entry. In a **transaction**, only with a connection: without one it gives up within 10 s and nothing is written later. After a lost answer it is tried once more and counts once |
 | Final number | The counter · `workOrders/{wo}.woNumber` · the number shown by its events still `pending` |
 
 The rules of the bridge are in `domain/bridge` (which events a change writes) and `BridgeProducer` writes them. The status of the events of a WO is read only while its page is open. If it is `pending`, the event is overwritten; if `confirmed`/`dismissed`, it is reversed (RF-TECH-33). When the cache was behind, the rules refuse the whole batch and nothing changes.

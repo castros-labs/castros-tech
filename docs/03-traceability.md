@@ -51,18 +51,18 @@
 | US-TECH-09 | RF-TECH-21 | Consumo numa WO (peça com origem "stock") | TC-TECH-21 | U+I+G | STK-03…05, STK-09, STK-10 |
 | US-TECH-09 | RF-TECH-22 | Lista de stock com a quantidade, o custo médio, o valor em stock e um alerta de stock… | TC-TECH-22 | I+G | STK-06, STK-07 |
 | US-TECH-09 | RF-TECH-71 | Peças guardadas de WOs canceladas consumidas primeiro com custo 0 | TC-TECH-71 | U+V+G | CAN-06, `tech-stock.json` |
-| US-TECH-10 | RF-TECH-23 | Aba "Consumíveis & Ferramentas" | TC-TECH-23 | I | — |
-| US-TECH-10 | RF-TECH-67 | Gestão na aba | TC-TECH-67 | I | — |
+| US-TECH-10 | RF-TECH-23 | Aba "Consumíveis & Ferramentas" | TC-TECH-23 | U+I+V+G | GAS-01, GAS-02, `tech-overhead.json` |
+| US-TECH-10 | RF-TECH-67 | Gestão na aba | TC-TECH-67 | U+I+V+G | GAS-03…08, `tech-overhead.json` |
 | US-TECH-11 | RF-TECH-24 | Mão de obra 20,00 € por defeito; absorve o arredondamento e o ajuste; total escrito à mão… | TC-TECH-24 | U+V+G | ORC-11, `tech-pricing.json` |
 | US-TECH-12 | RF-TECH-25 | Pagamento | TC-TECH-25 | U+I+V+G | PAG-01…04, PAG-10, `tech-payments.json` |
 | US-TECH-12 | RF-TECH-26 | Estado do pagamento | TC-TECH-26 | U+V+G | PAG-02, `tech-pricing.json`, `tech-payments.json` |
 | US-TECH-12 | RF-TECH-27 | Reembolso (ex. | TC-TECH-27 | U+I+V+G | PAG-04, PAG-05, `tech-payments.json` |
 | US-TECH-13 | RF-TECH-28 | Lucro por WO (interno); numa WO cancelada, − prejuízo | TC-TECH-28 | U+V+G | PAG-11, ENC-11, `tech-part-orders.json`, `tech-pricing.json`, `tech-payments.json` |
-| US-TECH-13 | RF-TECH-29 | Lucro mensal e anual contado pela data de entrega | TC-TECH-29 | U+I+V | `tech-profit.json` |
-| US-TECH-13 | RF-TECH-30 | monthlyStats/{YYYY-MM} é mantido com increment() (inclui closedLossCents) | TC-TECH-30 | I | — |
-| US-TECH-14 | RF-TECH-31 | Gera eventos bridge/main/events com ID determinístico para | TC-TECH-31 | U+I+V+G | PAG-06, PAG-09, ENC-05…09, `tech-part-orders.json`, `tech-payments.json` |
+| US-TECH-13 | RF-TECH-29 | Lucro mensal e anual contado pela data de entrega | TC-TECH-29 | U+I+V+G | LUC-01…04, LUC-06, `tech-profit.json` |
+| US-TECH-13 | RF-TECH-30 | Totais do mês calculados na hora, sem ficarem guardados | TC-TECH-30 | U+I+V+G | LUC-02…04, `tech-profit.json` |
+| US-TECH-14 | RF-TECH-31 | Gera eventos bridge/main/events com ID determinístico para | TC-TECH-31 | U+I+V+G | PAG-06, PAG-09, ENC-05…09, GAS-01, GAS-02, `tech-part-orders.json`, `tech-payments.json`, `tech-overhead.json` |
 | US-TECH-14 | RF-TECH-32 | Origens de dinheiro (fundingSources) configuráveis nas definições da Tech (ex. | TC-TECH-32 | I+G | PAG-12 |
-| US-TECH-14 | RF-TECH-33 | Alterar ou anular um movimento cujo evento já foi confirmado gera um estorno (-rev-k)… | TC-TECH-33 | U+I+V+G | PAG-07, PAG-08, ENC-05, ENC-06, `tech-payments.json` |
+| US-TECH-14 | RF-TECH-33 | Alterar ou anular um movimento cujo evento já foi confirmado gera um estorno (-rev-k)… | TC-TECH-33 | U+I+V+G | PAG-07, PAG-08, ENC-05, ENC-06, GAS-03…05, `tech-payments.json`, `tech-overhead.json` |
 | US-TECH-15 | RF-TECH-34 | Tipos: Entrada/Danos, Durante, Saída, Fatura do fornecedor | TC-TECH-34 | W+I | — |
 | US-TECH-16 | RF-TECH-35 | PDF Comprovativo de Receção (opcional) | TC-TECH-35 | S | — |
 | US-TECH-17 | RF-TECH-36 | PDF Resumo de Reparação | TC-TECH-36 | S | — |
@@ -82,8 +82,8 @@
 | US-TECH-20 | RF-TECH-48 | Comparação pré/pós por código de teste | TC-TECH-48 | U+V+G | QR-11, `tech-comparison.json` |
 | US-TECH-21 | RF-TECH-49 | As checklists vêm do catálogo publicado (testes com a plataforma tech, perfis CONSOLE… | TC-TECH-49 | I | — |
 | US-TECH-21 | RF-TECH-50 | Cada passo é marcado Passou / Falhou / Não aplicável, com nota opcional | TC-TECH-50 | I | — |
-| US-TECH-22 | RF-TECH-51 | Indicadores: reparações por categoria e por mês; faturação vs | TC-TECH-51 | I+V | `tech-profit.json` |
-| US-TECH-22 | RF-TECH-52 | Fonte | TC-TECH-52 | I | — |
+| US-TECH-22 | RF-TECH-51 | Indicadores: reparações por categoria e por mês; faturação vs | TC-TECH-51 | I+V+G | LUC-01, LUC-05, `tech-profit.json` |
+| US-TECH-22 | RF-TECH-52 | Fonte: o que a app já tem no telemóvel | TC-TECH-52 | I+G | LUC-06 |
 | US-TECH-23 | RF-TECH-53 | WO parada | TC-TECH-53 | U+V+G | REP-10, `tech-dates-alerts.json` |
 | US-TECH-23 | RF-TECH-54 | Pronta por levantar há ≥ 7 dias (configurável) | TC-TECH-54 | U+V+G | REP-10, `tech-dates-alerts.json` |
 | US-TECH-23 | RF-TECH-55 | Entregue por pagar (estado do pagamento diferente de Pago) | TC-TECH-55 | U+I+V | `tech-dates-alerts.json` |

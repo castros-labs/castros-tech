@@ -3,7 +3,7 @@
 | # | Document | Language | Content |
 |---|---|---|---|
 | 01 | [Requirements](01-requirements.md) | PT | 33 user stories (`US-TECH`), 97 functional requirements (`RF-TECH`) |
-| 02 | [Gherkin](02-gherkin.md) | PT | Quote with margins, gifts and competitor comparison · parts of a cancelled WO · QR report import · unlock code · part orders · warranties and RMA · referrals · public site |
+| 02 | [Gherkin](02-gherkin.md) | PT | Quote with margins, gifts and competitor comparison · parts of a cancelled WO · QR report import · unlock code · part orders · warranties and RMA · referrals · consumables and tools · monthly profit · public site |
 | 03 | [Traceability](03-traceability.md) | PT | `US → RF → test case` |
 | 04 | [Domain rules](04-domain/) | EN | [WO lifecycle](04-domain/wo-lifecycle.md) · [Quote, margins, payments & profit](04-domain/pricing-payments-profit.md) · [Price book & reference shops](04-domain/price-references.md) · [Device unlock code](04-domain/device-passcode.md) · [Parts & stock](04-domain/parts-and-stock.md) · [Suppliers, orders & warranty claims](04-domain/suppliers-and-warranty-claims.md) · [Consumables & tools](04-domain/consumables-and-tools.md) · [Clients, devices & GDPR](04-domain/clients-devices-gdpr.md) · [Diagnostics](04-domain/diagnostics.md) · [Documents (PDF)](04-domain/documents-pdf.md) · [Dashboards & alerts](04-domain/dashboards-alerts.md) · [Public site](04-domain/public-site.md) |
 | 05 | [App architecture](05-architecture.md) | EN | Flutter components, Tech writer, QR, PDF, offline |
@@ -27,7 +27,8 @@
 | File | Rule |
 |---|---|
 | `tech-pricing.json` | Degressive margin, manual margins, gifts, whole-euro lines, 5 € totals with the competitor adjustment (target by degressive brackets on the shop's price, −5 € above the ceiling), typed totals, payment status, cancelled-WO losses |
-| `tech-profit.json` | Monthly P&L by delivery date, cancelled-WO losses, parts kept in inventory, warranty rework, consumables & tools, average profit per WO |
+| `tech-profit.json` | Monthly P&L by delivery date, cancelled-WO losses, parts kept in inventory, warranty rework, consumables & tools, average profit per WO, year |
+| `tech-overhead.json` | Consumables and tools: totals of a period, bridge events of a purchase, its corrections and reversals, register of tools |
 | `tech-stock.json` | Weighted average cost and consumption; units already expensed by a cancelled WO |
 | `tech-comparison.json` | Pre/post diagnostic comparison classes |
 | `tech-dates-alerts.json` | Repair warranty dates; stalled / ready / unpaid / deposit alerts; late part orders |

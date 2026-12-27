@@ -85,7 +85,7 @@ stateDiagram-v2
 | `→ inWarranty` | Only from `delivered` with `today ≤ repairWarranty.until` (otherwise explicit override). Asks **"É necessário o código de desbloqueio para verificar a anomalia?"** (shows the stored code right away, as text or as the drawn pattern, with "Ainda é este?", or asks for it; "Não" is recorded in the history) ([device-passcode.md](device-passcode.md#warranty-returns)). If a part is at fault, a supplier claim with the **mandatory anomaly video** is opened from the part ([suppliers-and-warranty-claims.md](suppliers-and-warranty-claims.md#claims-rma)). No charge by default. New parts and shipping are **warranty cost** in the re-delivery month. `warrantyReopenCount += 1` |
 | Delivery after warranty | `deliveredOn` (profit date) and the final price stay; `redeliveredOn = today` (editable). Asks **"Foi substituída alguma peça?"** (mandatory): "Não" keeps `repairWarranty.until`; "Sim" counts the same days again from `redeliveredOn` |
 | Deleting | Only in `received`, for a WO created by mistake, without money recorded (its payments are annulled first), with a connection and a confirmation. Audited without personal data; the number is not used again; the client and the device stay. Later than that, conclude it as cancelled. The client and the device of a WO are never swapped: delete it and create another |
-| Every transition | `statusHistory += {status, at, note?}` (≤ 50), `lastStatusChangeAt = now`, `publicTrackingPending` set ([public site](public-site.md#tracking), from S2), alerts rescheduled, `monthlyStats` updated on `delivered`, on `closed` (loss on `closedOn`), and on re-delivery after warranty |
+| Every transition | `statusHistory += {status, at, note?}` (≤ 50), `lastStatusChangeAt = now`, `publicTrackingPending` set ([public site](public-site.md#tracking), from S2), alerts rescheduled. The [profit of the month](pricing-payments-profit.md#profit) follows by itself: nothing is stored for it |
 | Offline | Everything works offline except assigning the final number (done at the next sync) |
 
 ## Activity — delivering a WO
@@ -94,7 +94,7 @@ stateDiagram-v2
 flowchart TD
   A([Owner taps 'Entregar']) --> B{final price set?}
   B -- no --> B1["Open quote window<br/>(parts with margin + labour)"] --> B
-  B -- yes --> C["Batch: status delivered · deliveredOn today<br/>repairWarranty.until = deliveredOn + days<br/>monthlyStats += revenue, parts cost, shipping, count<br/>statusHistory · alerts"]
+  B -- yes --> C["Batch: status delivered · deliveredOn today<br/>repairWarranty.until = deliveredOn + days<br/>statusHistory · alerts"]
   C --> D{payment.status = paid?}
   D -- no --> E["Offer 'Registar pagamento'<br/>method → fundingKey → bridge event"]
   E --> F

@@ -51,6 +51,25 @@ class TechStore extends DomainStore {
     }
   }
 
+  /// A change that the owner waits for: all that can go wrong has something to tell them.
+  Future<T> changeOnServer<T>(Future<T> Function(Transaction transaction) change) async {
+    try {
+      return await onServer(change);
+    } on FirebaseException catch (error) {
+      debugPrint('tech: change refused (${error.code})');
+      throw const RefusedException(Refusal.serverRefused);
+    }
+  }
+
+  @override
+  Future<T> onServer<T>(Future<T> Function(Transaction transaction) change) async {
+    try {
+      return await super.onServer(change);
+    } on NeedsConnection {
+      throw const RefusedException(Refusal.needsConnection);
+    }
+  }
+
   /// The contracts carry instants (`*At`) as text; Firestore keeps them as timestamps.
   static Map<String, Object?> withTimestamps(Map<String, Object?> json) => {
     for (final MapEntry(:key, :value) in json.entries)

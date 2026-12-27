@@ -5,6 +5,7 @@ enum Refusal {
   clientRecommendedOthers,
   deviceHasWorkOrders,
   needsConnection,
+  serverRefused,
   statusChange,
   workOrderChanged,
   stockChanged,
@@ -17,6 +18,7 @@ enum Refusal {
   supplierExists,
   stockUsed,
   hasStockParts,
+  expenseChanged,
 }
 
 final class RefusedException implements Exception {

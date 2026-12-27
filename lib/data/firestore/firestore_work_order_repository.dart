@@ -53,6 +53,7 @@ class FirestoreWorkOrderRepository implements WorkOrderRepository {
     'partsClientCents',
     'partsCostCents',
     'shippingCostCents',
+    'warrantyCost',
   };
 
   final TechStore _store;
@@ -229,19 +230,19 @@ class FirestoreWorkOrderRepository implements WorkOrderRepository {
     required TechPayment before,
     required TechPayment after,
     required List<BridgeWrite> events,
-  }) => _transaction((transaction) async {
+  }) => _store.changeOnServer((transaction) async {
     final document = _orders.doc(orderId);
     final order = _store.read(await transaction.get(document), TechWorkOrder.fromJson)?.value;
     // The answer to the last attempt was lost.
     if (order?.payments?[id] == after) return;
     if (order == null || order.payments?[id] != before) throw const RefusedException(Refusal.workOrderChanged);
     transaction.update(document, _paymentFields(id, PaymentRules.withPayment(order, id, after)));
-    _reverse(transaction, events);
+    _bridge.reverse(transaction, events);
   });
 
   @override
   Future<void> reversePurchase(Doc<TechWorkOrder> order, WorkOrderOutcome outcome, List<BridgeWrite> events) =>
-      _transaction((transaction) async {
+      _store.changeOnServer((transaction) async {
         final edit = outcome.parts.single;
         final document = _parts(order.id).doc(edit.id);
         final part = _store.read(await transaction.get(document), TechPart.fromJson)?.value;
@@ -254,11 +255,12 @@ class FirestoreWorkOrderRepository implements WorkOrderRepository {
             ..._openOrderFields(order.value, outcome.order),
             'partsCostCents': outcome.order.partsCostCents.cents,
             'shippingCostCents': outcome.order.shippingCostCents.cents,
+            'warrantyCost': outcome.order.warrantyCost?.toJson() ?? FieldValue.delete(),
             // Of a cancelled one: a part whose order never was has nothing to decide.
             'closure': ?outcome.order.closure?.toJson(),
             'updatedAt': FieldValue.serverTimestamp(),
           });
-        _reverse(transaction, events);
+        _bridge.reverse(transaction, events);
       });
 
   @override
@@ -268,7 +270,7 @@ class FirestoreWorkOrderRepository implements WorkOrderRepository {
     WorkOrderOutcome outcome,
     List<BridgeWrite> events, {
     required TechReturnShipment before,
-  }) => _transaction((transaction) async {
+  }) => _store.changeOnServer((transaction) async {
     final document = _orders.doc(order.id);
     final current = _store.read(await transaction.get(document), TechWorkOrder.fromJson)?.value;
     final after = outcome.order.returnShipments?[number];
@@ -290,23 +292,8 @@ class FirestoreWorkOrderRepository implements WorkOrderRepository {
         'updatedAt': FieldValue.serverTimestamp(),
       });
     }
-    _reverse(transaction, events);
+    _bridge.reverse(transaction, events);
   });
-
-  void _reverse(Transaction transaction, List<BridgeWrite> events) {
-    for (final event in events) {
-      _bridge.addToTransaction(transaction, event);
-      if (event.kind != BridgeWriteKind.reversal) continue;
-      transaction.set(
-        _store.newAuditEntry,
-        _store.auditEntry(
-          _bridge.document(event.event.eventId),
-          'Estorno de um movimento que a Finance já tratou',
-          action: 'bridgeReversal',
-        ),
-      );
-    }
-  }
 
   static Map<String, Object?> _paymentFields(String id, TechWorkOrder after) {
     final json = _checked(after);
@@ -327,7 +314,7 @@ class FirestoreWorkOrderRepository implements WorkOrderRepository {
       try {
         // Transactions cannot search, so the parts are looked up before.
         final parts = await _store.fromServer(_parts(id));
-        return await _transaction(
+        return await _store.onServer(
           (transaction) => _assign(transaction, id, [
             for (final part in parts.docs)
               if (part.data()['bridgeEventId'] case final String event) event,
@@ -379,7 +366,7 @@ class FirestoreWorkOrderRepository implements WorkOrderRepository {
   }
 
   @override
-  Future<void> setFirstNumber(int number) => _transaction((transaction) async {
+  Future<void> setFirstNumber(int number) => _store.changeOnServer((transaction) async {
     final counter = await transaction.get(_counter);
     if (counter.exists) throw const RefusedException(Refusal.numberingStarted);
     _moveCounter(transaction, counter, number);
@@ -418,18 +405,6 @@ class FirestoreWorkOrderRepository implements WorkOrderRepository {
       _store.deleteForGood(batch, [for (final part in parts.docs) part.reference, _orders.doc(id)]);
       _store.audit(batch, _orders.doc(id), 'WO em Receção apagada');
     });
-  }
-
-  /// Transactions only exist on the server.
-  Future<T> _transaction<T>(Future<T> Function(Transaction transaction) run) async {
-    try {
-      return await _store.db.runTransaction(run, timeout: DomainStore.serverTimeout);
-    } on FirebaseException catch (error) {
-      if (const {'unavailable', 'deadline-exceeded'}.contains(error.code)) {
-        throw const RefusedException(Refusal.needsConnection);
-      }
-      rethrow;
-    }
   }
 
   static Map<String, Object?> _checked(TechWorkOrder order) => TechWorkOrder.fromJson(order.toJson()).toJson();

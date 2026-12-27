@@ -1,3 +1,5 @@
+import 'package:castros_contracts/castros_contracts.dart';
+
 /// Paths of the app. Screens open each other by path, so no feature imports another.
 abstract final class Routes {
   static const home = bench;
@@ -33,6 +35,12 @@ abstract final class Routes {
   static String newLot({String? itemId}) =>
       Uri(path: '$stock/entrada', queryParameters: itemId == null ? null : {'artigo': itemId}).toString();
   static String stockItem(String id) => Uri(path: '$stock/ver', queryParameters: {'artigo': id}).toString();
+
+  static const overheads = '/gastos';
+  static String overheadsOf(YearMonth month) => '$overheads?mes=$month';
+  static String newOverhead({bool isTool = false}) => '$overheads/novo${isTool ? '?tipo=ferramenta' : ''}';
+  static String overhead(String id) => '$overheads/ver/$id';
+  static const profit = '/lucro';
 
   static const priceBook = '/precos';
   static String price(String id) => Uri(path: '$priceBook/ver', queryParameters: {'peca': id}).toString();

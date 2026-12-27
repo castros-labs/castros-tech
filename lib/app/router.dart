@@ -5,6 +5,8 @@ import '../features/clients/client_form_page.dart';
 import '../features/clients/client_page.dart';
 import '../features/clients/clients_page.dart';
 import '../features/clients/referral_page.dart';
+import '../features/consumables_tools/overhead_page.dart';
+import '../features/consumables_tools/overheads_page.dart';
 import '../features/devices/device_form_page.dart';
 import '../features/devices/device_page.dart';
 import '../features/devices/unlock_code_page.dart';
@@ -12,6 +14,7 @@ import '../features/intake/intake_page.dart';
 import '../features/more/more_page.dart';
 import '../features/price_book/price_book_page.dart';
 import '../features/price_book/price_page.dart';
+import '../features/profit/profit_page.dart';
 import '../features/quote/quote_page.dart';
 import '../features/settings/funding_page.dart';
 import '../features/settings/pricing_page.dart';
@@ -68,6 +71,19 @@ GoRouter buildRouter() => GoRouter(
     GoRoute(
       path: '${Routes.stock}/ver',
       builder: (context, state) => StockItemPage(state.uri.queryParameters['artigo'] ?? ''),
+    ),
+    GoRoute(path: Routes.profit, builder: (context, state) => const ProfitPage()),
+    GoRoute(
+      path: Routes.overheads,
+      builder: (context, state) => OverheadsPage(month: state.uri.queryParameters['mes']),
+    ),
+    GoRoute(
+      path: '${Routes.overheads}/novo',
+      builder: (context, state) => OverheadPage(isTool: state.uri.queryParameters['tipo'] == 'ferramenta'),
+    ),
+    GoRoute(
+      path: Routes.overhead(':id'),
+      builder: (context, state) => OverheadPage(id: state.pathParameters['id']),
     ),
     GoRoute(path: Routes.priceBook, builder: (context, state) => const PriceBookPage()),
     GoRoute(

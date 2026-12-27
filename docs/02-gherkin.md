@@ -876,6 +876,102 @@ Funcionalidade: Registar o que o cliente paga
     E uma origem já usada pode mudar de nome, mas não pode ser removida
 ```
 
+## Funcionalidade: Consumíveis e ferramentas
+
+```gherkin
+# language: pt
+Funcionalidade: Registar o que gasto fora das reparações
+  Como dono
+  Quero registar cola, estanho e ferramentas
+  Para o lucro do mês ser verdadeiro e saber que ferramentas tenho
+
+  Cenário: GAS-01 — registar um consumível
+    Quando registo "Fita dupla face", 2 unidades, total 2,94 €, comprada a 2026-03-15 na "Loja A", com "Numerário"
+    Então março de 2026 mostra 2,94 € em consumíveis
+    E a Finance recebe um aviso "Consumíveis · compra" de 2,94 €, sem a descrição
+    E nenhuma WO muda
+
+  Cenário: GAS-02 — já estava paga
+    Quando registo uma ferramenta de 25,00 € com "Já estava paga: não avisar"
+    Então conta no lucro do mês
+    E a Finance não recebe aviso
+
+  Cenário: GAS-03 — corrigir antes de a Finance confirmar
+    Dado um gasto de 5,00 € com o aviso por confirmar
+    Quando mudo o total para 6,50 €
+    Então o mesmo aviso passa a 6,50 €
+
+  Cenário: GAS-04 — corrigir ou apagar depois de confirmado
+    Dado um gasto de 5,00 € que a Finance já confirmou
+    Quando mudo o total para 6,50 €
+    Então a Finance recebe um estorno de 5,00 € e um aviso novo de 6,50 €
+    E sem rede a correção é recusada inteira
+
+  Cenário: GAS-05 — dois telemóveis
+    Dado que abri um gasto e, entretanto, outro telemóvel o corrigiu
+    Quando guardo a minha correção
+    Então a app diz que o gasto mudou e não grava nada
+
+  Cenário: GAS-06 — procurar
+    Dados gastos em vários meses
+    Quando procuro "estanho"
+    Então aparecem os de todos os meses, e os totais do mês ficam escondidos
+
+  Cenário: GAS-07 — garantia de uma ferramenta
+    Dada uma ferramenta com garantia até 2028-03-10
+    Então o registo mostra "Garantia até 10/03/2028"
+    E no dia 2028-03-11 mostra que a garantia acabou
+
+  Cenário: GAS-08 — já não a tenho
+    Quando marco uma ferramenta como "Avariada" em "Já não a tenho"
+    Então passa para "Já não tenho" no registo
+    E o gasto e o lucro do mês ficam iguais
+    E posso voltar atrás
+```
+
+## Funcionalidade: Lucro do mês
+
+```gherkin
+# language: pt
+Funcionalidade: Saber quanto ganhei em cada mês
+  Como dono
+  Quero ver o lucro por mês e por ano, com as contas à vista
+  Para saber se o hobby compensa
+
+  Cenário: LUC-01 — contas do mês
+    Dado o mês de março de 2026 de "tech-profit.json"
+    Então a faturação é 255,00 €, as peças 133,19 €, as canceladas 12,00 € e os consumíveis e ferramentas 2,94 €
+    E o lucro é 106,87 € e o lucro médio por reparação 40,60 €
+
+  Cenário: LUC-02 — conta no mês da entrega
+    Dada uma WO recebida em outubro e entregue em novembro, ainda por pagar
+    Então conta inteira em novembro
+    E se corrigir a data da entrega para outubro passa a contar em outubro
+
+  Cenário: LUC-03 — peça comprada em garantia
+    Dada uma WO entregue em novembro que voltou em garantia, com uma peça nova de 15,00 €
+    Então novembro não muda
+    E os 15,00 € contam em "Garantias" no mês em que a voltar a entregar
+
+  Cenário: LUC-04 — cancelada com peças por decidir
+    Dada uma WO cancelada com peças compradas e o destino por decidir
+    Então o mês da conclusão conta o custo todo e avisa que o valor pode mudar
+    E ao devolver as peças o prejuízo baixa no mesmo mês
+
+  Cenário: LUC-05 — do total às reparações
+    Quando toco numa reparação da lista
+    Então abre a WO
+    E "Ver consumíveis e ferramentas" abre os gastos desse mês
+
+  Cenário: LUC-06 — ano
+    Quando escolho "Ano"
+    Então vejo os mesmos totais e uma linha por cada mês com movimento
+    E tocar num mês abre-o
+
+  Cenário: LUC-07 — só para mim
+    Então nem custos, nem margens, nem lucro aparecem nas mensagens ao cliente
+```
+
 ## Funcionalidade: Site público
 
 ```gherkin

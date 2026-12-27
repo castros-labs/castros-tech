@@ -2,6 +2,7 @@ import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/castros_core.dart';
 
 import '../domain/payments/payment_rules.dart';
+import '../domain/profit/period.dart';
 import '../domain/refusal.dart';
 
 /// Texts used by more than one screen (docs/07-seed-data.md).
@@ -18,6 +19,7 @@ abstract final class TechStrings {
     Refusal.clientRecommendedOthers => 'Este cliente recomendou outros e não pode ser eliminado.',
     Refusal.deviceHasWorkOrders => 'Este equipamento tem reparações registadas e não pode ser eliminado.',
     Refusal.needsConnection => 'Sem ligação. Ligue-se à internet e tente novamente.',
+    Refusal.serverRefused => 'O servidor não aceitou a alteração. Nada foi gravado.',
     Refusal.statusChange => 'Esta mudança de estado já não é possível.',
     Refusal.workOrderChanged => 'A reparação foi alterada entretanto.',
     Refusal.stockChanged => 'O stock foi alterado entretanto. Veja e tente outra vez.',
@@ -30,6 +32,7 @@ abstract final class TechStrings {
     Refusal.supplierExists => 'Já existe um fornecedor com esse nome.',
     Refusal.stockUsed => 'Esta peça já saiu do stock para outra reparação.',
     Refusal.hasStockParts => 'Esta reparação tem peças do stock. Devolva-as primeiro ao stock.',
+    Refusal.expenseChanged => 'O gasto foi alterado entretanto. Veja e tente outra vez.',
     Refusal.hasPayments => 'Esta reparação tem dinheiro registado. Anule primeiro os movimentos.',
   };
 
@@ -40,6 +43,22 @@ abstract final class TechStrings {
   /// The rules refused it whole: another phone had already made this movement.
   static const stockRefused =
       'A alteração não foi gravada: o stock mudou entretanto. Abra a reparação e tente outra vez.';
+
+  static const overheads = 'Consumíveis e ferramentas';
+  static const overheadKinds = {TechOverheadKind.consumable: 'Consumível', TechOverheadKind.tool: 'Ferramenta'};
+  static const goneReasons = {
+    TechToolGoneReason.broken: 'Avariada',
+    TechToolGoneReason.sold: 'Vendida',
+    TechToolGoneReason.lost: 'Perdida',
+  };
+
+  /// "Março de 2026", or "2026".
+  static String period(Period period) {
+    final month = period.month;
+    if (month == null) return '${period.year}';
+    final text = PtFormat.month(YearMonth(period.year, month));
+    return '${text[0].toUpperCase()}${text.substring(1)}';
+  }
 
   /// "1 unidade", "12 unidades".
   static String units(int quantity) =>

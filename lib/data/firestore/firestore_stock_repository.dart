@@ -80,15 +80,7 @@ class FirestoreStockRepository implements StockRepository {
       if (write.kind == BridgeWriteKind.same) {
         _bridge.updateInTransaction(transaction, write);
       } else {
-        _bridge.addToTransaction(transaction, write);
-        transaction.set(
-          _store.newAuditEntry,
-          _store.auditEntry(
-            _bridge.document(write.event.eventId),
-            'Estorno de um movimento que a Finance já tratou',
-            action: 'bridgeReversal',
-          ),
-        );
+        _bridge.reverse(transaction, [write]);
       }
     }
   });
@@ -107,18 +99,14 @@ class FirestoreStockRepository implements StockRepository {
     Iterable<Doc<TechStockMovement>> Function(Iterable<Doc<TechStockMovement>> known) counted,
     Future<void> Function(Transaction transaction, TechStockItem item, TechStockItem after) write,
   ) async {
-    try {
-      await _store.onServer((transaction) async {
-        final item = _store.read(await transaction.get(_writer.items.doc(itemId)), TechStockItem.fromJson)?.value;
-        if (item == null) throw const RefusedException(Refusal.stockChanged);
-        final found = await _store.fromServer(_movementsOf(itemId));
-        final movements = [for (final doc in found.docs) ?_store.read(doc, TechStockMovement.fromJson)];
-        // One that this version cannot read would be left out of the totals.
-        if (movements.length != found.docs.length) throw const RefusedException(Refusal.stockChanged);
-        await write(transaction, item, StockRules.recalculated(item, counted(movements)));
-      });
-    } on NeedsConnection {
-      throw const RefusedException(Refusal.needsConnection);
-    }
+    await _store.changeOnServer((transaction) async {
+      final item = _store.read(await transaction.get(_writer.items.doc(itemId)), TechStockItem.fromJson)?.value;
+      if (item == null) throw const RefusedException(Refusal.stockChanged);
+      final found = await _store.fromServer(_movementsOf(itemId));
+      final movements = [for (final doc in found.docs) ?_store.read(doc, TechStockMovement.fromJson)];
+      // One that this version cannot read would be left out of the totals.
+      if (movements.length != found.docs.length) throw const RefusedException(Refusal.stockChanged);
+      await write(transaction, item, StockRules.recalculated(item, counted(movements)));
+    });
   }
 }

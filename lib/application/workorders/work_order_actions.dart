@@ -150,7 +150,7 @@ final class WorkOrderActions {
             after: movements.containsKey(id) ? restored.copyWith(stockMovementId: movements[id]) : restored,
           ),
     ];
-    bool isUntouched(Money Function(TechWorkOrder order) cost) => cost(current.value) == cost(after);
+    bool isUntouched(Object? Function(TechWorkOrder order) cost) => cost(current.value) == cost(after);
     final restored = current.value.copyWith(
       status: before.status,
       statusHistory: before.statusHistory,
@@ -167,6 +167,7 @@ final class WorkOrderActions {
       shippingCostCents: isUntouched((order) => order.shippingCostCents)
           ? before.shippingCostCents
           : current.value.shippingCostCents,
+      warrantyCost: isUntouched((order) => order.warrantyCost) ? before.warrantyCost : current.value.warrantyCost,
       shippingClientCents: before.shippingClientCents,
       finalPriceCents: before.finalPriceCents,
       laborCents: before.laborCents,

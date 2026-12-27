@@ -22,6 +22,12 @@ class BridgeProducer {
     (a, b) => a.id.compareTo(b.id),
   );
 
+  Stream<DocList<BridgeEvent>> watchExpense(String expenseId) => _store.watch(
+    _events.where('reference.expenseId', isEqualTo: expenseId),
+    BridgeEvent.fromJson,
+    (a, b) => a.id.compareTo(b.id),
+  );
+
   /// Null when it does not exist or breaks its contract.
   BridgeEvent? read(DocumentSnapshot<Map<String, dynamic>> snapshot) =>
       _store.read(snapshot, BridgeEvent.fromJson)?.value;
@@ -39,6 +45,22 @@ class BridgeProducer {
 
   void addToTransaction(Transaction transaction, BridgeWrite write) =>
       transaction.set(document(write.event.eventId), _new(write.event));
+
+  /// Events that castros-finance already dealt with: each reversal is audited, and never says of what.
+  void reverse(Transaction transaction, Iterable<BridgeWrite> writes) {
+    for (final write in writes) {
+      addToTransaction(transaction, write);
+      if (write.kind != BridgeWriteKind.reversal) continue;
+      transaction.set(
+        _store.newAuditEntry,
+        _store.auditEntry(
+          document(write.event.eventId),
+          'Estorno de um movimento que a Finance já tratou',
+          action: 'bridgeReversal',
+        ),
+      );
+    }
+  }
 
   void updateInTransaction(Transaction transaction, BridgeWrite write) =>
       transaction.update(document(write.event.eventId), _changed(write.event));

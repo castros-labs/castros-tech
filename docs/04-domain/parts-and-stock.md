@@ -25,7 +25,7 @@
 | `fundingKey` | Where the money came from (bridge event `part-{partId}`, `out`). Empty when it was already paid: no event. Not used for `stock` parts (already paid when the lot came in) |
 | `invoice` | `DriveFileRef` (photo or PDF in `Tech/WO/{woNumber}/`) |
 
-Every change writes the WO's `partsCostCents` and `shippingCostCents` again, as the sum of its parts. Two phones without a connection can leave them behind, so whoever shows the profit adds up the parts. When `monthlyStats` exists, a WO already delivered updates its delivery month too.
+Every change writes the WO's `partsCostCents` and `shippingCostCents` again, as the sum of its parts. Two phones without a connection can leave them behind, so the page of the WO adds up the parts. The [profit of the month](pricing-payments-profit.md#profit) uses the stored costs, which the next change of any part puts right. The share bought during a return in warranty (`isWarrantyWork`) is also written apart, in `warrantyCost`.
 
 ### What a repair costs
 

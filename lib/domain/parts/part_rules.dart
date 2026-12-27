@@ -101,7 +101,12 @@ abstract final class PartRules {
   /// is at least the one of the quote; the others always add theirs. Cancelled, only what was bought or
   /// was already here counts. What comes from the stock costs its average, or 0 when a cancelled work
   /// order already booked it (`costs` of `tech-cancelled-parts.json`).
-  static ({Money parts, Money shipping}) costs(TechWorkOrder order, Iterable<TechPart> parts) {
+  ///
+  /// `warranty` is the part of them that came after the first delivery.
+  static ({Money parts, Money shipping, TechWarrantyCost? warranty}) costs(
+    TechWorkOrder order,
+    Iterable<TechPart> parts,
+  ) {
     final isClosed = order.status == WoStatus.closed;
     final all = [
       ...parts.where(
@@ -119,9 +124,12 @@ abstract final class PartRules {
       final estimate = approved?.input.shippingCostCents ?? Money.zero;
       if (estimate > shipping) shipping = estimate;
     }
+    final rework = [...all.where((part) => part.isWarrantyWork ?? false)];
+    final warranty = TechWarrantyCost(partsCents: Money.sum(rework.map(cost)), shippingCents: shippingOf(rework));
     return (
       parts: Money.sum(all.map(cost)),
       shipping: shipping + shippingOf(all.where((part) => isDropped(part) || isExtra(part))),
+      warranty: (warranty.partsCents + warranty.shippingCents).isZero ? null : warranty,
     );
   }
 
@@ -130,8 +138,8 @@ abstract final class PartRules {
   /// [order] with the costs of its parts. The ones kept in it can be behind, when two phones bought
   /// something without a connection.
   static TechWorkOrder withCosts(TechWorkOrder order, Iterable<TechPart> parts) {
-    final (parts: cost, :shipping) = costs(order, parts);
-    return order.copyWith(partsCostCents: cost, shippingCostCents: shipping);
+    final (parts: cost, :shipping, :warranty) = costs(order, parts);
+    return order.copyWith(partsCostCents: cost, shippingCostCents: shipping, warrantyCost: warranty);
   }
 
   /// [parts] with [edits] made.
