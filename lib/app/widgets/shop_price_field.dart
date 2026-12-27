@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/price_book/price_book_rules.dart';
-import '../providers.dart';
 
 /// Price of the service in a shop. Always optional. A new price, or an old one confirmed, is of today.
 class ShopPriceField extends StatefulWidget {

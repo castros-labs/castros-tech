@@ -70,6 +70,9 @@ abstract final class PaymentRules {
   /// The client already has the device and still owes (RF-TECH-55).
   static bool isOverdue(TechWorkOrder order) => order.status != TechWorkOrderStatus.ready && receivable(order) != null;
 
+  /// Cancelled, and the client did not get the money back yet.
+  static bool owesDeposit(TechWorkOrder order) => summary(order).status == TechPaymentStatus.depositToRefund;
+
   /// Internal (RF-TECH-28). Null while there is no final price. Cancelled, it is the loss; null when that
   /// was before the destination of the parts was asked.
   static Money? profit(TechWorkOrder order) {

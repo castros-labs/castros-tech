@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'providers.dart';
 
-/// Bottom navigation (docs/06-screens.md). "Hoje" joins it with its slice.
+/// Bottom navigation (docs/06-screens.md).
 class AppShell extends ConsumerWidget {
   const AppShell(this.navigation, {super.key});
 
@@ -16,8 +16,7 @@ class AppShell extends ConsumerWidget {
     ref.listen(writeErrorsProvider, (_, error) {
       if (error.value case final message?) showMessage(context, message);
     });
-    // The bench is the first screen; clients and devices also have to be on the phone before they are
-    // needed without a connection.
+    // Clients and devices have to be on the phone before they are needed without a connection.
     ref
       ..listen(clientsProvider, (_, _) {})
       ..listen(devicesProvider, (_, _) {})
@@ -28,6 +27,7 @@ class AppShell extends ConsumerWidget {
         selectedIndex: navigation.currentIndex,
         onDestinationSelected: (index) => navigation.goBranch(index, initialLocation: index == navigation.currentIndex),
         destinations: const [
+          NavigationDestination(icon: Icon(Icons.today_outlined), selectedIcon: Icon(Icons.today), label: 'Hoje'),
           NavigationDestination(icon: Icon(Icons.build_outlined), selectedIcon: Icon(Icons.build), label: 'Bancada'),
           NavigationDestination(icon: Icon(Icons.people_outline), selectedIcon: Icon(Icons.people), label: 'Clientes'),
           NavigationDestination(

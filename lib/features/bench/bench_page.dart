@@ -9,16 +9,19 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../app/routes.dart';
 import '../../app/strings.dart';
+import '../../app/widgets/bench_filter_icon.dart';
 import '../../app/widgets/device_icon.dart';
 import '../../app/widgets/work_order_tiles.dart';
-import '../../domain/parts/closure_rules.dart';
-import '../../domain/parts/part_rules.dart';
 import '../../domain/payments/payment_rules.dart';
+import '../../domain/workorders/bench_filter.dart';
 import '../../domain/workorders/work_order_rules.dart';
 
-/// The workbench: work orders by state (RF-TECH-11).
+/// The workbench: work orders by state (RF-TECH-11). "Hoje" opens it with a [filter] or a [status].
 class BenchPage extends ConsumerStatefulWidget {
-  const BenchPage({super.key});
+  const BenchPage({super.key, this.filter, this.status});
+
+  final BenchFilter? filter;
+  final WoStatus? status;
 
   @override
   ConsumerState<BenchPage> createState() => _BenchPageState();
@@ -26,47 +29,15 @@ class BenchPage extends ConsumerStatefulWidget {
 
 enum _View { open, delivered, closed }
 
-/// Whatever the tab: also those of a repair already finished.
-enum _Only {
-  receivable('Por receber', Icons.payments_outlined),
-  late('Encomendas atrasadas', Icons.local_shipping_outlined),
-  undecided('Peças por decidir', Icons.inventory_2_outlined),
-  refunds('Reembolsos por receber', Icons.assignment_return_outlined);
-
-  const _Only(this.label, this.icon);
-
-  final String label;
-  final IconData icon;
-
-  /// RF-TECH-51, 85, 13 and 70.
-  bool has(TechWorkOrder order) => switch (this) {
-    receivable => PaymentRules.receivable(order) != null,
-    late => PartRules.hasLateOrder(order, today()),
-    undecided => order.status == WoStatus.closed && ClosureRules.needsDecision(order),
-    refunds => ClosureRules.awaitsRefund(order),
-  };
-}
-
 class _BenchPageState extends ConsumerState<BenchPage> {
-  /// What waits for the owner comes first; the rest follows the life of a repair.
-  static const _openStates = [
-    WoStatus.awaitingRepair,
-    WoStatus.received,
-    WoStatus.diagnosing,
-    WoStatus.awaitingApproval,
-    WoStatus.awaitingParts,
-    WoStatus.repairing,
-    WoStatus.inWarranty,
-    WoStatus.ready,
-  ];
-
   final _query = TextEditingController();
   _View _view = _View.open;
   DeviceCategory? _category;
 
-  final _only = <_Only>{};
+  late final _only = {?widget.filter};
+  late WoStatus? _status = widget.status;
 
-  bool get _isEverywhere => _only.isNotEmpty || _query.text.trim().isNotEmpty;
+  bool get _isEverywhere => _only.isNotEmpty || _status != null || _query.text.trim().isNotEmpty;
 
   @override
   void dispose() {
@@ -80,11 +51,13 @@ class _BenchPageState extends ConsumerState<BenchPage> {
   }
 
   /// A search looks everywhere, also in what is finished.
-  List<WoStatus> get _states => [
-    if (_isEverywhere || _view == _View.open) ..._openStates,
-    if (_isEverywhere || _view == _View.delivered) WoStatus.delivered,
-    if (_isEverywhere || _view == _View.closed) WoStatus.closed,
-  ];
+  List<WoStatus> get _states => _status != null
+      ? [_status!]
+      : [
+          if (_isEverywhere || _view == _View.open) ...WorkOrderRules.benchOrder,
+          if (_isEverywhere || _view == _View.delivered) WoStatus.delivered,
+          if (_isEverywhere || _view == _View.closed) WoStatus.closed,
+        ];
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -99,11 +72,13 @@ class _BenchPageState extends ConsumerState<BenchPage> {
       builder: (context, orders) {
         if (orders.docs.isEmpty && orders.invalid == 0) return const _Empty();
         final clients = ref.watch(clientsProvider).value;
+        final today = ref.watch(todayProvider);
+        final days = ref.watch(alertDaysProvider);
         String? clientName(TechWorkOrder order) => clients?.find(order.clientId)?.value.name;
         final found = [
           ...orders.docs.where(
             (order) =>
-                _only.every((only) => only.has(order.value)) &&
+                _only.every((only) => only.has(order.value, today: today, days: days)) &&
                 (_category == null || order.value.deviceSnapshot.category == _category) &&
                 WorkOrderRules.matches(order.value, _query.text, clientName: clientName(order.value)),
           ),
@@ -144,6 +119,18 @@ class _BenchPageState extends ConsumerState<BenchPage> {
                   ),
                 ),
               ),
+            if (_status case final status?)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: InputChip(
+                    label: Text(TechStrings.statuses[status]!),
+                    onDeleted: () => setState(() => _status = null),
+                    deleteButtonTooltipMessage: 'Todos os estados',
+                  ),
+                ),
+              ),
             if (_category case final category?)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -157,19 +144,19 @@ class _BenchPageState extends ConsumerState<BenchPage> {
                   ),
                 ),
               ),
-            for (final only in _Only.values)
+            for (final only in BenchFilter.values)
               if (_only.contains(only))
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: InputChip(
-                      avatar: Icon(only.icon),
+                      avatar: Icon(benchFilterIcon(only)),
                       label: Text(
-                        only == _Only.receivable
-                            ? '${only.label}: '
+                        only == BenchFilter.receivable
+                            ? '${TechStrings.benchFilters[only]}: '
                                   '${PtFormat.money(Money.sum(found.map((order) => PaymentRules.receivable(order.value)!)))}'
-                            : only.label,
+                            : TechStrings.benchFilters[only]!,
                       ),
                       onDeleted: () => setState(() => _only.remove(only)),
                       deleteButtonTooltipMessage: 'Todas as reparações',
@@ -198,11 +185,11 @@ class _BenchPageState extends ConsumerState<BenchPage> {
     tooltip: 'Filtrar',
     onSelected: (category) => setState(() => _category = category == _category ? null : category),
     itemBuilder: (context) => [
-      for (final only in _Only.values)
+      for (final only in BenchFilter.values)
         CheckedPopupMenuItem(
           onTap: () => setState(() => _only.contains(only) ? _only.remove(only) : _only.add(only)),
           checked: _only.contains(only),
-          child: Text(only.label),
+          child: Text(TechStrings.benchFilters[only]!),
         ),
       const PopupMenuDivider(),
       for (final MapEntry(key: category, value: label) in TechStrings.categories.entries)

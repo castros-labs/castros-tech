@@ -3,8 +3,9 @@ import 'dart:math';
 
 import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/castros_core.dart';
+import 'package:castros_core/notifications.dart';
 import 'package:castros_core/store.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../application/clients/client_actions.dart';
@@ -37,6 +38,8 @@ import '../data/firestore/firestore_stock_repository.dart';
 import '../data/firestore/firestore_supplier_repository.dart';
 import '../data/firestore/firestore_work_order_repository.dart';
 import '../data/firestore/tech_store.dart';
+import '../domain/alerts/alert_rules.dart';
+import '../domain/home/home_card.dart';
 import '../domain/payments/funding_rules.dart';
 import '../domain/pricing/pricing.dart';
 import 'strings.dart';
@@ -72,11 +75,10 @@ final _settingsRepositoryProvider = Provider<SettingsRepository>(
   (ref) => FirestoreSettingsRepository(ref.watch(_storeProvider)),
 );
 
-/// The device's calendar date. The phone is assumed to be in Portugal.
-LisbonDate today() {
-  final now = DateTime.now();
-  return LisbonDate(now.year, now.month, now.day);
-}
+final homeRepositoryProvider = Provider<HomeRepository>((ref) {
+  final store = ref.watch(_storeProvider);
+  return FirestoreHomeRepository(store, commit: store.commit);
+});
 
 DateTime _now() => DateTime.now().toUtc();
 
@@ -202,6 +204,97 @@ final fundingProvider = Provider<Funding>((ref) {
 final setFundingProvider = Provider<void Function(Funding funding)>(
   (ref) => ref.watch(_settingsRepositoryProvider).setFunding,
 );
+
+/// From how many days on something waits for too long: the defaults until the owner changes them.
+final alertDaysProvider = Provider<TechAlerts>(
+  (ref) => ref.watch(_settingsProvider).value?.alerts ?? AlertRules.defaults,
+);
+final setAlertDaysProvider = Provider<void Function(TechAlerts days)>(
+  (ref) => ref.watch(_settingsRepositoryProvider).setAlerts,
+);
+
+final alertSchedulerProvider = Provider<AlertScheduler<AlertKind>>(
+  (ref) => LocalAlertScheduler(
+    app: 'tech',
+    clearsResolved: true,
+    channels: const {
+      AlertKind.partOrderLate: (
+        id: 'late',
+        name: 'Encomendas atrasadas',
+        description: 'Peças que já deviam ter chegado',
+        icon: 'ic_stat_shipping',
+      ),
+      AlertKind.woStalled: (
+        id: 'stalled',
+        name: 'Reparações paradas',
+        description: 'Há muitos dias no mesmo estado',
+        icon: 'ic_stat_build',
+      ),
+      AlertKind.woReadyNotPicked: (
+        id: 'ready',
+        name: 'Prontas por levantar',
+        description: 'Reparações prontas há vários dias',
+        icon: 'ic_stat_build',
+      ),
+      AlertKind.woDeliveredUnpaid: (
+        id: 'unpaid',
+        name: 'Entregues por pagar',
+        description: 'Reparações entregues com valor em falta',
+        icon: 'ic_stat_payment',
+      ),
+      AlertKind.woClosedDepositToRefund: (
+        id: 'deposit',
+        name: 'Sinais por devolver',
+        description: 'Reparações canceladas com sinal pago',
+        icon: 'ic_stat_payment',
+      ),
+    },
+  ),
+);
+
+/// Every notification that should be scheduled on this phone. Null while the work orders load.
+final alertsProvider = Provider<List<Alert<AlertKind>>?>((ref) {
+  final orders = ref.watch(workOrdersProvider).value;
+  if (orders == null) return null;
+  return AlertRules.reminders(
+    orders.docs,
+    today: ref.watch(todayProvider),
+    days: ref.watch(alertDaysProvider),
+    titleOf: TechStrings.alert,
+  );
+});
+
+final homeSettingsProvider = StreamProvider<HomeSettings>(
+  (ref) => _perSession(ref, homeRepositoryProvider, (r) => r.watch()),
+);
+final homeLayoutProvider = Provider<List<HomeSlot<HomeCard>>>(
+  (ref) => HomeLayout.resolve(HomeCard.values, ref.watch(homeSettingsProvider).value?.layout),
+);
+final lastSyncProvider = Provider<LastSync>(
+  (ref) => watchLastSync(
+    ref,
+    key: 'tech.lastSync',
+    synced: ref.watch(homeSettingsProvider.select((settings) => settings.value?.fromServer ?? false)),
+  ),
+);
+
+/// The eye of "Hoje". A client can be in front of the phone, so the amounts are hidden whenever the app
+/// opens or comes back.
+final hideAmountsProvider = NotifierProvider<HideAmounts, bool>(HideAmounts.new);
+
+class HideAmounts extends Notifier<bool> {
+  @override
+  bool build() {
+    ref.watch(ownerSessionProvider.select((session) => session.isActive));
+    // Before Android takes the picture for the list of recent apps.
+    final lifecycle = AppLifecycleListener(onInactive: () => state = true);
+    ref.onDispose(lifecycle.dispose);
+    return true;
+  }
+
+  void toggle() => state = !state;
+}
+
 final writeErrorsProvider = StreamProvider<String>(
   (ref) => ref
       .watch(_storeProvider)

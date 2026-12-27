@@ -119,10 +119,10 @@ class _PartTile extends ConsumerWidget {
   }
 
   /// "Prevista para 05/12/2026". A late one is bold, not only coloured.
-  TextSpan? _arrival(BuildContext context) {
+  TextSpan? _arrival(BuildContext context, WidgetRef ref) {
     final open = order.value.openOrders?[part.id];
     if (part.value.state != TechPartState.ordered || open == null) return null;
-    final isLate = PartRules.isLate(open, today());
+    final isLate = !today().isBefore(PartRules.lateFrom(open, ref.watch(alertDaysProvider).partLateDays));
     final expectedOn = open.expectedOn;
     if (expectedOn == null && !isLate) return null;
     final when = expectedOn == null
@@ -170,7 +170,7 @@ class _PartTile extends ConsumerWidget {
             TextSpan(
               children: [
                 TextSpan(text: _state),
-                ?_arrival(context),
+                ?_arrival(context, ref),
                 for (final note in notes) TextSpan(text: '\n$note'),
               ],
             ),

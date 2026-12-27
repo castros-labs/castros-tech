@@ -156,7 +156,7 @@ class _ClientPickerState extends State<_ClientPicker> {
 
 /// "Pessoa X (não é cliente)", "Cliente A", "Site"…
 String referralText(TechReferralAnswer answer, DocList<TechClient> clients) => switch (answer.source) {
-  TechReferralSource.client => clients.find(answer.referredByClientId)?.value.name ?? 'Cliente eliminado',
+  TechReferralSource.client => clients.find(answer.referredByClientId)?.value.name ?? TechStrings.deletedClient,
   TechReferralSource.person => '${answer.referredByName} (não é cliente)',
   TechReferralSource.other => answer.note ?? TechStrings.referralSources[answer.source]!,
   _ => TechStrings.referralSources[answer.source]!,

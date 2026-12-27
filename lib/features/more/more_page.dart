@@ -20,6 +20,12 @@ class MorePage extends StatelessWidget {
           onTap: () => context.push(Routes.profit),
         ),
         ListTile(
+          leading: const Icon(Icons.record_voice_over_outlined),
+          title: const Text(TechStrings.referrals),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.push(Routes.referrals),
+        ),
+        ListTile(
           leading: const Icon(Icons.handyman_outlined),
           title: const Text(TechStrings.overheads),
           trailing: const Icon(Icons.chevron_right),

@@ -64,8 +64,6 @@ abstract final class WorkOrderRules {
 
   static const maxHistory = 50;
   static const defaultWarrantyDays = 90;
-  static const stalledDays = 14;
-  static const readyDays = 7;
 
   static bool isMultipleOf5(Money price) => price.cents % 500 == 0;
 
@@ -258,13 +256,17 @@ abstract final class WorkOrderRules {
 
   static int daysInState(TechWorkOrder order, LisbonDate today) => dayOf(order.lastStatusChangeAt).daysUntil(today);
 
-  /// RF-TECH-53.
-  static bool isStalled(TechWorkOrder order, LisbonDate today) =>
-      isOpen(order.status) && order.status != WoStatus.ready && daysInState(order, today) >= stalledDays;
-
-  /// RF-TECH-54.
-  static bool isWaitingPickUp(TechWorkOrder order, LisbonDate today) =>
-      order.status == WoStatus.ready && daysInState(order, today) >= readyDays;
+  /// The bench: what waits for the owner comes first; the rest follows the life of a repair.
+  static const benchOrder = [
+    WoStatus.awaitingRepair,
+    WoStatus.received,
+    WoStatus.diagnosing,
+    WoStatus.awaitingApproval,
+    WoStatus.awaitingParts,
+    WoStatus.repairing,
+    WoStatus.inWarranty,
+    WoStatus.ready,
+  ];
 
   static bool isOpen(WoStatus status) => status != WoStatus.delivered && status != WoStatus.closed;
 
