@@ -70,6 +70,12 @@ class _NumberingSection extends ConsumerWidget {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => context.push(Routes.funding),
         ),
+        ListTile(
+          title: const Text('Avisos'),
+          subtitle: const Text('Prazos e notificações no telemóvel'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.push(Routes.alerts),
+        ),
       ],
     );
   }

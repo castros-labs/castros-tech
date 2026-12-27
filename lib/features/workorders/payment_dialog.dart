@@ -2,7 +2,6 @@ import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/castros_core.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/providers.dart';
 import '../../app/strings.dart';
 import '../../app/widgets/date_field.dart';
 import '../../application/payments/payment_actions.dart';

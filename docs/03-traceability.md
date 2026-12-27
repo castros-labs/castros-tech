@@ -46,7 +46,7 @@
 | US-TECH-08 | RF-TECH-19 | Fatura do fornecedor como foto (tipo Fatura do fornecedor) ou PDF, enviada para a pas… | TC-TECH-19 | I | — |
 | US-TECH-08 | RF-TECH-81 | Fornecedores com garantia por defeito e limite de reembolso dos portes | TC-TECH-81 | E+W | — |
 | US-TECH-08 | RF-TECH-82 | A WO segue as peças: Aguarda Peças → Aguarda Reparação | TC-TECH-82 | U+V+G | ENC-01, ENC-03, ENC-10, `tech-warranty.json` |
-| US-TECH-08 | RF-TECH-85 | Alerta de encomenda atrasada | TC-TECH-85 | U+V+G | ENC-04, `tech-dates-alerts.json` |
+| US-TECH-08 | RF-TECH-85 | Alerta de encomenda atrasada | TC-TECH-85 | U+V+G | ENC-04, AVI-01, AVI-04, `tech-dates-alerts.json` |
 | US-TECH-09 | RF-TECH-20 | Entrada de lote | TC-TECH-20 | U+V+G | STK-01, STK-02, STK-08, `tech-stock.json` |
 | US-TECH-09 | RF-TECH-21 | Consumo numa WO (peça com origem "stock") | TC-TECH-21 | U+I+G | STK-03…05, STK-09, STK-10 |
 | US-TECH-09 | RF-TECH-22 | Lista de stock com a quantidade, o custo médio, o valor em stock e um alerta de stock… | TC-TECH-22 | I+G | STK-06, STK-07 |
@@ -82,12 +82,12 @@
 | US-TECH-20 | RF-TECH-48 | Comparação pré/pós por código de teste | TC-TECH-48 | U+V+G | QR-11, `tech-comparison.json` |
 | US-TECH-21 | RF-TECH-49 | As checklists vêm do catálogo publicado (testes com a plataforma tech, perfis CONSOLE… | TC-TECH-49 | I | — |
 | US-TECH-21 | RF-TECH-50 | Cada passo é marcado Passou / Falhou / Não aplicável, com nota opcional | TC-TECH-50 | I | — |
-| US-TECH-22 | RF-TECH-51 | Indicadores: reparações por categoria e por mês; faturação vs | TC-TECH-51 | I+V+G | LUC-01, LUC-05, `tech-profit.json` |
+| US-TECH-22 | RF-TECH-51 | Indicadores: reparações por categoria e por mês; faturação vs | TC-TECH-51 | I+V+G | LUC-01, LUC-05, HOJ-04, `tech-profit.json` |
 | US-TECH-22 | RF-TECH-52 | Fonte: o que a app já tem no telemóvel | TC-TECH-52 | I+G | LUC-06 |
-| US-TECH-23 | RF-TECH-53 | WO parada | TC-TECH-53 | U+V+G | REP-10, `tech-dates-alerts.json` |
-| US-TECH-23 | RF-TECH-54 | Pronta por levantar há ≥ 7 dias (configurável) | TC-TECH-54 | U+V+G | REP-10, `tech-dates-alerts.json` |
-| US-TECH-23 | RF-TECH-55 | Entregue por pagar (estado do pagamento diferente de Pago) | TC-TECH-55 | U+I+V | `tech-dates-alerts.json` |
-| US-TECH-30 | RF-TECH-90 | Ecrã "Hoje" da app Tech (atenção, bancada, mês, recomendações, atalhos) | TC-TECH-90 | W+I | — |
+| US-TECH-23 | RF-TECH-53 | WO parada | TC-TECH-53 | U+V+G | REP-10, AVI-01…04, `tech-dates-alerts.json` |
+| US-TECH-23 | RF-TECH-54 | Pronta por levantar há ≥ 7 dias (configurável) | TC-TECH-54 | U+V+G | REP-10, AVI-01…04, `tech-dates-alerts.json` |
+| US-TECH-23 | RF-TECH-55 | Entregue por pagar (estado do pagamento diferente de Pago) | TC-TECH-55 | U+I+V+G | AVI-01…03, AVI-05, `tech-dates-alerts.json` |
+| US-TECH-30 | RF-TECH-90 | Ecrã "Hoje" da app Tech (atenção, bancada, mês, recomendações, atalhos) | TC-TECH-90 | W+I+V+G | HOJ-01…07, `tech-dates-alerts.json`, `tech-profit.json`, `tech-referrals.json` |
 | US-TECH-30 | RF-TECH-91 | Dashboard do módulo Tech no Hub com drill-down | TC-TECH-91 | E+V | `tech-profit.json`, `tech-warranty.json`, `tech-referrals.json` |
 | US-TECH-24 | RF-TECH-56 | Hub → "Rever clientes inativos" | TC-TECH-56 | E | — |
 | US-TECH-24 | RF-TECH-57 | Anonimizar (com confirmação) | TC-TECH-57 | I | — |

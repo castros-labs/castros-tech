@@ -1,9 +1,11 @@
 import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/castros_core.dart';
 
+import '../domain/alerts/alert_rules.dart';
 import '../domain/payments/payment_rules.dart';
 import '../domain/profit/period.dart';
 import '../domain/refusal.dart';
+import '../domain/workorders/bench_filter.dart';
 
 /// Texts used by more than one screen (docs/07-seed-data.md).
 abstract final class TechStrings {
@@ -149,6 +151,31 @@ abstract final class TechStrings {
     1 => 'há 1 dia',
     _ => 'há $days dias',
   };
+
+  static const benchFilters = {
+    BenchFilter.ready: 'Prontas por levantar',
+    BenchFilter.unpaid: 'Entregues por pagar',
+    BenchFilter.depositToRefund: 'Sinais por devolver',
+    BenchFilter.late: 'Encomendas atrasadas',
+    BenchFilter.arriving: 'Peças previstas para hoje',
+    BenchFilter.stalled: 'Paradas',
+    BenchFilter.undecided: 'Peças por decidir',
+    BenchFilter.receivable: 'Por receber',
+    BenchFilter.refunds: 'Reembolsos por receber',
+  };
+
+  /// Text of a notification. Only the number: a client can see the phone.
+  static String alert(AlertKind kind, String number, int daysInState) => switch (kind) {
+    AlertKind.partOrderLate => '$number com encomenda atrasada',
+    AlertKind.woStalled => '$number parada ${daysAgo(daysInState)}',
+    AlertKind.woReadyNotPicked => '$number pronta ${daysAgo(daysInState)}',
+    AlertKind.woDeliveredUnpaid => '$number entregue e por pagar',
+    AlertKind.woClosedDepositToRefund => '$number com sinal por devolver',
+  };
+
+  static const customizeHome = 'Personalizar Hoje';
+  static const referrals = 'Recomendações';
+  static const deletedClient = 'Cliente eliminado';
 
   static String possibleWarranty(TechWorkOrder order) =>
       'Possível garantia: ${order.woNumber ?? order.provisionalNumber}';

@@ -157,7 +157,7 @@
 | **RF-TECH-19** | **Fatura do fornecedor** como foto (tipo `Fatura do fornecedor`) ou PDF, enviada para a pasta da WO no Drive. | • Ligada à peça (`invoice`). |
 | **RF-TECH-81** | **Fornecedores** (app → Mais → Fornecedores, com adição rápida ao encomendar; depois também no Hub): nome, site, contacto, **garantia por defeito** (dias ou meses, ou sem garantia), **limite de reembolso dos portes de devolução**, transportadora por defeito, notas, ativo. A lista mostra a garantia, o limite, as peças compradas, as reclamações abertas e a taxa de sucesso das reclamações. | • Não há dois fornecedores com o mesmo nome. Um arquivado sai das escolhas e pode ser reposto.<br>• As peças compradas, as reclamações e a taxa de sucesso chegam com as reclamações.<br>• Escolher um fornecedor numa peça preenche a garantia por defeito. |
 | **RF-TECH-82** | **A WO segue as peças**: ao aprovar o orçamento, a WO vai para **Aguarda Peças** se houver peças pendentes de compra ou encomendadas, senão para **Aguarda Reparação**; quando a última peça é rececionada, passa sozinha de Aguarda Peças para **Aguarda Reparação** (com registo no histórico). | • Uma peça que ficou de fora de um orçamento novo não segura a WO; uma adicionada fora do orçamento segura, se a WO ainda estiver em Aguarda Peças.<br>• Se dois telemóveis sem rede receberem cada um a sua última peça, a WO fica em Aguarda Peças e a ficha propõe o passo seguinte.<br>• Passa 100% de `woStatusFromParts` em `tech-warranty.json`. |
-| **RF-TECH-85** | **Alerta `partOrderLate`**: peça encomendada depois da data prevista, ou, sem data prevista, 14 dias depois da encomenda (configurável). | • Na Bancada, a WO mostra "encomenda atrasada", com o filtro "Encomendas atrasadas". A notificação e o prazo configurável chegam com o ecrã Hoje.<br>• Passa `partAlerts` em `tech-dates-alerts.json`. |
+| **RF-TECH-85** | **Alerta `partOrderLate`**: peça encomendada depois da data prevista, ou, sem data prevista, 14 dias depois da encomenda (configurável). | • Na Bancada, a WO mostra "encomenda atrasada", com o filtro "Encomendas atrasadas". Notificação às 09:00 e prazo em Definições → Avisos.<br>• Passa `partAlerts` em `tech-dates-alerts.json`. |
 
 ### US-TECH-09 — Stock simples para peças compradas em lote · `S` · R5
 
@@ -310,9 +310,9 @@
 
 | RF | Descrição | Critérios de aceitação |
 |---|---|---|
-| **RF-TECH-53** | **WO parada**: estado diferente de Pronta/Entregue/Concluída sem alterações há **≥ 14 dias** (configurável). | • Parada desde 01/11 → alerta a 15/11, não a 14/11 (`tech-dates-alerts.json`). |
+| **RF-TECH-53** | **WO parada**: estado diferente de Pronta/Entregue/Concluída sem alterações há **≥ 14 dias** (configurável). | • Parada desde 01/11 → alerta a 15/11, não a 14/11 (`tech-dates-alerts.json`).<br>• O prazo (1 a 90 dias) muda-se em Definições → Avisos e vale na Bancada, no Hoje e nas notificações. |
 | **RF-TECH-54** | **Pronta por levantar** há **≥ 7 dias** (configurável). Atalho "Avisar cliente por WhatsApp". | • Uma WO Pronta não gera também o alerta de parada. |
-| **RF-TECH-55** | **Entregue por pagar** (estado do pagamento diferente de Pago). Notificações locais (Android) + `notifications/main/schedule` para o Web Push genérico (RF-HUB-30). | • Desaparece quando o pagamento fica completo.<br>• "Lembrar pagamento" abre o WhatsApp só com o que falta. |
+| **RF-TECH-55** | **Entregue por pagar** (estado do pagamento diferente de Pago). Notificações locais (Android), às 09:00: **uma por reparação e por dia, só com o número da WO**, repetida de 7 em 7 dias até resolver. Também para sinais por devolver, paradas, prontas por levantar e encomendas atrasadas. `notifications/main/schedule`, para o Web Push genérico (RF-HUB-30), chega com o Web Push. | • Desaparece quando o pagamento fica completo.<br>• "Lembrar pagamento" abre o WhatsApp só com o que falta. |
 
 ### US-TECH-30 — Abrir a app e ver logo o que tenho para fazer hoje · `M` · R2
 
@@ -320,7 +320,7 @@
 
 | RF | Descrição | Critérios de aceitação |
 |---|---|---|
-| **RF-TECH-90** | **Ecrã "Hoje"** (primeiro separador): **Atenção** (prontas por levantar, entregues por pagar, sinais por devolver, encomendas atrasadas, peças previstas para hoje, reclamações paradas, sessões de teste abertas, WOs paradas), resumo da Bancada (com **Aguarda Reparação** em destaque), **este mês** vs. mês anterior (entregas, faturação, lucro, lucro médio, por receber), recomendações do mês e atalhos (Nova WO, Importar relatório, Registar despesa). Segue as regras comuns RF-HUB-42/43. | • Cada número abre a lista filtrada.<br>• Sem pendentes, "Nada pendente".<br>• Abre da cache em < 1 s. |
+| **RF-TECH-90** | **Ecrã "Hoje"** (primeiro separador): **Atenção** (prontas por levantar, entregues por pagar, sinais por devolver, encomendas atrasadas, peças previstas para hoje, reclamações paradas, sessões de teste abertas, WOs paradas), resumo da Bancada (com **Aguarda Reparação** em destaque), **este mês** vs. mês anterior até ao mesmo dia (entregas, faturação, lucro, lucro médio) e por receber, recomendações do mês e atalhos (Nova WO, Importar relatório, Novo gasto). **Os valores e o nome de quem mais recomendou abrem escondidos**: o olho mostra-os e voltam a esconder-se ao sair da app. Segue as regras comuns RF-HUB-42/43. Pedidos do site, reclamações, sessões de teste e "Importar relatório" entram com as suas partes. | • Cada número abre a lista filtrada.<br>• Sem pendentes, "Nada pendente".<br>• Abre da cache em < 1 s.<br>• As contagens estão sempre à vista; o cliente nunca vê faturação nem lucro. |
 | **RF-TECH-91** | **Dashboard do Hub (módulo Tech)** com todos os indicadores de [dashboards-alerts.md](04-domain/dashboards-alerts.md), incluindo encomendas em curso, reclamações por resolver e recomendações, com *drill-down*. | • Os valores coincidem com `tech-profit.json`, `tech-warranty.json` e `tech-referrals.json`. |
 
 ## E9 — RGPD

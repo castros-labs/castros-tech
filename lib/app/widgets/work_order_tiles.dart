@@ -1,9 +1,10 @@
 import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/castros_core.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/alerts/alert_rules.dart';
 import '../../domain/parts/closure_rules.dart';
-import '../../domain/parts/part_rules.dart';
 import '../../domain/payments/payment_rules.dart';
 import '../../domain/workorders/work_order_rules.dart';
 import '../providers.dart';
@@ -12,25 +13,27 @@ import 'device_icon.dart';
 
 /// "encomenda atrasada", "parada há 16 dias" or "pronta há 8 dias" (RF-TECH-53, 54, 85), or how long
 /// it has been in its state. The warnings are bold, not only coloured.
-class StateAge extends StatelessWidget {
+class StateAge extends ConsumerWidget {
   const StateAge(this.order, {super.key, this.prefix = ''});
 
   final TechWorkOrder order;
   final String prefix;
 
   @override
-  Widget build(BuildContext context) {
-    final day = today();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final day = ref.watch(todayProvider);
+    final days = ref.watch(alertDaysProvider);
+    bool has(AlertKind kind) => AlertRules.has(kind, order, today: day, days: days);
     final ago = TechStrings.daysAgo(WorkOrderRules.daysInState(order, day));
-    final warning = PartRules.hasLateOrder(order, day)
+    final warning = has(AlertKind.partOrderLate)
         ? 'encomenda atrasada'
-        : WorkOrderRules.isStalled(order, day)
+        : has(AlertKind.woStalled)
         ? 'parada $ago'
-        : WorkOrderRules.isWaitingPickUp(order, day)
+        : has(AlertKind.woReadyNotPicked)
         ? 'pronta $ago'
         : PaymentRules.isOverdue(order)
         ? 'por pagar'
-        : PaymentRules.summary(order).status == TechPaymentStatus.depositToRefund
+        : PaymentRules.owesDeposit(order)
         ? 'sinal por devolver'
         : order.status == WoStatus.closed && ClosureRules.needsDecision(order)
         ? 'peças por decidir'

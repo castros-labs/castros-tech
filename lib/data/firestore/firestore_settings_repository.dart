@@ -49,6 +49,9 @@ class FirestoreSettingsRepository implements SettingsRepository {
     'paymentMethodFunding': funding.methods.toJson(),
   });
 
+  @override
+  void setAlerts(TechAlerts days) => _set({'alerts': TechAlerts.fromJson(days.toJson()).toJson()});
+
   void _set(Map<String, Object?> fields) => _store.commit(
     (batch) => batch.set(_store.main, {
       'schemaVersion': 1,

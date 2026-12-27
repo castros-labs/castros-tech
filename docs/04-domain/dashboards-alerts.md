@@ -33,15 +33,31 @@
 | `claimStalled` | Supplier claim not closed and no step for `claimStalledDays` | 14 days | Shipped 01/12 without result → alert on 15/12 |
 | `testSessionOpen` | A test session in `open` for ≥ `testSessionOpenHours` (import its QR or cancel it with a reason) | 24 h | Opened yesterday 10:00 → alert today 10:00, not at 09:59 |
 
+The days of the first, second and fifth rows are in Definições → Avisos (`tech/main.alerts`, 1 to 90). The bench, "Hoje" and the notifications use the same functions. `claimStalled` and `testSessionOpen` join with claims and test sessions.
+
+## "Hoje"
+
+- **Atenção** counts every WO that is ready, unpaid after delivery (also while back in warranty), closed with a deposit to refund, late, with parts expected today, stalled, or cancelled with parts to decide. Each line opens the bench with the same filter (`attention` of `tech-dates-alerts.json`). A WO with two subjects is in both lines.
+- **Este mês** is the [profit](pricing-payments-profit.md#profit) of the month so far against the previous month up to the same day; on the last day, or on a day that the previous month does not have, against all of it (`comparisons` of `tech-profit.json`). Without anything in the previous month there is no comparison.
+- **The amounts and the name of the top referrer are hidden** every time the app opens or comes back, because the phone is used next to clients. The eye shows them. The pages Lucro and Recomendações always show theirs: the owner opened them.
+
+## Notifications
+
 ```mermaid
 flowchart TD
-  A(["WO saved / app start"]) --> B["AlertScheduler.evaluate wo"]
-  B --> C{status}
-  C -- "received … repairing" --> D["schedule woStalled at<br/>lastStatusChangeAt + stalledDays (09:00)"]
-  C -- ready --> E["schedule woReadyNotPicked at<br/>lastStatusChangeAt + readyDays"]
-  C -- delivered and not paid --> F["schedule woDeliveredUnpaid now + every 7 days"]
-  C -- "closed / delivered paid" --> G["cancel all alerts of the WO<br/>(except deposit to refund)"]
-  D & E & F --> H["notifications/main/schedule/tech-wo-{id}-{kind}<br/>(no text, for generic Web Push)"]
+  A(["App start · any WO or setting changes"]) --> B["AlertRules.reminders<br/>today + the next 28 days"]
+  B --> C["First day of each subject,<br/>then every 7 days"]
+  C --> D["At most one per WO and day:<br/>late · stalled · ready · unpaid · deposit"]
+  D --> E["LocalAlertScheduler (castros_core)<br/>09:00 in Lisbon"]
+  E --> F["Cancels what is no longer in the list<br/>and takes solved ones off the screen"]
 ```
 
-Android notifications are local and descriptive ("WO-0042 pronta há 7 dias: avisar cliente"), with an action that opens the WO. The WhatsApp shortcut uses a prefilled message, with the client's name filled in on the device only.
+| Rule | Detail |
+|---|---|
+| Text | "WO-0042 pronta há 7 dias". **Never the client, the device or an amount**. A tap opens the WO, which has the WhatsApp shortcuts |
+| First day | Stalled, ready and late: the day they reach the limit. Unpaid and deposit to refund: the next morning |
+| Repetition | Every 7 days until it is solved (`reminders` of `tech-dates-alerts.json`). On screen, only the last one stays |
+| Reach | 28 days ahead. If the app is not opened for longer, they stop until it is |
+| Phones | Each phone schedules its own. What is solved on one stops on another when its app opens |
+| Android | One category per subject, so each can be turned off. They come back after a restart. Signing out removes them all |
+| Web Push | `notifications/main/schedule` is not written yet: it comes with the Web Push of the Hub (RF-HUB-30) |

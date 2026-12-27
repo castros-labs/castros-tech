@@ -1,7 +1,7 @@
+import 'package:castros_core/castros_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/profit/period.dart';
-import '../providers.dart';
 import '../strings.dart';
 
 /// The month or the year on screen, with an arrow to each side. The future has nothing to show.

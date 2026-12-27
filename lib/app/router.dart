@@ -1,5 +1,7 @@
+import 'package:castros_contracts/castros_contracts.dart';
 import 'package:go_router/go_router.dart';
 
+import '../domain/workorders/bench_filter.dart';
 import '../features/bench/bench_page.dart';
 import '../features/clients/client_form_page.dart';
 import '../features/clients/client_page.dart';
@@ -10,12 +12,16 @@ import '../features/consumables_tools/overheads_page.dart';
 import '../features/devices/device_form_page.dart';
 import '../features/devices/device_page.dart';
 import '../features/devices/unlock_code_page.dart';
+import '../features/home/customize_home_page.dart';
+import '../features/home/home_page.dart';
 import '../features/intake/intake_page.dart';
 import '../features/more/more_page.dart';
 import '../features/price_book/price_book_page.dart';
 import '../features/price_book/price_page.dart';
 import '../features/profit/profit_page.dart';
 import '../features/quote/quote_page.dart';
+import '../features/referrals/referrals_page.dart';
+import '../features/settings/alerts_page.dart';
 import '../features/settings/funding_page.dart';
 import '../features/settings/pricing_page.dart';
 import '../features/settings/settings_page.dart';
@@ -38,6 +44,9 @@ GoRouter buildRouter() => GoRouter(
       builder: (context, state, navigation) => AppShell(navigation),
       branches: [
         StatefulShellBranch(
+          routes: [GoRoute(path: Routes.home, builder: (context, state) => const HomePage())],
+        ),
+        StatefulShellBranch(
           routes: [GoRoute(path: Routes.bench, builder: (context, state) => const BenchPage())],
         ),
         StatefulShellBranch(
@@ -50,6 +59,14 @@ GoRouter buildRouter() => GoRouter(
           routes: [GoRoute(path: Routes.more, builder: (context, state) => const MorePage())],
         ),
       ],
+    ),
+    GoRoute(path: Routes.customizeHome, builder: (context, state) => const CustomizeHomePage()),
+    GoRoute(
+      path: Routes.workOrders,
+      builder: (context, state) => BenchPage(
+        filter: BenchFilter.values.asNameMap()[state.uri.queryParameters['so']],
+        status: TechWorkOrderStatus.values.asNameMap()[state.uri.queryParameters['estado']],
+      ),
     ),
     GoRoute(
       path: Routes.intake,
@@ -72,6 +89,7 @@ GoRouter buildRouter() => GoRouter(
       path: '${Routes.stock}/ver',
       builder: (context, state) => StockItemPage(state.uri.queryParameters['artigo'] ?? ''),
     ),
+    GoRoute(path: Routes.referrals, builder: (context, state) => const ReferralsPage()),
     GoRoute(path: Routes.profit, builder: (context, state) => const ProfitPage()),
     GoRoute(
       path: Routes.overheads,
@@ -98,6 +116,7 @@ GoRouter buildRouter() => GoRouter(
     ),
     GoRoute(path: Routes.pricing, builder: (context, state) => const PricingPage()),
     GoRoute(path: Routes.funding, builder: (context, state) => const FundingPage()),
+    GoRoute(path: Routes.alerts, builder: (context, state) => const AlertsPage()),
     GoRoute(path: Routes.settings, builder: (context, state) => const SettingsPage()),
     GoRoute(path: Routes.newClient, builder: (context, state) => const ClientFormPage()),
     GoRoute(path: Routes.client(':id'), builder: (context, state) => ClientPage(state.pathParameters['id']!)),

@@ -1,10 +1,19 @@
 import 'package:castros_contracts/castros_contracts.dart';
 
+import '../domain/workorders/bench_filter.dart';
+
 /// Paths of the app. Screens open each other by path, so no feature imports another.
 abstract final class Routes {
-  static const home = bench;
+  static const home = '/hoje';
+  static const customizeHome = '/hoje/personalizar';
 
   static const bench = '/bancada';
+
+  /// The bench over the current page, with only what [filter] or [status] says.
+  static const workOrders = '/reparacoes';
+  static String filteredWorkOrders(BenchFilter filter) => '$workOrders?so=${filter.name}';
+  static String workOrdersIn(TechWorkOrderStatus status) => '$workOrders?estado=${status.name}';
+
   static const more = '/mais';
   static const settings = '/definicoes';
 
@@ -41,9 +50,11 @@ abstract final class Routes {
   static String newOverhead({bool isTool = false}) => '$overheads/novo${isTool ? '?tipo=ferramenta' : ''}';
   static String overhead(String id) => '$overheads/ver/$id';
   static const profit = '/lucro';
+  static const referrals = '/recomendacoes';
 
   static const priceBook = '/precos';
   static String price(String id) => Uri(path: '$priceBook/ver', queryParameters: {'peca': id}).toString();
   static const pricing = '/definicoes/orcamentos';
   static const funding = '/definicoes/origens';
+  static const alerts = '/definicoes/avisos';
 }

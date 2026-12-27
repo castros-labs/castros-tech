@@ -48,7 +48,6 @@ typedef ExtraDraft = ({
 /// Parts from the purchase to the installation (docs/04-domain/parts-and-stock.md,
 /// `tech-part-orders.json`).
 abstract final class PartRules {
-  static const lateDays = 14;
   static const allHere = 'Todas as peças rececionadas';
 
   /// The parts still at the work order.
@@ -88,14 +87,10 @@ abstract final class PartRules {
     return LisbonDate(month.year, month.month, min(receivedOn.day, month.lengthInDays));
   }
 
-  /// RF-TECH-85.
-  static bool isLate(TechOpenOrder order, LisbonDate today) => switch (order.expectedOn) {
-    final expected? => today.isAfter(expected),
-    null => order.orderedOn.daysUntil(today) >= lateDays,
-  };
-
-  static bool hasLateOrder(TechWorkOrder order, LisbonDate today) =>
-      (order.openOrders ?? const <String, TechOpenOrder>{}).values.any((part) => isLate(part, today));
+  /// The first day on which an order is late: the one after the expected day or, without one, [lateDays]
+  /// after it was made (RF-TECH-85).
+  static LisbonDate lateFrom(TechOpenOrder order, int lateDays) =>
+      order.expectedOn?.addDays(1) ?? order.orderedOn.addDays(lateDays);
 
   /// Cost of the parts and of the shipping. While a part of the quote is still to buy, its shipping
   /// is at least the one of the quote; the others always add theirs. Cancelled, only what was bought or
