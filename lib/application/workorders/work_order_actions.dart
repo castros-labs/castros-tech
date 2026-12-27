@@ -1,9 +1,14 @@
+import 'dart:math';
+
 import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/doc.dart';
 
+import '../../domain/bridge/bridge_rules.dart';
+import '../../domain/parts/closure_rules.dart';
 import '../../domain/parts/part_rules.dart';
 import '../../domain/payments/payment_rules.dart';
 import '../../domain/refusal.dart';
+import '../../domain/stock/stock_rules.dart';
 import '../../domain/workorders/quote_rules.dart';
 import '../../domain/workorders/work_order_rules.dart';
 import '../quotes/quote_actions.dart';
@@ -25,42 +30,100 @@ typedef WorkOrderDraft = ({
 /// Use cases of a work order after its intake (RF-TECH-09, 10, 13…15). A refused change throws
 /// [RefusedException].
 final class WorkOrderActions {
-  const WorkOrderActions(this._repository, this._now, this._today);
+  const WorkOrderActions(this._repository, this._now, this._today, this._random);
 
   final WorkOrderRepository _repository;
   final DateTime Function() _now;
   final LisbonDate Function() _today;
+  final Random _random;
 
   /// What it did, for [undo]. Going back to "Aguarda Aprovação" also takes back the approval, and
-  /// a repair that is ready has the parts that were here installed. [parts] are the ones of the
-  /// work order.
+  /// a repair that is ready has the parts that were here installed. Cancelling it sends the [parts] of
+  /// the work order to their [destinations], and reopening it brings back the ones that still can.
   WorkOrderOutcome changeStatus(
     Doc<TechWorkOrder> order,
     StatusChange change, {
     Iterable<Doc<TechPart>> parts = const [],
+    DocList<TechStockItem>? items,
+    Destinations destinations = ClosureRules.later,
   }) {
     final at = _now();
+    final stock = Stock(items?.docs, at: at, on: _today(), woId: order.id);
     final changed = WorkOrderRules.apply(order.value, change, at: at, today: _today());
-    var outcome = (order: changed, parts: const <PartEdit>[]);
+    WorkOrderOutcome outcome = (order: changed, parts: const [], stock: const []);
+    var events = const <BridgeWrite>[];
     if (change.to == WoStatus.awaitingApproval && QuoteRules.isApproved(changed)) {
       QuoteActions.checkKnown(order.value, parts);
-      outcome = QuoteRules.takeBackApproval(changed, parts, at: at);
-    }
-    if (WorkOrderRules.finishesRepair(order.value.status, change.to)) {
-      outcome = (order: changed, parts: PartRules.installAll(parts, change.deliveredOn ?? _today()));
+      outcome = QuoteRules.takeBackApproval(changed, parts, at: at, stock: stock);
+    } else if (change.to == WoStatus.closed) {
+      QuoteActions.checkKnown(order.value, parts);
+      final shipments = ClosureRules.shipments(order.id, destinations.returns, at: at, random: _random);
+      outcome = ClosureRules.settle(changed, parts, stock: stock, keep: destinations.keep, shipments: shipments);
+      events = _shipped(order, shipments);
+    } else if (order.value.status == WoStatus.closed) {
+      QuoteActions.checkKnown(order.value, parts);
+      outcome = ClosureRules.reopen(changed, parts, stock: stock);
+    } else if (WorkOrderRules.finishesRepair(order.value.status, change.to)) {
+      outcome = (order: changed, parts: PartRules.installAll(parts, change.deliveredOn ?? _today()), stock: const []);
     }
     _repository.update(
       order,
       outcome.order,
       history: (add: changed.statusHistory.last, remove: null),
       parts: outcome.parts,
+      stock: outcome.stock,
+      events: events,
     );
     return outcome;
   }
 
+  /// The destination of the bought parts, when it was left for later.
+  void decide(
+    Doc<TechWorkOrder>? order,
+    Iterable<Doc<TechPart>> parts,
+    Destinations destinations, {
+    required DocList<TechStockItem>? items,
+  }) {
+    if (order == null) throw const RefusedException(Refusal.workOrderChanged);
+    QuoteActions.checkKnown(order.value, parts);
+    final at = _now();
+    final stock = Stock(items?.docs, at: at, on: _today(), woId: order.id);
+    final shipments = ClosureRules.shipments(order.id, destinations.returns, at: at, random: _random);
+    final outcome = ClosureRules.settle(
+      order.value,
+      parts,
+      stock: stock,
+      keep: destinations.keep,
+      shipments: shipments,
+    );
+    _repository.update(
+      order,
+      outcome.order,
+      parts: outcome.parts,
+      stock: outcome.stock,
+      events: _shipped(order, shipments),
+    );
+  }
+
+  static List<BridgeWrite> _shipped(Doc<TechWorkOrder> order, Map<String, TechReturnShipment> shipments) => [
+    for (final shipment in shipments.values)
+      ...BridgeRules.shipment(
+        woId: order.id,
+        woNumber: WorkOrderRules.number(order.value),
+        before: null,
+        after: shipment,
+        current: (_) => null,
+      ),
+  ];
+
   /// Takes back the change that turned [before] into [after]. [current] is the one stored now: when
   /// its state changed again meanwhile, nothing is undone.
-  void undo(Doc<TechWorkOrder>? current, {required TechWorkOrder before, required WorkOrderOutcome outcome}) {
+  void undo(
+    Doc<TechWorkOrder>? current, {
+    required TechWorkOrder before,
+    required WorkOrderOutcome outcome,
+    DocList<TechStockItem>? items,
+  }) {
     final after = outcome.order;
     if (current == null ||
         current.value.status != after.status ||
@@ -70,9 +133,22 @@ final class WorkOrderActions {
     }
     // Only what the change wrote: the rest may have been edited since, and payments or purchases
     // recorded.
+    final at = _now();
+    final stock = Stock(items?.docs, at: at, on: _today(), woId: current.id);
+    final movements = <String, String>{};
+    for (final write in outcome.stock.reversed) {
+      final partId = write.movement.partId!;
+      movements[partId] = stock.revert(write, last: movements[partId]);
+    }
     final parts = [
       for (final (:id, before: old, after: changed) in outcome.parts)
-        (id: id, before: changed, after: old ?? changed.copyWith(deletedAt: _now())),
+        if (old ?? changed.copyWith(deletedAt: at) case final restored)
+          (
+            id: id,
+            before: changed,
+            // The stock already used the number of the last movement.
+            after: movements.containsKey(id) ? restored.copyWith(stockMovementId: movements[id]) : restored,
+          ),
     ];
     bool isUntouched(Money Function(TechWorkOrder order) cost) => cost(current.value) == cost(after);
     final restored = current.value.copyWith(
@@ -105,6 +181,7 @@ final class WorkOrderActions {
       PartRules.withOpenOrders(PaymentRules.withSummary(restored), parts),
       history: (add: null, remove: after.statusHistory.last),
       parts: parts,
+      stock: stock.writes,
     );
   }
 

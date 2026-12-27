@@ -5,13 +5,14 @@ import 'package:castros_core/doc.dart';
 
 import '../price_book/price_book_rules.dart';
 import '../refusal.dart';
+import '../stock/stock_rules.dart';
 import '../workorders/work_order_rules.dart';
 
 /// A part before and after a change. [before] is null when it is new.
 typedef PartEdit = ({String id, TechPart? before, TechPart after});
 
-/// A work order and its parts after a change that touches both.
-typedef WorkOrderOutcome = ({TechWorkOrder order, List<PartEdit> parts});
+/// A work order, its parts and the stock after a change that touches them.
+typedef WorkOrderOutcome = ({TechWorkOrder order, List<PartEdit> parts, List<StockWrite> stock});
 
 /// A purchase as the owner typed it. Empty text is "not given".
 typedef PurchaseDraft = ({
@@ -34,8 +35,15 @@ typedef PurchaseDraft = ({
   Map<String, Money> unitCosts,
 });
 
-/// A part added outside the quote.
-typedef ExtraDraft = ({TechPartType type, String description, String model, int quantity, Money unitCost});
+/// A part added outside the quote. [stockItemId]: taken from the stock.
+typedef ExtraDraft = ({
+  TechPartType type,
+  String description,
+  String model,
+  int quantity,
+  Money unitCost,
+  String? stockItemId,
+});
 
 /// Parts from the purchase to the installation (docs/04-domain/parts-and-stock.md,
 /// `tech-part-orders.json`).
@@ -53,11 +61,24 @@ abstract final class PartRules {
 
   static bool isHere(TechPart part) => part.state == TechPartState.received || part.state == TechPartState.installed;
 
+  static bool isFromStock(TechPart part) => part.source == TechPartSource.stock;
+
+  /// Bought for a work order that was cancelled, or already here, and the owner still has to say what
+  /// happens to it.
+  static bool isUndecided(TechPart part) =>
+      part.deletedAt == null &&
+      !isFromStock(part) &&
+      (part.state == TechPartState.ordered || isHere(part)) &&
+      !(part.keepOnArrival ?? false);
+
   /// Still to buy.
   static bool isPlanned(TechPart part) => part.deletedAt == null && part.state == TechPartState.planned;
 
   /// The repair cannot start without it. What a new quote left out holds nothing.
-  static bool isAwaited(TechPart part) => part.deletedAt == null && !isDropped(part) && !isHere(part);
+  static bool isAwaited(TechPart part) =>
+      part.deletedAt == null &&
+      !isDropped(part) &&
+      (part.state == TechPartState.planned || part.state == TechPartState.ordered);
 
   /// Last day of the supplier warranty (RF-TECH-18). Months are clamped to the end of the month.
   static LisbonDate? warrantyUntil(LisbonDate? receivedOn, TechSupplierWarranty? warranty) {
@@ -77,22 +98,34 @@ abstract final class PartRules {
       (order.openOrders ?? const <String, TechOpenOrder>{}).values.any((part) => isLate(part, today));
 
   /// Cost of the parts and of the shipping. While a part of the quote is still to buy, its shipping
-  /// is at least the one of the quote; the others always add theirs.
+  /// is at least the one of the quote; the others always add theirs. Cancelled, only what was bought or
+  /// was already here counts. What comes from the stock costs its average, or 0 when a cancelled work
+  /// order already booked it (`costs` of `tech-cancelled-parts.json`).
   static ({Money parts, Money shipping}) costs(TechWorkOrder order, Iterable<TechPart> parts) {
-    final all = [...parts.where((part) => part.deletedAt == null)];
+    final isClosed = order.status == WoStatus.closed;
+    final all = [
+      ...parts.where(
+        (part) =>
+            part.deletedAt == null &&
+            part.state != TechPartState.backToStock &&
+            !(isClosed && part.state == TechPartState.planned),
+      ),
+    ];
     final quoted = [...all.where((part) => !isDropped(part) && !isExtra(part))];
     Money shippingOf(Iterable<TechPart> parts) => Money.sum(parts.map((part) => part.shippingCents ?? Money.zero));
     var shipping = shippingOf(quoted);
-    if (quoted.any(isPlanned) || !quoted.any(isBought)) {
+    if (!isClosed && (quoted.any(isPlanned) || !quoted.any(isBought))) {
       final approved = order.quote?.approvedOn != null ? order.quoteInternal : order.previousQuote?.internal;
       final estimate = approved?.input.shippingCostCents ?? Money.zero;
       if (estimate > shipping) shipping = estimate;
     }
     return (
-      parts: Money.sum(all.map((part) => part.unitCostCents * part.quantity)),
+      parts: Money.sum(all.map(cost)),
       shipping: shipping + shippingOf(all.where((part) => isDropped(part) || isExtra(part))),
     );
   }
+
+  static Money cost(TechPart part) => part.unitCostCents * (part.quantity - (part.expensedUnits ?? 0));
 
   /// [order] with the costs of its parts. The ones kept in it can be behind, when two phones bought
   /// something without a connection.
@@ -198,15 +231,18 @@ abstract final class PartRules {
     String id, {
     required LisbonDate on,
     required DateTime at,
+    required Stock stock,
   }) {
     final part = _find(parts, id);
     if (part.state != TechPartState.ordered) throw const RefusedException(Refusal.workOrderChanged);
-    final after = part.copyWith(
+    final arrived = part.copyWith(
       state: TechPartState.received,
       receivedOn: on,
       warrantyUntil: warrantyUntil(on, part.warranty),
     );
-    return _settle(order, parts, [(id: id, before: part, after: after)], at: at, hasArrival: true);
+    // The work order was cancelled meanwhile.
+    final after = part.keepOnArrival ?? false ? stock.keep(id, arrived, order.deviceSnapshot.category) : arrived;
+    return _settle(order, parts, [(id: id, before: part, after: after)], at: at, hasArrival: true, stock: stock);
   }
 
   /// It did not arrive after all.
@@ -217,7 +253,9 @@ abstract final class PartRules {
     required DateTime at,
   }) {
     final part = _find(parts, id);
-    if (part.state != TechPartState.received) throw const RefusedException(Refusal.workOrderChanged);
+    if (part.state != TechPartState.received || isFromStock(part)) {
+      throw const RefusedException(Refusal.workOrderChanged);
+    }
     final after = part.copyWith(
       state: isBought(part) ? TechPartState.ordered : TechPartState.planned,
       receivedOn: null,
@@ -258,9 +296,10 @@ abstract final class PartRules {
     String id,
     ExtraDraft draft, {
     required DateTime at,
+    required Stock stock,
   }) {
     if (!canAddExtra(order)) throw const RefusedException(Refusal.statusChange);
-    final (:type, :description, :model, :quantity, :unitCost) = draft;
+    final (:type, :description, :model, :quantity, :unitCost, :stockItemId) = draft;
     final part = TechPart(
       source: TechPartSource.purchase,
       state: TechPartState.planned,
@@ -279,13 +318,61 @@ abstract final class PartRules {
       isWarrantyWork: order.deliveredOn == null ? null : true,
       schemaVersion: 1,
     );
-    return _settle(order, parts, [(id: id, before: null, after: part)], at: at);
+    final after = stockItemId == null ? part : stock.take(id, part, stockItemId);
+    return _settle(order, parts, [(id: id, before: null, after: after)], at: at, stock: stock);
   }
+
+  /// One still to buy comes from the stock after all.
+  static WorkOrderOutcome useStock(
+    TechWorkOrder order,
+    Iterable<Doc<TechPart>> parts,
+    String id,
+    String itemId, {
+    required DateTime at,
+    required Stock stock,
+  }) {
+    final part = _find(parts, id);
+    if (!isPlanned(part) || order.status == WoStatus.closed) throw const RefusedException(Refusal.workOrderChanged);
+    final after = stock.take(id, part, itemId);
+    return _settle(order, parts, [(id: id, before: part, after: after)], at: at, hasArrival: true, stock: stock);
+  }
+
+  static bool canReturnToStock(TechWorkOrder order, TechPart part) =>
+      isFromStock(part) && isHere(part) && part.deletedAt == null && order.status != WoStatus.closed;
+
+  /// It was not used after all. One of the quote is to buy again; one added by the owner leaves.
+  static WorkOrderOutcome returnToStock(
+    TechWorkOrder order,
+    Iterable<Doc<TechPart>> parts,
+    String id, {
+    required DateTime at,
+    required Stock stock,
+  }) {
+    final part = _find(parts, id);
+    if (!canReturnToStock(order, part)) throw const RefusedException(Refusal.workOrderChanged);
+    final back = stock.putBack(id, part);
+    final after = isExtra(part)
+        ? back.copyWith(deletedAt: at)
+        : notFromStock(back)
+              .copyWith(state: TechPartState.planned, unitCostCents: _quotedCost(order, id) ?? part.unitCostCents);
+    return _settle(order, parts, [(id: id, before: part, after: after)], at: at, stock: stock);
+  }
+
+  /// To buy, or already here: nothing left of the stock but the number of its last movement.
+  static TechPart notFromStock(TechPart part) => part.copyWith(
+    source: TechPartSource.purchase,
+    receivedOn: null,
+    installedOn: null,
+    stockItemId: null,
+    expensedUnits: null,
+    expensedWoIds: null,
+  );
 
   static bool canAddExtra(TechWorkOrder order) => WorkOrderRules.isOpen(order.status);
 
-  /// Only one added by the owner and not bought: the others leave with a new quote.
-  static bool canRemove(TechPart part) => isExtra(part) && !isBought(part);
+  /// Only one added by the owner and not bought: the others leave with a new quote. One from the stock
+  /// goes back to it.
+  static bool canRemove(TechPart part) => isExtra(part) && !isBought(part) && !isFromStock(part);
 
   static WorkOrderOutcome remove(
     TechWorkOrder order,
@@ -340,14 +427,25 @@ abstract final class PartRules {
     List<PartEdit> edits, {
     required DateTime at,
     bool hasArrival = false,
+    Stock? stock,
   }) {
     final all = merged(parts, edits);
-    final after = withOpenOrders(withCosts(order, all), edits);
+    final after = settled(order, all, edits);
     final canStart = hasArrival && order.status == WoStatus.awaitingParts && !all.any(isAwaited);
     return (
       order: canStart ? WorkOrderRules.enter(after, WoStatus.awaitingRepair, at: at, note: allHere) : after,
       parts: edits,
+      stock: stock?.writes ?? const [],
     );
+  }
+
+  /// [order] with what follows from [all] its parts after [edits].
+  static TechWorkOrder settled(TechWorkOrder order, Iterable<TechPart> all, List<PartEdit> edits) {
+    final after = withOpenOrders(withCosts(order, all), edits);
+    final closure = after.closure;
+    return closure == null
+        ? after
+        : after.copyWith(closure: closure.copyWith(undecidedParts: all.where(isUndecided).length));
   }
 
   static String? _text(String text) => text.trim().isEmpty ? null : text.trim();

@@ -11,14 +11,20 @@ class TechStore extends DomainStore {
   TechStore({required super.marks}) : super('tech');
 
   /// The copy on the phone changes at once; the commit itself only ends when the server answers, so
-  /// nothing waits for it. Sent twice after a lost answer, it leaves the same: there are no
-  /// increments here. When the rules refuse it, [refusedAs] tells the owner why instead of the code.
-  void commit(void Function(WriteBatch batch) fill, {String? refusedAs}) {
+  /// nothing waits for it. When the rules refuse it, [refusedAs] tells the owner why instead of the code.
+  ///
+  /// Sent twice after a lost answer, a batch leaves the same. One that moves the stock has increments:
+  /// the rules refuse its copy, and [wasApplied] finds out that the first one got in.
+  void commit(void Function(WriteBatch batch) fill, {String? refusedAs, Future<bool> Function()? wasApplied}) {
     final batch = db.batch();
     fill(batch);
     unawaited(
-      batch.commit().catchError((Object error) {
+      batch.commit().catchError((Object error) async {
         final code = error is FirebaseException ? error.code : error.runtimeType.toString();
+        if (code == 'permission-denied' && wasApplied != null && await wasApplied()) {
+          debugPrint('tech: repeated write refused');
+          return;
+        }
         debugPrint('tech: write refused ($code)');
         addWriteError(code == 'permission-denied' ? refusedAs ?? code : code);
       }),

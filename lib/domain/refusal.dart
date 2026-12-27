@@ -7,6 +7,7 @@ enum Refusal {
   needsConnection,
   statusChange,
   workOrderChanged,
+  stockChanged,
   workOrderInProgress,
   numberingStarted,
   refundTooHigh,
@@ -14,6 +15,8 @@ enum Refusal {
   hasPurchases,
   orderedQuantity,
   supplierExists,
+  stockUsed,
+  hasStockParts,
 }
 
 final class RefusedException implements Exception {
