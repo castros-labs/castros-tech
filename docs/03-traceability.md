@@ -26,8 +26,8 @@
 | US-TECH-05 | RF-TECH-66 | Visibilidade: custos, margens, lucro e concorrência só nas vistas internas | TC-TECH-66 | U+S+G | ORC-14 |
 | US-TECH-05 | RF-TECH-69 | Total múltiplo de 5 €, alvo por escalões face à concorrência, subida até ao alvo, descida de 5 € acima do teto (lucro mínimo 20 €) | TC-TECH-69 | U+V+G | ORC-08…10, ORC-15…17, `tech-pricing.json` |
 | US-TECH-26 | RF-TECH-68 | Base de preços alimentada pelos orçamentos, com preços das lojas de referência | TC-TECH-68 | U+I+G | ORC-12, ORC-13, ORC-24 |
-| US-TECH-06 | RF-TECH-13 | Uma WO cancelada passa ao estado Concluída com a observação "Cancelada" + motivo (lis… | TC-TECH-13 | U+I+V+G | CAN-01, REP-07, `tech-profit.json` |
-| US-TECH-06 | RF-TECH-70 | Peças de uma WO cancelada: inventário ou devolução, prejuízo com o cálculo | TC-TECH-70 | U+V+G | CAN-02…05, `tech-pricing.json` |
+| US-TECH-06 | RF-TECH-13 | Uma WO cancelada passa ao estado Concluída com a observação "Cancelada" + motivo (lis… | TC-TECH-13 | U+I+V+G | CAN-01, CAN-10, CAN-11, REP-07, `tech-profit.json` |
+| US-TECH-06 | RF-TECH-70 | Peças de uma WO cancelada: inventário ou devolução, prejuízo com o cálculo | TC-TECH-70 | U+V+G | CAN-02…05, CAN-07…09, CAN-12, `tech-pricing.json`, `tech-cancelled-parts.json` |
 | US-TECH-27 | RF-TECH-74 | Código de desbloqueio na receção e no cartão do equipamento | TC-TECH-74 | W+I+G | COD-01, COD-04, COD-05 |
 | US-TECH-27 | RF-TECH-75 | Guardado no equipamento; "Código … · Ainda é este?" visível (padrão desenhado); sem apagamento | TC-TECH-75 | U+W+G | COD-03, COD-04, COD-06 |
 | US-TECH-27 | RF-TECH-76 | Escondido até "Mostrar"; sem copiar | TC-TECH-76 | W+G | COD-02 |
@@ -47,9 +47,9 @@
 | US-TECH-08 | RF-TECH-81 | Fornecedores com garantia por defeito e limite de reembolso dos portes | TC-TECH-81 | E+W | — |
 | US-TECH-08 | RF-TECH-82 | A WO segue as peças: Aguarda Peças → Aguarda Reparação | TC-TECH-82 | U+V+G | ENC-01, ENC-03, ENC-10, `tech-warranty.json` |
 | US-TECH-08 | RF-TECH-85 | Alerta de encomenda atrasada | TC-TECH-85 | U+V+G | ENC-04, `tech-dates-alerts.json` |
-| US-TECH-09 | RF-TECH-20 | Entrada de lote | TC-TECH-20 | U+V | `tech-stock.json` |
-| US-TECH-09 | RF-TECH-21 | Consumo numa WO (peça com origem "stock") | TC-TECH-21 | U+I | — |
-| US-TECH-09 | RF-TECH-22 | Lista de stock com a quantidade, o custo médio, o valor em stock e um alerta de stock… | TC-TECH-22 | I | — |
+| US-TECH-09 | RF-TECH-20 | Entrada de lote | TC-TECH-20 | U+V+G | STK-01, STK-02, STK-08, `tech-stock.json` |
+| US-TECH-09 | RF-TECH-21 | Consumo numa WO (peça com origem "stock") | TC-TECH-21 | U+I+G | STK-03…05, STK-09, STK-10 |
+| US-TECH-09 | RF-TECH-22 | Lista de stock com a quantidade, o custo médio, o valor em stock e um alerta de stock… | TC-TECH-22 | I+G | STK-06, STK-07 |
 | US-TECH-09 | RF-TECH-71 | Peças guardadas de WOs canceladas consumidas primeiro com custo 0 | TC-TECH-71 | U+V+G | CAN-06, `tech-stock.json` |
 | US-TECH-10 | RF-TECH-23 | Aba "Consumíveis & Ferramentas" | TC-TECH-23 | I | — |
 | US-TECH-10 | RF-TECH-67 | Gestão na aba | TC-TECH-67 | I | — |

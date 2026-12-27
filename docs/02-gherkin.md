@@ -186,7 +186,7 @@ Funcionalidade: Decidir o destino das peças quando uma WO é cancelada
   Cenário: CAN-01 — a app pergunta o destino de cada peça comprada
     Quando concluo a WO como "Cancelada" com o motivo "Peça indisponível"
     Então a app pergunta para "Ecrã" e "Bateria": "Guardar em inventário" ou "Devolver ao fornecedor"
-    E oferece "Aplicar a todas"
+    E oferece "Guardar todas", "Devolver todas" e "Decidir depois"
 
   Cenário: CAN-02 — guardar em inventário
     Dada apenas a peça "Ecrã"
@@ -215,7 +215,110 @@ Funcionalidade: Decidir o destino das peças quando uma WO é cancelada
     Dado que o "Ecrã" da WO-0042 foi guardado em inventário
     Quando é usado na WO-0050
     Então o preço ao cliente da WO-0050 é calculado sobre 38,50 €
-    E o custo dessa peça no lucro da WO-0050 é 0 com a nota "custo já contabilizado na WO-0042"
+    E o custo dessa peça no lucro da WO-0050 é 0 com a nota "Custo já contabilizado na WO-0042"
+
+  Cenário: CAN-07 — decidir depois
+    Quando concluo a WO como "Cancelada" e escolho "Decidir depois"
+    Então a WO mostra "Peças por decidir" e o prejuízo conta as duas peças
+    E a Bancada encontra-a com o filtro "Peças por decidir"
+    E posso decidir mais tarde em "Decidir peças"
+
+  Cenário: CAN-08 — uma peça ainda a caminho
+    Dado que o "Ecrã" foi encomendado e ainda não chegou
+    Quando escolho "Guardar em inventário" para o "Ecrã"
+    Então ele só entra no stock quando toco em "Chegou"
+
+  Esquema do Cenário: CAN-09 — o reembolso que chega
+    Dado que devolvi as duas peças com portes de 4,50 € e reembolso previsto de 62,16 €
+    Quando <acontece>
+    Então o prejuízo é <prejuízo>
+    E <finance>
+
+    Exemplos:
+      | acontece                                | prejuízo | finance                              |
+      | ainda não chegou                        | 10,67 €  | a Finance não recebe nenhum reembolso |
+      | registo "Recebido" com 62,16 €          | 10,67 €  | a Finance recebe +62,16 €            |
+      | registo "Recebido" com 55,94 €          | 16,89 €  | a Finance recebe +55,94 €            |
+      | escolho "Não vai haver reembolso"       | 72,83 €  | a Finance não recebe nenhum reembolso |
+
+  Cenário: CAN-10 — reabrir uma WO cancelada
+    Dado que guardei a "Bateria" e devolvi o "Ecrã"
+    Quando toco em "Reabrir"
+    Então a "Bateria" sai do stock e volta à WO com o custo de 23,66 €
+    E o "Ecrã" continua devolvido, com os portes e o reembolso como custo da WO
+
+  Cenário: CAN-11 — reabrir com a peça já usada noutra WO
+    Dado que a "Bateria" guardada foi usada na WO-0050
+    Quando toco em "Reabrir" na WO-0042
+    Então a app avisa que a "Bateria" não volta
+    E o custo dela continua na WO-0042
+
+  Cenário: CAN-12 — corrigir uma devolução que a Finance já confirmou
+    Dado que a Finance confirmou os portes de devolução de 4,50 €
+    Quando os corrijo para 5,00 €
+    Então a Finance recebe um estorno de +4,50 € e um aviso de −5,00 €
+```
+
+## Funcionalidade: Stock
+
+```gherkin
+# language: pt
+Funcionalidade: Saber o que há em casa e quanto custou
+  Como dono
+  Quero dar entrada de lotes e tirar peças para as reparações
+  Para saber quantas tenho e o custo certo de cada reparação
+
+  Cenário: STK-01 — entrada de um lote
+    Quando registo 10 "Bateria" por 6,50 € no total, pagas da conta
+    Então cada uma custa 0,65 €
+    E a Finance recebe um aviso de −6,50 €
+
+  Cenário: STK-02 — custo médio de dois lotes
+    Dado que tenho 10 unidades a 0,53 €
+    Quando entram 5 a 0,80 €
+    Então fico com 15 unidades ao custo médio de 0,62 €
+
+  Cenário: STK-03 — a peça só sai com a aprovação
+    Dado um orçamento com uma "Bateria" marcada "Do stock"
+    Quando o envio
+    Então a quantidade em stock não muda
+    E quando o cliente aprova, sai uma unidade ao custo médio
+
+  Cenário: STK-04 — tirar mais do que há
+    Dado que tenho 1 "Bateria"
+    Quando uso 2 numa WO
+    Então a app avisa que não chegam e deixa continuar
+    E o artigo mostra −1 e pede para acertar a quantidade
+
+  Cenário: STK-05 — a peça não foi precisa
+    Quando toco em "Devolver ao stock" na peça da WO
+    Então ela volta ao stock com o custo com que saiu
+    E deixa de contar na WO
+
+  Cenário: STK-06 — acertar a quantidade
+    Dado que tenho 10 unidades a 0,65 €
+    Quando conto 7 e indico o motivo
+    Então a quantidade passa a 7 e o custo médio mantém-se
+
+  Cenário: STK-07 — stock baixo
+    Dado um artigo com o limite de 2 unidades
+    Quando a quantidade desce para 2
+    Então aparece como "Stock baixo" e no filtro com esse nome
+
+  Cenário: STK-08 — anular uma entrada
+    Dado que a Finance já confirmou a compra de um lote
+    Quando toco em "Anular entrada"
+    Então a quantidade e o custo médio são recalculados sem ela
+    E a Finance recebe um estorno
+
+  Cenário: STK-09 — dois telemóveis sem rede
+    Dado que os dois telemóveis estão sem rede
+    Quando um regista uma entrada de 10 e o outro tira 2 para uma WO
+    Então, com a rede de volta, a quantidade soma os dois movimentos
+
+  Cenário: STK-10 — a resposta do servidor perdeu-se
+    Quando a mesma saída é enviada duas vezes
+    Então só conta uma vez
 ```
 
 ## Funcionalidade: Importação do relatório QR

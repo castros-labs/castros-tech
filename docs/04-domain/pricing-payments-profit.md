@@ -178,13 +178,16 @@ More about the window:
 
 ## Cancelled WO: what happens to the parts
 
-When a WO is closed as cancelled and it has parts, the closing dialog **asks what to do with each part bought for this WO** (with "aplicar a todas"):
+When a WO is closed as cancelled and it has parts, the app **asks what to do with each part bought for this WO** (with "Guardar todas" and "Devolver todas"):
 
 | Part origin | Choice | Effect | Counts in the loss |
 |---|---|---|---|
 | Taken from stock | (no question) | Goes back to stock at its cost | Nothing |
-| Bought for this WO | **Guardar em inventário** | Enters stock with `costAlreadyExpensed` ([parts-and-stock.md](parts-and-stock.md#parts-kept-from-a-cancelled-wo)) | Its cost |
-| Bought for this WO | **Devolver ao fornecedor** | Asks for the **return shipping** of each return shipment (one per supplier by default, more can be added) and the **refund** (default: the part's cost) | Its cost, minus the refund |
+| Bought for this WO | **Guardar em inventário** | Enters stock with its units already expensed ([parts-and-stock.md](parts-and-stock.md#parts-kept-from-a-cancelled-wo)) | Its cost |
+| Bought for this WO | **Devolver ao fornecedor** | Asks for the **return shipping** of each return shipment (one per supplier by default, more can be added) and the **expected refund** (default: the cost of its parts) | Its cost, minus the refund |
+| Bought for this WO | **Decidir depois** | Nothing. The WO is marked "Peças por decidir" | Its cost |
+| Still on its way | Any of the above, or cancel the order | Kept: enters stock when it arrives | Its cost, unless the order is cancelled |
+| Not bought yet | (no question) | Leaves the WO | Nothing |
 
 Labour is never charged and never counts. The WO then shows a **negative profit** with the calculation spelled out:
 
@@ -202,7 +205,15 @@ WO profit = − loss
 | Returned with a 10% restocking fee (refund 34,65 €) | 38,50 + 6,17 + 4,50 − 34,65 | **−14,52 €** |
 | Diagnosis only, nothing bought | 0 | **0 €** ("Sem custos") |
 
-The loss is stored in `closure.lossCents`, shown on the WO and the bench card as "Concluída · Cancelada · −10,67 €", and booked in `monthlyStats` on `closedOn`.
+The expected refund counts at once. Finance is only told when it is marked as received, with the real amount. If the supplier gives back less, or nothing, the loss changes with it:
+
+| Refund (parts 62,16 €, shipping 6,17 €, return 4,50 €) | **WO profit** |
+|---|---|
+| Expected or received, 62,16 € | −10,67 € |
+| Received, 55,94 € | −16,89 € |
+| None | −72,83 € |
+
+The loss is **not stored**: whoever shows it adds up the parts and the returns, so it cannot be left behind. It is shown on the WO, with the calculation, and in "Concluídas" on the bench. `closure.undecidedParts` is the only summary, for the filter "Peças por decidir". The total of the month joins `monthlyStats`, on `closedOn`, with the screen "Hoje". Vectors: `tech-cancelled-parts.json`.
 
 ## Payments
 
@@ -255,7 +266,7 @@ closed (cancelled): settled          if paid = 0
 | Level | Formula | Counted on |
 |---|---|---|
 | Per WO (internal) | `final − parts cost (incl. gifts) − shipping cost` = parts margins + labour + rounding of shipping | Shown from `delivered` (before that: "lucro previsto") |
-| Closed (cancelled) WO | `− closure.lossCents` | `closedOn` |
+| Closed (cancelled) WO | `− loss` = −(parts + shipping + return shipping − refunds) | `closedOn` |
 | Month / year | revenue − parts cost − shipping − warranty rework costs − cancelled-WO losses − consumables & tools | `deliveredOn`; losses on `closedOn`; consumables & tools on `spentOn` |
 | Average per WO | margin of WOs delivered in the period (− warranty costs booked in it) / delivered count | Excludes cancelled-WO losses and consumables & tools |
 
