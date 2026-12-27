@@ -92,7 +92,7 @@ abstract final class StockRules {
 
 /// The stock while one change is being made: what it takes and puts back adds up in [writes].
 final class Stock {
-  Stock(Iterable<Doc<TechStockItem>>? items, {required this.at, required this.on, this.woId})
+  Stock(Iterable<Doc<TechStockItem>>? items, {required this.at, required this.on, this.woId, this.claimed = const {}})
     : _items = items == null ? null : {for (final item in items) item.id: item.value};
 
   /// Null while it is not known on this phone.
@@ -100,6 +100,9 @@ final class Stock {
   final DateTime at;
   final LisbonDate on;
   final String? woId;
+
+  /// Parts with a claim to their supplier: they are faulty, and never go back.
+  final Set<String> claimed;
   final writes = <StockWrite>[];
 
   TechStockItem? operator [](String id) => (_items ?? (throw const RefusedException(Refusal.needsConnection)))[id];
@@ -136,6 +139,7 @@ final class Stock {
 
   /// What [take] took goes back as it left.
   TechPart putBack(String partId, TechPart part) {
+    if (claimed.contains(partId)) throw const RefusedException(Refusal.partHasClaim);
     final id = _undo(
       partId,
       part,
@@ -169,6 +173,55 @@ final class Stock {
       stockMovementId: id,
       keepOnArrival: null,
     );
+  }
+
+  /// What a supplier sent instead of [part], which was already counted once: it costs 0 to the next
+  /// repair, and the average stays. [last] is the last movement of the same claim. Returns the item and
+  /// the movement.
+  ({String itemId, String movementId}) addReplacement(
+    String partId,
+    TechPart part,
+    DeviceCategory category, {
+    String? last,
+  }) {
+    final itemId = part.stockItemId ?? part.priceBookId;
+    final id = StockRules.nextId('claim-$partId', last);
+    _add(
+      id,
+      _movement(
+        itemId,
+        TechStockMovementKind.stockIn,
+        part.quantity,
+        this[itemId]?.avgUnitCostCents ?? part.unitCostCents,
+        expensed: part.quantity,
+        partId: partId,
+      ),
+      whenNew: _new((category: category, model: part.model, type: part.partType, description: part.description)),
+      expensedWoIds: [?woId],
+    );
+    return (itemId: itemId, movementId: id);
+  }
+
+  /// It did not arrive after all. Refused when it was already used. Returns the movement.
+  String removeReplacement(String partId, String itemId, int quantity, {required String last}) {
+    final item = this[itemId];
+    if (item == null || min(item.quantityOnHand, item.expensedQuantity) < quantity) {
+      throw const RefusedException(Refusal.stockUsed);
+    }
+    final id = StockRules.nextId('claim-$partId', last);
+    _add(
+      id,
+      _movement(
+        itemId,
+        TechStockMovementKind.stockOut,
+        -quantity,
+        item.avgUnitCostCents,
+        expensed: quantity,
+        partId: partId,
+        undoes: last,
+      ),
+    );
+    return id;
   }
 
   /// The stock still has all of it, at 0.

@@ -314,10 +314,14 @@ class FirestoreWorkOrderRepository implements WorkOrderRepository {
       try {
         // Transactions cannot search, so the parts are looked up before.
         final parts = await _store.fromServer(_parts(id));
+        final claims = await _store.fromServer(_store.collection('claims').where('woId', isEqualTo: id));
         return await _store.onServer(
           (transaction) => _assign(transaction, id, [
             for (final part in parts.docs)
               if (part.data()['bridgeEventId'] case final String event) event,
+            for (final claim in claims.docs)
+              if (_store.read(claim, TechClaim.fromJson)?.value case final claim?)
+                ...BridgeRules.toldClaimEvents(claim),
           ]),
         );
       } on FirebaseException catch (error) {
@@ -327,7 +331,7 @@ class FirestoreWorkOrderRepository implements WorkOrderRepository {
     }
   }
 
-  /// [purchases] are the bridge events of its parts.
+  /// [purchases] are the bridge events of its parts and of their claims.
   Future<void> _assign(Transaction transaction, String id, List<String> purchases) async {
     final order = await transaction.get(_orders.doc(id));
     // Another device was faster, or the answer to the last attempt was lost.

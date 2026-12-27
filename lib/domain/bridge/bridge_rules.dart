@@ -2,6 +2,25 @@ import 'package:castros_contracts/castros_contracts.dart';
 
 enum BridgeWriteKind { same, reversal, created }
 
+/// What moves money in a claim. The names are the ends of the ids of its events.
+enum ClaimMoney {
+  ret(BridgeEventKind.partReturnShipping, BridgeEventDirection.moneyOut, 'portes da reclamação'),
+  rfd(BridgeEventKind.partRefund, BridgeEventDirection.moneyIn, 'reembolso do fornecedor'),
+  retrfd(BridgeEventKind.partReturnShippingRefund, BridgeEventDirection.moneyIn, 'reembolso dos portes');
+
+  const ClaimMoney(this.kind, this.direction, this.words);
+
+  final BridgeEventKind kind;
+  final BridgeEventDirection direction;
+  final String words;
+
+  String eventId(TechClaim claim) => switch (this) {
+    ret => claim.shippingEventId,
+    rfd => claim.partRefundEventId,
+    retrfd => claim.shippingRefundEventId,
+  };
+}
+
 /// An event of `bridge/main/events` to write.
 typedef BridgeWrite = ({BridgeWriteKind kind, BridgeEvent event});
 
@@ -141,6 +160,84 @@ abstract final class BridgeRules {
     return on == null || fundingKey == null || !amount.isPositive
         ? null
         : (amount: amount, on: on, fundingKey: fundingKey);
+  }
+
+  /// A step or a correction of the claim [partId] (`claimEvents` of `tech-warranty.json`). [before] is null
+  /// when it opens. [after] already carries the ids of its events: see [withClaimEventIds].
+  static List<BridgeWrite> claim({
+    required String partId,
+    required String woNumber,
+    required TechClaim? before,
+    required TechClaim after,
+    required BridgeEvent? Function(String eventId) current,
+  }) => [
+    for (final money in ClaimMoney.values)
+      if ((claimMoney(before, money), claimMoney(after, money)) case (final old, final next) when old != next)
+        ..._write(
+          woNumber,
+          current: old == null ? null : current(money.eventId(before!))!,
+          next: next == null
+              ? null
+              : BridgeEvent(
+                  eventId: money.eventId(after),
+                  kind: money.kind,
+                  direction: money.direction,
+                  amountCents: next.amount,
+                  occurredOn: next.on,
+                  fundingKey: next.fundingKey,
+                  description: '$woNumber · ${money.words}',
+                  reference: BridgeEventReference(woId: after.woId, woNumber: woNumber, partId: partId),
+                  status: BridgeEventStatus.pending,
+                ),
+        ),
+  ];
+
+  /// What castros-finance knows. Null: nothing moved yet, or it was already paid some other way.
+  static ({Money amount, LisbonDate on, String fundingKey})? claimMoney(TechClaim? claim, ClaimMoney money) {
+    if (claim == null || claim.deletedAt != null) return null;
+    final refund = money == ClaimMoney.rfd ? claim.partRefund : claim.shippingRefund;
+    final (amount, on, fundingKey) = money == ClaimMoney.ret
+        ? (claim.shipment?.shippingCents, claim.shipment?.shippedOn, claim.shipment?.fundingKey)
+        : refund?.state == TechRefundState.received
+        ? (refund?.amountCents, refund?.receivedOn, refund?.fundingKey)
+        : (null, null, null);
+    return amount == null || !amount.isPositive || on == null || fundingKey == null
+        ? null
+        : (amount: amount, on: on, fundingKey: fundingKey);
+  }
+
+  static List<String> toldClaimEvents(TechClaim claim) => [
+    for (final money in ClaimMoney.values)
+      if (claimMoney(claim, money) != null) money.eventId(claim),
+  ];
+
+  /// Like [withEventIds].
+  static TechClaim withClaimEventIds(
+    String partId,
+    TechClaim before,
+    TechClaim after,
+    BridgeEvent? Function(String eventId) current,
+  ) {
+    String next(ClaimMoney money) {
+      final id = money.eventId(before);
+      final (old, now) = (claimMoney(before, money), claimMoney(after, money));
+      if (old == null || old == now) return id;
+      return now != null && current(id)!.status == BridgeEventStatus.pending
+          ? id
+          : claimEventId(partId, money, last: id);
+    }
+
+    return after.copyWith(
+      shippingEventId: next(ClaimMoney.ret),
+      partRefundEventId: next(ClaimMoney.rfd),
+      shippingRefundEventId: next(ClaimMoney.retrfd),
+    );
+  }
+
+  /// `part-{id}-ret`, `part-{id}n2-ret`, `part-{id}n3-ret`…
+  static String claimEventId(String partId, ClaimMoney money, {String? last}) {
+    final end = '-${money.name}';
+    return '${partEventId(partId, last: last?.substring(0, last.length - end.length))}$end';
   }
 
   /// A lot of the stock (RF-TECH-20). Annulled, [current] is its event.

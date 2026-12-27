@@ -14,11 +14,14 @@ enum _Destination { keep, giveBack }
 
 /// The destination of the bought parts of a cancelled work order, with what it all costs (RF-TECH-13, 70).
 class DestinationsPage extends ConsumerStatefulWidget {
-  const DestinationsPage(this.order, this.parts, {super.key, required this.action});
+  const DestinationsPage(this.order, this.parts, {super.key, required this.action, required this.claimed});
 
   final TechWorkOrder order;
   final List<Doc<TechPart>> parts;
   final String action;
+
+  /// Parts whose claim says what happens to them.
+  final Set<String> claimed;
 
   @override
   ConsumerState<DestinationsPage> createState() => _DestinationsPageState();
@@ -28,7 +31,7 @@ class _DestinationsPageState extends ConsumerState<DestinationsPage> {
   final _form = GlobalKey<FormState>();
   late final _bought = [
     for (final part in PartRules.current(widget.parts))
-      if (PartRules.isUndecided(part.value)) part,
+      if (PartRules.isUndecided(part.value) && !widget.claimed.contains(part.id)) part,
   ];
   final _chosen = <String, _Destination>{};
 
@@ -200,7 +203,9 @@ class _DestinationsPageState extends ConsumerState<DestinationsPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    TechStrings.lossBreakdown(ClosureRules.preview(widget.order, widget.parts, _destinations.returns)),
+                    TechStrings.lossBreakdown(
+                      ClosureRules.preview(widget.order, widget.parts, _destinations.returns, claimed: widget.claimed),
+                    ),
                     style: theme.textTheme.titleMedium,
                   ),
                   Text(

@@ -2,6 +2,7 @@ import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/doc.dart';
 
 import '../../domain/bridge/bridge_rules.dart';
+import '../../domain/claims/claim_rules.dart';
 import '../../domain/parts/part_rules.dart';
 import '../../domain/price_book/price_book_rules.dart';
 import '../../domain/refusal.dart';
@@ -18,6 +19,9 @@ typedef PartsNow = ({
   List<Doc<TechPart>> parts,
   DocList<BridgeEvent>? events,
   DocList<TechStockItem>? items,
+
+  /// Parts with a claim to their supplier: their purchase stays as it is.
+  Set<String> claimed,
 });
 
 /// Use cases of the parts from the purchase to the installation (RF-TECH-16, 18, 31, 33, 82). The
@@ -64,6 +68,7 @@ final class PartActions {
   }
 
   Future<void> cancel(PartsNow now, String id, {required TechPart before}) {
+    _checkUnclaimed(now, id);
     _checkSame(now, id, before);
     return _change(now, PartRules.cancel(now.order.value, now.parts, id, at: _now()));
   }
@@ -71,8 +76,10 @@ final class PartActions {
   WorkOrderOutcome arrive(PartsNow now, String id, LisbonDate on) =>
       _write(now, PartRules.arrive(now.order.value, now.parts, id, on: on, at: _now(), stock: _stock(now)));
 
-  WorkOrderOutcome putBack(PartsNow now, String id) =>
-      _write(now, PartRules.putBack(now.order.value, now.parts, id, at: _now()));
+  WorkOrderOutcome putBack(PartsNow now, String id) {
+    _checkUnclaimed(now, id);
+    return _write(now, PartRules.putBack(now.order.value, now.parts, id, at: _now()));
+  }
 
   WorkOrderOutcome setInstalled(PartsNow now, String id, {required bool isInstalled}) => _write(
     now,
@@ -90,10 +97,15 @@ final class PartActions {
   WorkOrderOutcome returnToStock(PartsNow now, String id) =>
       _write(now, PartRules.returnToStock(now.order.value, now.parts, id, at: _now(), stock: _stock(now)));
 
-  WorkOrderOutcome remove(PartsNow now, String id) =>
-      _write(now, PartRules.remove(now.order.value, now.parts, id, at: _now()));
+  WorkOrderOutcome remove(PartsNow now, String id) {
+    // It leaves in the claim that it came from.
+    if (ClaimRules.isReplacement(id, now.claimed)) throw const RefusedException(Refusal.partHasClaim);
+    _checkUnclaimed(now, id);
+    return _write(now, PartRules.remove(now.order.value, now.parts, id, at: _now()));
+  }
 
-  Stock _stock(PartsNow now) => Stock(now.items?.docs, at: _now(), on: _today(), woId: now.order.id);
+  Stock _stock(PartsNow now) =>
+      Stock(now.items?.docs, at: _now(), on: _today(), woId: now.order.id, claimed: now.claimed);
 
   WorkOrderOutcome _write(PartsNow now, WorkOrderOutcome outcome) {
     QuoteActions.checkKnown(now.order.value, now.parts);
@@ -132,6 +144,10 @@ final class PartActions {
     } else {
       _repository.update(now.order, outcome.order, parts: outcome.parts, book: learned, events: events);
     }
+  }
+
+  static void _checkUnclaimed(PartsNow now, String id) {
+    if (now.claimed.contains(id)) throw const RefusedException(Refusal.partHasClaim);
   }
 
   static void _checkSame(PartsNow now, String id, TechPart before) {

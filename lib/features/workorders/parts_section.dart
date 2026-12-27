@@ -2,13 +2,16 @@ import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/castros_core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
+import '../../app/routes.dart';
 import '../../app/strings.dart';
 import '../../app/widgets/contact_buttons.dart';
 import '../../app/widgets/section_title.dart';
 import '../../domain/bridge/bridge_rules.dart';
+import '../../domain/claims/claim_rules.dart';
 import '../../domain/files/invoice_rules.dart';
 import '../../domain/parts/part_rules.dart';
 import '../../domain/suppliers/supplier_rules.dart';
@@ -28,6 +31,8 @@ class PartsSection extends ConsumerWidget {
     final canAdd = PartRules.canAddExtra(order.value);
     if (parts.isEmpty && !canAdd) return const SizedBox.shrink();
     final toBuy = partsToBuy(parts);
+    final claims = ref.watch(claimsProvider).value;
+    final claimed = ClaimRules.claimedOf(claims?.docs ?? const [], order.id);
     // Listened to from here, so that a correction already knows what Finance did.
     final events = parts.any((part) => part.value.bridgeEventId != null)
         ? ref.watch(bridgeEventsProvider(order.id)).value
@@ -48,6 +53,8 @@ class PartsSection extends ConsumerWidget {
               part,
               events?.find(part.value.bridgeEventId)?.value,
               invoices: InvoiceRules.of(invoices, part.id),
+              claim: claimed.contains(part.id) ? claims?.find(part.id)?.value : null,
+              isReplacement: ClaimRules.isReplacement(part.id, claimed),
             ),
           ),
         Padding(
@@ -77,7 +84,14 @@ class PartsSection extends ConsumerWidget {
 }
 
 class _PartTile extends ConsumerWidget {
-  const _PartTile(this.order, this.part, this.event, {required this.invoices});
+  const _PartTile(
+    this.order,
+    this.part,
+    this.event, {
+    required this.invoices,
+    required this.claim,
+    required this.isReplacement,
+  });
 
   final Doc<TechWorkOrder> order;
   final Doc<TechPart> part;
@@ -85,6 +99,12 @@ class _PartTile extends ConsumerWidget {
 
   /// How many it has.
   final int invoices;
+
+  /// To its supplier.
+  final TechClaim? claim;
+
+  /// It came from a claim, at no cost.
+  final bool isReplacement;
 
   static const _icons = {
     TechPartState.planned: Icons.shopping_cart_outlined,
@@ -107,6 +127,7 @@ class _PartTile extends ConsumerWidget {
         TechPartState.received => 'Rececionada a ${PtFormat.date(receivedOn!)}',
         TechPartState.installed => 'Instalada a ${PtFormat.date(installedOn!)}',
         TechPartState.keptInInventory => 'Guardada em inventário',
+        TechPartState.returnedToSupplier when claim != null => 'Em reclamação ao fornecedor',
         TechPartState.returnedToSupplier => 'Devolvida ao fornecedor',
         TechPartState.backToStock => 'Voltou ao stock',
       },
@@ -165,6 +186,8 @@ class _PartTile extends ConsumerWidget {
               : 'Garantia do fornecedor até ${PtFormat.date(warrantyUntil)}'
         else if (warranty == null)
           'Sem garantia do fornecedor',
+      if (claim case final claim?) 'Reclamação · ${TechStrings.claimStatuses[claim.status]}',
+      if (isReplacement) 'Peça de substituição do fornecedor, sem custo',
       if (part.value.keepOnArrival ?? false) 'Entra no stock quando chegar',
       if (state == TechPartState.installed && PartRules.isFromStock(part.value)) 'Do stock',
       if (PartRules.isHere(part.value) && part.value.expensedUnits != null) _expensed(ref),
@@ -226,7 +249,17 @@ class _PartTile extends ConsumerWidget {
     child: Text(invoices == 0 ? 'Juntar fatura' : 'Faturas'),
   );
 
+  PopupMenuItem<void>? _claimItem(BuildContext context) => claim != null
+      ? PopupMenuItem(onTap: () => context.push(Routes.claim(part.id)), child: const Text('Ver reclamação'))
+      : ClaimRules.canClaim(part.value)
+      ? PopupMenuItem(
+          onTap: () => context.push(Routes.newClaim(order.id, part.id)),
+          child: const Text('Reclamar ao fornecedor'),
+        )
+      : null;
+
   Widget? _menu(BuildContext context, WidgetRef ref) {
+    final claimItem = _claimItem(context);
     final state = part.value.state;
     final isHere = PartRules.isHere(part.value);
     final isClosed = order.value.status == WoStatus.closed;
@@ -246,15 +279,21 @@ class _PartTile extends ConsumerWidget {
     final isBought = PartRules.isBought(part.value);
     // Sent back, kept or in the stock again: the purchase is what it was.
     if (!isHere && state != TechPartState.planned && state != TechPartState.ordered) {
-      return isBought
-          ? PopupMenuButton<void>(tooltip: 'Opções da peça', itemBuilder: (_) => [_invoicesItem(context, ref)])
+      return isBought || claimItem != null
+          ? PopupMenuButton<void>(
+              tooltip: 'Opções da peça',
+              itemBuilder: (_) => [if (isBought) _invoicesItem(context, ref), ?claimItem],
+            )
           : null;
     }
     final isFromStock = PartRules.isFromStock(part.value);
-    final canBuy = !isBought && !isFromStock && (isHere || PartRules.canAddExtra(order.value));
+    // Its claim counts on how it was bought.
+    final isFree = claim == null && !isReplacement;
+    final canBuy = isFree && !isBought && !isFromStock && (isHere || PartRules.canAddExtra(order.value));
     final canUseStock = state == TechPartState.planned && PartRules.canAddExtra(order.value);
-    final canReturn = PartRules.canReturnToStock(order.value, part.value);
-    if (!isBought && !canBuy && !canReturn && !PartRules.canRemove(part.value)) return null;
+    final canReturn = isFree && PartRules.canReturnToStock(order.value, part.value);
+    final canRemove = isFree && PartRules.canRemove(part.value);
+    if (!isBought && !canBuy && !canReturn && !canRemove && claimItem == null) return null;
     return PopupMenuButton<void>(
       tooltip: 'Opções da peça',
       itemBuilder: (_) => [
@@ -276,12 +315,13 @@ class _PartTile extends ConsumerWidget {
             onTap: () => correctPurchase(context, ref, order.id, part),
             child: const Text('Corrigir compra'),
           ),
-          PopupMenuItem(
-            onTap: () => cancelPurchase(context, ref, order.id, part),
-            child: Text(isHere ? 'Anular compra' : 'Anular encomenda'),
-          ),
+          if (isFree)
+            PopupMenuItem(
+              onTap: () => cancelPurchase(context, ref, order.id, part),
+              child: Text(isHere ? 'Anular compra' : 'Anular encomenda'),
+            ),
         ],
-        if (state == TechPartState.received && !isFromStock)
+        if (isFree && state == TechPartState.received && !isFromStock)
           PopupMenuItem(
             onTap: () => putPartBack(context, ref, order.id, part.id),
             child: const Text('Afinal não chegou'),
@@ -292,7 +332,8 @@ class _PartTile extends ConsumerWidget {
                 setPartInstalled(context, ref, order.id, part.id, isInstalled: state != TechPartState.installed),
             child: Text(state == TechPartState.installed ? 'Não foi instalada' : 'Foi instalada'),
           ),
-        if (PartRules.canRemove(part.value))
+        ?claimItem,
+        if (canRemove)
           PopupMenuItem(
             onTap: () => removePart(context, ref, order.id, part.id),
             child: const Text('Tirar da reparação'),

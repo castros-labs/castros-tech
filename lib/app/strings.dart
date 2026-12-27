@@ -2,6 +2,7 @@ import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/castros_core.dart';
 
 import '../domain/alerts/alert_rules.dart';
+import '../domain/claims/claim_rules.dart';
 import '../domain/files/document_rules.dart';
 import '../domain/files/invoice_rules.dart';
 import '../domain/files/photo_rules.dart';
@@ -39,6 +40,11 @@ abstract final class TechStrings {
     Refusal.hasStockParts => 'Esta reparação tem peças do stock. Devolva-as primeiro ao stock.',
     Refusal.fileUnreadable => 'Não foi possível abrir o ficheiro. Escolha um PDF ou uma imagem.',
     Refusal.fileTooBig => 'O ficheiro tem mais de 5 MB.',
+    Refusal.partHasClaim =>
+      'Esta peça tem uma reclamação ao fornecedor. Elimine primeiro a reclamação, em Mais → Reclamações.',
+    Refusal.claimChanged => 'A reclamação foi alterada entretanto. Veja e tente outra vez.',
+    Refusal.videoUnreadable => 'Não foi possível usar este vídeo. Grave-o com a câmara do telemóvel ou escolha outro.',
+    Refusal.videoTooBig => 'O vídeo tem mais de ${ClaimRules.maxVideoMegabytes} MB. Grave um mais curto.',
     Refusal.expenseChanged => 'O gasto foi alterado entretanto. Veja e tente outra vez.',
     Refusal.hasPayments => 'Esta reparação tem dinheiro registado. Anule primeiro os movimentos.',
   };
@@ -50,6 +56,37 @@ abstract final class TechStrings {
   /// The rules refused it whole: another phone had already made this movement.
   static const stockRefused =
       'A alteração não foi gravada: o stock mudou entretanto. Abra a reparação e tente outra vez.';
+
+  /// The same for a replacement that goes to the stock.
+  static const claimStockRefused =
+      'A peça de substituição não foi gravada: o stock mudou entretanto. Abra a reclamação e tente outra vez.';
+
+  static const claims = 'Reclamações';
+  static const claimStatuses = {
+    TechClaimStatus.exceptionRequested: 'Exceção pedida',
+    TechClaimStatus.exceptionRefused: 'Exceção recusada',
+    TechClaimStatus.rmaOpen: 'RMA aberto',
+    TechClaimStatus.shipped: 'Peça enviada',
+    TechClaimStatus.confirmedReplacement: 'Avaria confirmada: substituição',
+    TechClaimStatus.confirmedRefund: 'Avaria confirmada: reembolso',
+    TechClaimStatus.rejected: 'Avaria não confirmada',
+  };
+
+  /// What the owner should know before asking the supplier. Null inside the warranty.
+  static String? claimWarning(ClaimStart start) => switch (start.cover) {
+    ClaimCover.inWarranty => null,
+    ClaimCover.exceptionWindow => _expired(start),
+    ClaimCover.expired => '${_expired(start)}: recusa provável',
+    ClaimCover.noWarranty || ClaimCover.notReceived => 'Sem garantia registada',
+  };
+
+  static String _expired(ClaimStart start) {
+    final days = start.daysExpired!;
+    return 'Garantia expirada há ${days == 1 ? '1 dia' : '$days dias'}';
+  }
+
+  static const videosFull = 'Cada reparação leva até ${ClaimRules.maxVideos} vídeos.';
+  static const videoNotStored = 'Não foi possível guardar o vídeo neste telemóvel.';
 
   static const overheads = 'Consumíveis e ferramentas';
   static const overheadKinds = {TechOverheadKind.consumable: 'Consumível', TechOverheadKind.tool: 'Ferramenta'};
@@ -176,6 +213,7 @@ abstract final class TechStrings {
     AlertKind.woReadyNotPicked => '$number pronta ${daysAgo(daysInState)}',
     AlertKind.woDeliveredUnpaid => '$number entregue e por pagar',
     AlertKind.woClosedDepositToRefund => '$number com sinal por devolver',
+    AlertKind.claimStalled => '$number com reclamação parada ${daysAgo(daysInState)}',
   };
 
   static const customizeHome = 'Personalizar Hoje';

@@ -3,6 +3,9 @@ import 'package:go_router/go_router.dart';
 
 import '../domain/workorders/bench_filter.dart';
 import '../features/bench/bench_page.dart';
+import '../features/claims/claim_form_page.dart';
+import '../features/claims/claim_page.dart';
+import '../features/claims/claims_page.dart';
 import '../features/clients/client_form_page.dart';
 import '../features/clients/client_page.dart';
 import '../features/clients/clients_page.dart';
@@ -123,6 +126,12 @@ GoRouter buildRouter() => GoRouter(
     GoRoute(
       path: Routes.supplier(':id'),
       builder: (context, state) => SupplierPage(id: state.pathParameters['id']),
+    ),
+    GoRoute(path: Routes.claims, builder: (context, state) => const ClaimsPage()),
+    GoRoute(path: Routes.claim(':id'), builder: (context, state) => ClaimPage(state.pathParameters['id']!)),
+    GoRoute(
+      path: Routes.newClaim(':order', ':part'),
+      builder: (context, state) => ClaimFormPage(state.pathParameters['order']!, state.pathParameters['part']!),
     ),
     GoRoute(path: Routes.pricing, builder: (context, state) => const PricingPage()),
     GoRoute(path: Routes.funding, builder: (context, state) => const FundingPage()),

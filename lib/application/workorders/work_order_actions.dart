@@ -45,10 +45,11 @@ final class WorkOrderActions {
     StatusChange change, {
     Iterable<Doc<TechPart>> parts = const [],
     DocList<TechStockItem>? items,
+    Set<String> claimed = const {},
     Destinations destinations = ClosureRules.later,
   }) {
     final at = _now();
-    final stock = Stock(items?.docs, at: at, on: _today(), woId: order.id);
+    final stock = Stock(items?.docs, at: at, on: _today(), woId: order.id, claimed: claimed);
     final changed = WorkOrderRules.apply(order.value, change, at: at, today: _today());
     WorkOrderOutcome outcome = (order: changed, parts: const [], stock: const []);
     var events = const <BridgeWrite>[];
@@ -83,11 +84,12 @@ final class WorkOrderActions {
     Iterable<Doc<TechPart>> parts,
     Destinations destinations, {
     required DocList<TechStockItem>? items,
+    Set<String> claimed = const {},
   }) {
     if (order == null) throw const RefusedException(Refusal.workOrderChanged);
     QuoteActions.checkKnown(order.value, parts);
     final at = _now();
-    final stock = Stock(items?.docs, at: at, on: _today(), woId: order.id);
+    final stock = Stock(items?.docs, at: at, on: _today(), woId: order.id, claimed: claimed);
     final shipments = ClosureRules.shipments(order.id, destinations.returns, at: at, random: _random);
     final outcome = ClosureRules.settle(
       order.value,

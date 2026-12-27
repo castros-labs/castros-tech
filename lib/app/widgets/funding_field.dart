@@ -56,7 +56,7 @@ class FundingField extends ConsumerWidget {
         ),
       ],
       onChanged: onChanged,
-      validator: (key) => key == null && isRequired ? 'Escolha a origem do dinheiro.' : null,
+      validator: (key) => key == null && isRequired ? 'Escolha uma opção.' : null,
     );
   }
 }

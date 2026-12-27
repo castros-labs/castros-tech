@@ -22,7 +22,7 @@ class _TechAppState extends ConsumerState<TechApp> {
   final _router = buildRouter();
   late final StreamSubscription<AlertTarget<AlertKind>> _taps;
 
-  /// Work order of a notification, tapped before there was a session.
+  /// What a notification opens, tapped before there was a session.
   String? _tapped;
   bool _isRecovered = false;
 
@@ -30,7 +30,7 @@ class _TechAppState extends ConsumerState<TechApp> {
   void initState() {
     super.initState();
     _taps = ref.read(alertSchedulerProvider).taps.listen((target) {
-      _tapped = target.id;
+      _tapped = target.kind == AlertKind.claimStalled ? Routes.claim(target.id) : Routes.workOrder(target.id);
       if (ref.read(ownerSessionProvider).isActive) _openTapped();
     });
     _router.routerDelegate.addListener(_openTapped);
@@ -47,11 +47,11 @@ class _TechAppState extends ConsumerState<TechApp> {
   /// Over what is on screen, so that "back" returns to it. The biometric lock stays above the router:
   /// nothing shows before it is unlocked.
   void _openTapped() {
-    final id = _tapped;
+    final route = _tapped;
     // Right after the start, "Hoje" is not there yet: the listener calls again.
-    if (id == null || _router.routerDelegate.currentConfiguration.isEmpty) return;
+    if (route == null || _router.routerDelegate.currentConfiguration.isEmpty) return;
     _tapped = null;
-    unawaited(_router.push(Routes.workOrder(id)));
+    unawaited(_router.push(route));
   }
 
   void _syncAlerts(List<Alert<AlertKind>>? alerts) {

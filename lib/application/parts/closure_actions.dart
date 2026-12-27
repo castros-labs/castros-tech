@@ -21,9 +21,15 @@ final class ClosureActions {
 
   /// A kept part waits for a decision again.
   void undecide(PartsNow now, String id) {
-    final stock = Stock(now.items?.docs, at: _now(), on: _today(), woId: now.order.id);
+    final stock = Stock(now.items?.docs, at: _now(), on: _today(), woId: now.order.id, claimed: now.claimed);
     final outcome = ClosureRules.undecide(now.order.value, now.parts, id, stock: stock);
     _repository.update(now.order, outcome.order, parts: outcome.parts, stock: outcome.stock);
+  }
+
+  /// The claim of a part was deleted.
+  void unclaim(PartsNow now, String id) {
+    final outcome = ClosureRules.unclaim(now.order.value, now.parts, id);
+    if (outcome.parts.isNotEmpty) _repository.update(now.order, outcome.order, parts: outcome.parts);
   }
 
   /// [before] is the shipment as the owner saw it. When Finance already dealt with its money and that

@@ -9,10 +9,13 @@ import 'package:castros_core/store.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../application/claims/claim_actions.dart';
+import '../application/claims/claim_repository.dart';
 import '../application/clients/client_actions.dart';
 import '../application/clients/client_repository.dart';
 import '../application/devices/device_actions.dart';
 import '../application/devices/device_repository.dart';
+import '../application/files/claim_files.dart';
 import '../application/files/drive_files.dart';
 import '../application/files/file_repository.dart';
 import '../application/files/invoice_repository.dart';
@@ -35,6 +38,7 @@ import '../application/workorders/intake_actions.dart';
 import '../application/workorders/numbering.dart';
 import '../application/workorders/work_order_actions.dart';
 import '../application/workorders/work_order_repository.dart';
+import '../data/firestore/firestore_claim_repository.dart';
 import '../data/firestore/firestore_client_repository.dart';
 import '../data/firestore/firestore_device_repository.dart';
 import '../data/firestore/firestore_file_repository.dart';
@@ -52,6 +56,7 @@ import '../domain/alerts/alert_rules.dart';
 import '../domain/home/home_card.dart';
 import '../domain/payments/funding_rules.dart';
 import '../domain/pricing/pricing.dart';
+import '../domain/workorders/work_order_rules.dart';
 import 'photo_picker.dart';
 import 'strings.dart';
 
@@ -81,6 +86,9 @@ final _stockRepositoryProvider = Provider<StockRepository>(
 );
 final _overheadRepositoryProvider = Provider<OverheadRepository>(
   (ref) => FirestoreOverheadRepository(ref.watch(_storeProvider)),
+);
+final _claimRepositoryProvider = Provider<ClaimRepository>(
+  (ref) => FirestoreClaimRepository(ref.watch(_storeProvider)),
 );
 final _fileRepositoryProvider = Provider<FileRepository>((ref) => FirestoreFileRepository(ref.watch(_storeProvider)));
 final _invoiceRepositoryProvider = Provider<InvoiceRepository>(
@@ -127,6 +135,9 @@ final stockActionsProvider = Provider<StockActions>(
 final overheadActionsProvider = Provider<OverheadActions>(
   (ref) => OverheadActions(ref.watch(_overheadRepositoryProvider), _now, today),
 );
+final claimActionsProvider = Provider<ClaimActions>(
+  (ref) => ClaimActions(ref.watch(_claimRepositoryProvider), _now, today),
+);
 final supplierActionsProvider = Provider<SupplierActions>(
   (ref) => SupplierActions(ref.watch(_supplierRepositoryProvider)),
 );
@@ -146,6 +157,12 @@ final orderFilesProvider = Provider<OrderFiles>(
 );
 final invoicesProvider = Provider<Invoices>(
   (ref) => Invoices(ref.watch(_invoiceRepositoryProvider), ref.watch(driveUploadsProvider), _now, _driveFiles(ref)),
+);
+final claimFilesProvider = Provider<ClaimFiles>(
+  (ref) => ClaimFiles(ref.watch(_claimRepositoryProvider), ref.watch(driveUploadsProvider), _now, _driveFiles(ref)),
+);
+final videosOnTheWayProvider = StreamProvider.autoDispose<Set<String>>(
+  (ref) => ref.watch(claimFilesProvider).watchOnTheWay(),
 );
 DriveFiles _driveFiles(Ref ref) => DriveFiles(
   ref.watch(driveUploadsProvider),
@@ -175,6 +192,11 @@ final stockProvider = StreamProvider<DocList<TechStockItem>>(
 
 final overheadsProvider = StreamProvider<DocList<TechOverheadExpense>>(
   (ref) => _perSession(ref, _overheadRepositoryProvider, (r) => r.watchExpenses()),
+);
+
+/// Claims to the suppliers, the deleted ones too.
+final claimsProvider = StreamProvider<DocList<TechClaim>>(
+  (ref) => _perSession(ref, _claimRepositoryProvider, (r) => r.watchClaims()),
 );
 
 /// What castros-finance did with one of them, while its page is open.
@@ -261,6 +283,7 @@ final releaseProvider = Provider<void>((ref) {
   final uploads = ref.watch(uploadsProvider).value;
   if (orders == null || uploads == null || uploads.every((upload) => upload.state != UploadState.blocked)) return;
   ref.watch(invoicesProvider).release(orders, uploads);
+  ref.watch(claimFilesProvider).release(orders, uploads);
   final devices = ref.watch(devicesProvider).value;
   final settings = ref.watch(_settingsProvider);
   ref
@@ -336,20 +359,36 @@ final alertSchedulerProvider = Provider<AlertScheduler<AlertKind>>(
         description: 'Reparações canceladas com sinal pago',
         icon: 'ic_stat_payment',
       ),
+      AlertKind.claimStalled: (
+        id: 'claims',
+        name: 'Reclamações paradas',
+        description: 'Reclamações ao fornecedor há muitos dias sem novidades',
+        icon: 'ic_stat_shipping',
+      ),
     },
   ),
 );
 
-/// Every notification that should be scheduled on this phone. Null while the work orders load.
+/// Every notification that should be scheduled on this phone. Null while the work orders or the claims load.
 final alertsProvider = Provider<List<Alert<AlertKind>>?>((ref) {
   final orders = ref.watch(workOrdersProvider).value;
-  if (orders == null) return null;
-  return AlertRules.reminders(
-    orders.docs,
-    today: ref.watch(todayProvider),
-    days: ref.watch(alertDaysProvider),
-    titleOf: TechStrings.alert,
-  );
+  final claims = ref.watch(claimsProvider);
+  if (orders == null || !claims.hasValue && !claims.hasError) return null;
+  final today = ref.watch(todayProvider);
+  final days = ref.watch(alertDaysProvider);
+  return [
+    ...AlertRules.reminders(orders.docs, today: today, days: days, titleOf: TechStrings.alert),
+    ...AlertRules.claimReminders(
+      claims.value?.docs ?? const [],
+      today: today,
+      days: days,
+      numberOf: (woId) => switch (orders.find(woId)) {
+        final order? => WorkOrderRules.number(order.value),
+        null => null,
+      },
+      titleOf: TechStrings.alert,
+    ),
+  ];
 });
 
 final homeSettingsProvider = StreamProvider<HomeSettings>(
@@ -391,7 +430,8 @@ final writeErrorsProvider = StreamProvider<String>(
         (code) => switch (code) {
           FirestoreWorkOrderRepository.eventRefused => TechStrings.eventRefused,
           FirestoreWorkOrderRepository.stockRefused => TechStrings.stockRefused,
-          FirestoreOverheadRepository.refused => TechStrings.eventRefused,
+          FirestoreOverheadRepository.refused || FirestoreClaimRepository.refused => TechStrings.eventRefused,
+          FirestoreClaimRepository.stockRefused => TechStrings.claimStockRefused,
           _ => CoreStrings.writeRefused,
         },
       ),

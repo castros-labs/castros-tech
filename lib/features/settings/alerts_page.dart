@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../app/strings.dart';
 import '../../app/widgets/section_title.dart';
+import '../../domain/alerts/alert_rules.dart';
 
 /// From when on something waits for too long, and the notifications of this phone (RF-TECH-53, 54, 85).
 class AlertsPage extends ConsumerStatefulWidget {
@@ -23,22 +24,27 @@ class _AlertsPageState extends ConsumerState<AlertsPage> {
   late final _ready = TextEditingController(text: '${_before.readyDays}');
   late final _stalled = TextEditingController(text: '${_before.stalledDays}');
   late final _late = TextEditingController(text: '${_before.partLateDays}');
+  late final _claims = TextEditingController(text: '${AlertRules.claimStalledDays(_before)}');
 
   @override
   void dispose() {
     _ready.dispose();
     _stalled.dispose();
     _late.dispose();
+    _claims.dispose();
     super.dispose();
   }
 
   void _save() {
     if (!_form.currentState!.validate()) return;
+    final claims = int.parse(_claims.text);
     ref.read(setAlertDaysProvider)(
       TechAlerts(
         stalledDays: int.parse(_stalled.text),
         readyDays: int.parse(_ready.text),
         partLateDays: int.parse(_late.text),
+        // Older versions of the app do not know it: it is only there once the owner changes it.
+        claimStalledDays: claims == AlertRules.claimStalledDays(_before) ? _before.claimStalledDays : claims,
       ),
     );
     context.pop();
@@ -70,6 +76,8 @@ class _AlertsPageState extends ConsumerState<AlertsPage> {
                     label: 'Dias desde a encomenda',
                     helper: 'Só para peças sem data prevista. As outras estão atrasadas no dia seguinte a essa data.',
                   ),
+                  const SizedBox(height: 12),
+                  _DaysField(_claims, label: 'Dias de uma reclamação sem novidades'),
                 ],
               ),
             ),

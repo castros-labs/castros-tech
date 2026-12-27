@@ -26,10 +26,18 @@ class PhotoPicker {
   /// is gone too.
   Future<File?> shootPage() => _shoot('invoice');
 
-  Future<File?> _shoot(String of) async {
+  /// The fault of a part. Like a page, one taken while the app was closed is thrown away.
+  Future<File?> shootVideo() => _shoot('claim', isVideo: true);
+  Future<File?> chooseVideo() async => _file(await _picker.pickVideo(source: ImageSource.gallery));
+
+  Future<File?> _shoot(String of, {bool isVideo = false}) async {
     await _prefs.setString(_key, of);
     try {
-      return _file(await _picker.pickImage(source: ImageSource.camera, requestFullMetadata: false));
+      return _file(
+        isVideo
+            ? await _picker.pickVideo(source: ImageSource.camera)
+            : await _picker.pickImage(source: ImageSource.camera, requestFullMetadata: false),
+      );
     } finally {
       await _prefs.remove(_key);
     }

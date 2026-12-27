@@ -50,11 +50,12 @@ final class QuoteActions {
     Iterable<Doc<TechPart>> parts, {
     required LisbonDate on,
     required DocList<TechStockItem>? items,
+    Set<String> claimed = const {},
     TechWorkOrderStatus? to,
   }) {
     checkKnown(order.value, parts);
     final at = _now();
-    final stock = Stock(items?.docs, at: at, on: _today(), woId: order.id);
+    final stock = Stock(items?.docs, at: at, on: _today(), woId: order.id, claimed: claimed);
     return _write(order, QuoteRules.approve(order.value, parts, on: on, at: at, stock: stock, to: to));
   }
 

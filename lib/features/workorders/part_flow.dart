@@ -3,6 +3,7 @@ import 'package:castros_core/castros_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/parts_now.dart';
 import '../../app/providers.dart';
 import '../../app/strings.dart';
 import '../../app/widgets/feedback.dart';
@@ -14,21 +15,8 @@ import '../../domain/bridge/bridge_rules.dart';
 import '../../domain/files/invoice_rules.dart';
 import '../../domain/parts/part_rules.dart';
 import '../../domain/workorders/quote_rules.dart';
-import '../../domain/refusal.dart';
 import 'part_dialogs.dart';
 import 'purchase_page.dart';
-
-/// The question may have been open for a while: every change is made on what is stored now.
-PartsNow partsNow(WidgetRef ref, String orderId) {
-  final order = ref.read(workOrdersProvider).value?.find(orderId);
-  if (order == null) throw const RefusedException(Refusal.workOrderChanged);
-  return (
-    order: order,
-    parts: ref.read(partsProvider(orderId)).value?.docs ?? const [],
-    events: ref.read(bridgeEventsProvider(orderId)).value,
-    items: ref.read(stockProvider).value,
-  );
-}
 
 Future<PurchaseAnswer?> _askPurchase(BuildContext context, List<Doc<TechPart>> parts) =>
     Navigator.of(context).push(MaterialPageRoute<PurchaseAnswer>(builder: (context) => PurchasePage(parts)));
@@ -121,7 +109,7 @@ Future<void> openPartInvoices(BuildContext context, WidgetRef ref, Doc<TechWorkO
 
 /// The parts that a new invoice is of. Only asked when there are others.
 Future<Purchase?> _askInvoiceParts(BuildContext context, WidgetRef ref, String orderId, String partId) async {
-  final (:order, :parts, events: _, items: _) = partsNow(ref, orderId);
+  final (:order, :parts, events: _, items: _, claimed: _) = partsNow(ref, orderId);
   final stored = ref.read(invoicesOfProvider((of: InvoiceOf.order, id: orderId))).value;
   final part = parts.firstWhere((part) => part.id == partId);
   final others = [
