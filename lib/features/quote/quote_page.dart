@@ -119,8 +119,28 @@ class _QuoteFormState extends ConsumerState<_QuoteForm> {
     return part != null && part.deletedAt == null && PartRules.isBought(part) ? part : null;
   }
 
-  TechQuoteLineInput _withRealCost(TechQuoteLineInput line) =>
-      line.copyWith(unitCostCents: _purchased(line.id)?.unitCostCents ?? line.unitCostCents);
+  /// Already taken from the stock, by id of the line.
+  TechPart? _taken(String id) {
+    final part = ref.read(partsProvider(widget.order.id)).value?.find(id)?.value;
+    return part != null && part.deletedAt == null && PartRules.isFromStock(part) ? part : null;
+  }
+
+  /// The part may have been bought or taken from the stock after the quote.
+  TechQuoteLineInput _withRealCost(TechQuoteLineInput line) {
+    if (_purchased(line.id) case final bought?) {
+      return line.copyWith(unitCostCents: bought.unitCostCents, stockItemId: null);
+    }
+    // A draft already has what the owner chose after that.
+    if (_order.quoteDraft != null || !QuoteRules.isApproved(_order)) return line;
+    return switch (_taken(line.id)) {
+      final taken? => line.copyWith(
+        unitCostCents: taken.unitCostCents,
+        stockItemId: taken.stockItemId,
+        isInHand: false,
+      ),
+      null => line.copyWith(stockItemId: null),
+    };
+  }
 
   TechQuoteLineInput _withNewerPrices(TechQuoteLineInput line) {
     final key = PriceBookRules.partKey(_order.deviceSnapshot.category, line.model, line.partType, line.description);
@@ -153,6 +173,7 @@ class _QuoteFormState extends ConsumerState<_QuoteForm> {
           others: [..._lines.where((other) => other.id != line?.id)],
           device: _order.deviceSnapshot,
           purchased: line == null ? null : _purchased(line.id),
+          taken: line == null ? null : _taken(line.id),
         ),
       ),
     );
@@ -238,6 +259,8 @@ class _QuoteFormState extends ConsumerState<_QuoteForm> {
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(pricingProvider);
+    // Known by the time a part is chosen from it.
+    ref.listen(stockProvider, (_, _) {});
     final arrived = {
       for (final part in PartRules.current(ref.watch(partsProvider(widget.order.id)).value?.docs ?? const []))
         if (!PartRules.isPlanned(part.value)) part.id: part.value.state,
@@ -414,9 +437,10 @@ class _LineTile extends StatelessWidget {
         [
           price,
           switch (state) {
-            TechPartState.planned => 'Por comprar',
+            TechPartState.planned when input.stockItemId == null => 'Por comprar',
             TechPartState.ordered => 'Já encomendada',
-            TechPartState.received || TechPartState.installed => 'Já a tenho',
+            _ when input.stockItemId != null => 'Do stock',
+            _ => 'Já a tenho',
           },
           for (final shop in toAsk)
             input.competitors[shop.id] == null ? 'Falta o preço da ${shop.name}' : '${shop.name}: preço desatualizado',

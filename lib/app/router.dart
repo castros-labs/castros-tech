@@ -16,6 +16,9 @@ import '../features/quote/quote_page.dart';
 import '../features/settings/funding_page.dart';
 import '../features/settings/pricing_page.dart';
 import '../features/settings/settings_page.dart';
+import '../features/stock/lot_page.dart';
+import '../features/stock/stock_item_page.dart';
+import '../features/stock/stock_page.dart';
 import '../features/suppliers/supplier_page.dart';
 import '../features/suppliers/suppliers_page.dart';
 import '../features/workorders/work_order_form_page.dart';
@@ -38,6 +41,9 @@ GoRouter buildRouter() => GoRouter(
           routes: [GoRoute(path: Routes.clients, builder: (context, state) => const ClientsPage())],
         ),
         StatefulShellBranch(
+          routes: [GoRoute(path: Routes.stock, builder: (context, state) => const StockPage())],
+        ),
+        StatefulShellBranch(
           routes: [GoRoute(path: Routes.more, builder: (context, state) => const MorePage())],
         ),
       ],
@@ -55,6 +61,14 @@ GoRouter buildRouter() => GoRouter(
       builder: (context, state) => WorkOrderFormPage(state.pathParameters['id']!),
     ),
     GoRoute(path: Routes.quote(':id'), builder: (context, state) => QuotePage(state.pathParameters['id']!)),
+    GoRoute(
+      path: '${Routes.stock}/entrada',
+      builder: (context, state) => LotPage(itemId: state.uri.queryParameters['artigo']),
+    ),
+    GoRoute(
+      path: '${Routes.stock}/ver',
+      builder: (context, state) => StockItemPage(state.uri.queryParameters['artigo'] ?? ''),
+    ),
     GoRoute(path: Routes.priceBook, builder: (context, state) => const PriceBookPage()),
     GoRoute(
       path: '${Routes.priceBook}/ver',

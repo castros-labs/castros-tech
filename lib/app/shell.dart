@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'providers.dart';
 
-/// Bottom navigation (docs/06-screens.md). "Hoje" and "Stock" join it with their slices.
+/// Bottom navigation (docs/06-screens.md). "Hoje" joins it with its slice.
 class AppShell extends ConsumerWidget {
   const AppShell(this.navigation, {super.key});
 
@@ -30,6 +30,11 @@ class AppShell extends ConsumerWidget {
         destinations: const [
           NavigationDestination(icon: Icon(Icons.build_outlined), selectedIcon: Icon(Icons.build), label: 'Bancada'),
           NavigationDestination(icon: Icon(Icons.people_outline), selectedIcon: Icon(Icons.people), label: 'Clientes'),
+          NavigationDestination(
+            icon: Icon(Icons.inventory_2_outlined),
+            selectedIcon: Icon(Icons.inventory_2),
+            label: 'Stock',
+          ),
           NavigationDestination(icon: Icon(Icons.menu), label: 'Mais'),
         ],
       ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/castros_core.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +11,7 @@ import '../../app/strings.dart';
 import '../../app/widgets/form_fields_view.dart';
 import '../../app/widgets/section_title.dart';
 import '../../app/widgets/shop_price_field.dart';
+import '../../app/widgets/stock_picker.dart';
 import '../../domain/price_book/price_book_rules.dart';
 import '../../domain/pricing/pricing.dart';
 
@@ -26,6 +29,8 @@ final class LineRemoved extends LineResult {
   const LineRemoved();
 }
 
+enum _Origin { toBuy, stock, inHand }
+
 /// One part of the quote: what it is, what it costs, its margin and what the shops charge.
 class LinePage extends ConsumerStatefulWidget {
   const LinePage({
@@ -35,6 +40,7 @@ class LinePage extends ConsumerStatefulWidget {
     required this.others,
     required this.device,
     this.purchased,
+    this.taken,
   });
 
   final TechQuoteLineInput? line;
@@ -46,6 +52,9 @@ class LinePage extends ConsumerStatefulWidget {
 
   /// Bought for an earlier quote: its cost and its quantity are the ones of the purchase.
   final TechPart? purchased;
+
+  /// Already taken from the stock for an earlier quote.
+  final TechPart? taken;
 
   @override
   ConsumerState<LinePage> createState() => _LinePageState();
@@ -64,7 +73,12 @@ class _LinePageState extends ConsumerState<LinePage> {
   late TechMargin _margin = widget.line?.margin ?? _auto;
   late bool _isGift = widget.line?.isGift ?? false;
   late String? _host = widget.line?.giftHostId;
-  late bool _isInHand = widget.line?.isInHand ?? false;
+  late String? _stockItemId = widget.line?.stockItemId;
+  late _Origin _origin = _stockItemId != null
+      ? _Origin.stock
+      : widget.line?.isInHand ?? false
+      ? _Origin.inHand
+      : _Origin.toBuy;
   late bool _isComparable = widget.line?.comparable ?? true;
   late Map<String, TechShopPrice> _prices = widget.line?.competitors ?? const {};
 
@@ -104,6 +118,28 @@ class _LinePageState extends ConsumerState<LinePage> {
     _pricedKey = entry.partKey;
     _version++;
   });
+
+  Future<void> _changeOrigin(_Origin origin) async {
+    if (origin != _Origin.stock) {
+      setState(() {
+        _origin = origin;
+        _stockItemId = null;
+        _version++;
+      });
+      return;
+    }
+    final item = await pickFromStock(context, model: _model.text);
+    if (item == null || !mounted) return;
+    setState(() {
+      _origin = _Origin.stock;
+      _stockItemId = item.id;
+      // What the client reads can already be written.
+      if (_type != item.value.partType || _description.text.trim().isEmpty) _description.text = item.value.description;
+      _type = item.value.partType;
+      _learn();
+    });
+    _changeCost(item.value.avgUnitCostCents);
+  }
 
   void _changeType(TechPartType? type) {
     if (type == null) return;
@@ -165,7 +201,8 @@ class _LinePageState extends ConsumerState<LinePage> {
           margin: _margin,
           isGift: _isGift,
           giftHostId: _isGift ? _host : null,
-          isInHand: _isInHand,
+          isInHand: _origin == _Origin.inHand,
+          stockItemId: _stockItemId,
           comparable: _isComparable,
           // The description or the model may have turned it into a part already priced.
           competitors: {if (_key(_type!) != _pricedKey) ...?_known(_type!)?.competitors, ..._prices},
@@ -187,6 +224,7 @@ class _LinePageState extends ConsumerState<LinePage> {
                 .where((entry) => _type == null || entry.partType == _type)
                 .take(6),
           ];
+    final stockItem = _stockItemId == null ? null : ref.watch(stockProvider).value?.find(_stockItemId)?.value;
     final cost = _cost;
     final isReady = cost != null && (_margin.mode == TechMarginMode.auto || _margin.value != null);
     return FormScaffold(
@@ -262,7 +300,20 @@ class _LinePageState extends ConsumerState<LinePage> {
                     validator: (text) => (text ?? '').trim().isEmpty ? TechStrings.required : null,
                   ),
                   const SizedBox(height: 12),
-                  if (widget.purchased == null)
+                  if (_origin == _Origin.stock)
+                    Text(
+                      [
+                        if (stockItem != null)
+                          stockNote(
+                            stockItem,
+                            int.tryParse(_quantity.text) ?? 1,
+                            taken: widget.taken?.stockItemId == _stockItemId ? widget.taken!.quantity : 0,
+                          ),
+                        if (cost != null) 'Custo de cada uma: ${PtFormat.money(cost)}, só para si.',
+                        if (widget.taken == null) 'Sai do stock quando o cliente aprovar.',
+                      ].join(' '),
+                    )
+                  else if (widget.purchased == null)
                     EuroField(
                       key: ValueKey(('cost', _version)),
                       label: 'Custo de cada uma',
@@ -279,17 +330,25 @@ class _LinePageState extends ConsumerState<LinePage> {
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     decoration: const InputDecoration(labelText: 'Quantidade', counterText: ''),
+                    onChanged: _origin == _Origin.stock ? (_) => setState(() {}) : null,
                     validator: _validateQuantity,
                   ),
                 ],
               ),
             ),
             if (widget.purchased == null)
-              SwitchListTile(
-                title: const Text('Já a tenho'),
-                subtitle: const Text('Não é preciso comprar'),
-                value: _isInHand,
-                onChanged: (isInHand) => setState(() => _isInHand = isInHand),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: SegmentedButton<_Origin>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(value: _Origin.toBuy, label: Text('Por comprar')),
+                    ButtonSegment(value: _Origin.stock, label: Text('Do stock')),
+                    ButtonSegment(value: _Origin.inHand, label: Text('Já a tenho')),
+                  ],
+                  selected: {_origin},
+                  onSelectionChanged: (origins) => unawaited(_changeOrigin(origins.single)),
+                ),
               ),
             SwitchListTile(
               title: const Text('Oferta'),

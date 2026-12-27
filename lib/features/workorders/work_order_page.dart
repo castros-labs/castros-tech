@@ -18,6 +18,7 @@ import '../../app/widgets/unlock_code_card.dart';
 import '../../app/widgets/work_order_tiles.dart';
 import '../../domain/workorders/work_order_rules.dart';
 import '../../domain/workorders/quote_rules.dart';
+import 'closure_section.dart';
 import 'part_flow.dart';
 import 'parts_section.dart';
 import 'payment_section.dart';
@@ -60,48 +61,60 @@ class _WorkOrderPageState extends ConsumerState<WorkOrderPage> {
   }
 
   @override
-  Widget build(BuildContext context) => AsyncDocs(
-    value: ref.watch(workOrdersProvider),
-    builder: (context, orders) {
-      final order = orders.find(widget.id);
-      if (order == null) return const MissingPage('Esta reparação já não existe.');
-      return Scaffold(
-        appBar: AppBar(
-          title: Text(WorkOrderRules.number(order.value)),
-          actions: [
-            if (order.pending) const PendingIcon(),
-            IconButton(
-              icon: const Icon(Icons.edit_outlined),
-              tooltip: TechStrings.edit,
-              onPressed: () => context.push(Routes.editWorkOrder(order.id)),
-            ),
-            // Only one created by mistake: later it is finished as cancelled.
-            if (order.value.status == WoStatus.received)
-              PopupMenuButton<void>(
-                enabled: !_deleting,
-                itemBuilder: (context) => [
-                  PopupMenuItem(onTap: () => unawaited(_delete(order.value)), child: const Text('Eliminar reparação')),
-                ],
+  Widget build(BuildContext context) {
+    // Kept from here: its sections leave the list when they are scrolled away or a keyboard opens in a
+    // page above, and a change would find nothing.
+    ref
+      ..listen(partsProvider(widget.id), (_, _) {})
+      ..listen(bridgeEventsProvider(widget.id), (_, _) {})
+      ..listen(stockProvider, (_, _) {});
+    return AsyncDocs(
+      value: ref.watch(workOrdersProvider),
+      builder: (context, orders) {
+        final order = orders.find(widget.id);
+        if (order == null) return const MissingPage('Esta reparação já não existe.');
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(WorkOrderRules.number(order.value)),
+            actions: [
+              if (order.pending) const PendingIcon(),
+              IconButton(
+                icon: const Icon(Icons.edit_outlined),
+                tooltip: TechStrings.edit,
+                onPressed: () => context.push(Routes.editWorkOrder(order.id)),
               ),
-          ],
-        ),
-        body: ListView(
-          padding: const EdgeInsets.only(bottom: 24),
-          children: [
-            if (_deleting) const LinearProgressIndicator(),
-            _State(order),
-            _Client(order.value),
-            _Device(order),
-            QuoteSection(order),
-            PartsSection(order),
-            PaymentSection(order),
-            _Work(order.value),
-            _History(order.value),
-          ],
-        ),
-      );
-    },
-  );
+              // Only one created by mistake: later it is finished as cancelled.
+              if (order.value.status == WoStatus.received)
+                PopupMenuButton<void>(
+                  enabled: !_deleting,
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      onTap: () => unawaited(_delete(order.value)),
+                      child: const Text('Eliminar reparação'),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+          body: ListView(
+            padding: const EdgeInsets.only(bottom: 24),
+            children: [
+              if (_deleting) const LinearProgressIndicator(),
+              _State(order),
+              _Client(order.value),
+              _Device(order),
+              QuoteSection(order),
+              PartsSection(order),
+              ClosureSection(order),
+              PaymentSection(order),
+              _Work(order.value),
+              _History(order.value),
+            ],
+          ),
+        );
+      },
+    );
+  }
 }
 
 class _State extends ConsumerWidget {

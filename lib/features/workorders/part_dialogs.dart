@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/castros_core.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../app/strings.dart';
 import '../../app/widgets/date_field.dart';
+import '../../app/widgets/stock_picker.dart';
 import '../../domain/parts/part_rules.dart';
 
 /// The day a part arrived: the supplier warranty starts on it (RF-TECH-18).
@@ -49,7 +53,7 @@ class _ArrivalDialogState extends State<ArrivalDialog> {
 }
 
 /// A part outside the quote: a fault found later, or one replaced in warranty.
-class ExtraPartDialog extends StatefulWidget {
+class ExtraPartDialog extends ConsumerStatefulWidget {
   const ExtraPartDialog(this.device, {required this.canQuote, super.key});
 
   final TechDeviceSnapshot device;
@@ -58,21 +62,27 @@ class ExtraPartDialog extends StatefulWidget {
   final bool canQuote;
 
   @override
-  State<ExtraPartDialog> createState() => _ExtraPartDialogState();
+  ConsumerState<ExtraPartDialog> createState() => _ExtraPartDialogState();
 }
 
-class _ExtraPartDialogState extends State<ExtraPartDialog> {
+class _ExtraPartDialogState extends ConsumerState<ExtraPartDialog> {
   final _form = GlobalKey<FormState>();
   final _description = TextEditingController();
   final _quantity = TextEditingController(text: '1');
   TechPartType? _type;
   Money? _cost;
+  Doc<TechStockItem>? _item;
 
   @override
   void dispose() {
     _description.dispose();
     _quantity.dispose();
     super.dispose();
+  }
+
+  Future<void> _pick() async {
+    final item = await pickFromStock(context, model: TechStrings.snapshotName(widget.device));
+    if (item != null && mounted) setState(() => _item = item);
   }
 
   void _changeType(TechPartType? type) {
@@ -86,11 +96,12 @@ class _ExtraPartDialogState extends State<ExtraPartDialog> {
   void _save() {
     if (!_form.currentState!.validate()) return;
     Navigator.pop<ExtraDraft>(context, (
-      type: _type!,
-      description: _description.text.trim(),
+      type: _item?.value.partType ?? _type!,
+      description: _item?.value.description ?? _description.text.trim(),
       model: TechStrings.snapshotName(widget.device),
       quantity: int.parse(_quantity.text),
-      unitCost: _cost!,
+      unitCost: _item?.value.avgUnitCostCents ?? _cost!,
+      stockItemId: _item?.id,
     ));
   }
 
@@ -110,27 +121,47 @@ class _ExtraPartDialogState extends State<ExtraPartDialog> {
                 : 'É um custo seu: não é cobrada ao cliente.',
           ),
           const SizedBox(height: 16),
-          DropdownButtonFormField<TechPartType>(
-            initialValue: _type,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Tipo de peça'),
-            items: [
-              for (final MapEntry(key: type, value: label) in TechStrings.partTypes.entries)
-                DropdownMenuItem(value: type, child: Text(label)),
-            ],
-            onChanged: _changeType,
-            validator: (type) => type == null ? 'Escolha o tipo.' : null,
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _description,
-            maxLength: 80,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Descrição', counterText: ''),
-            validator: (text) => (text ?? '').trim().isEmpty ? TechStrings.required : null,
-          ),
-          const SizedBox(height: 12),
-          EuroField(label: 'Custo de cada uma', onChanged: (cost) => _cost = cost),
+          if (_item case final item?) ...[
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.inventory_2_outlined),
+              title: Text(TechStrings.stockItem(item.value)),
+              subtitle: Text(stockNote(item.value, int.tryParse(_quantity.text) ?? 1)),
+              trailing: IconButton(
+                icon: const Icon(Icons.close),
+                tooltip: 'Não é do stock',
+                onPressed: () => setState(() => _item = null),
+              ),
+            ),
+          ] else ...[
+            OutlinedButton.icon(
+              onPressed: () => unawaited(_pick()),
+              icon: const Icon(Icons.inventory_2_outlined),
+              label: const Text('Escolher do stock'),
+            ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<TechPartType>(
+              initialValue: _type,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Tipo de peça'),
+              items: [
+                for (final MapEntry(key: type, value: label) in TechStrings.partTypes.entries)
+                  DropdownMenuItem(value: type, child: Text(label)),
+              ],
+              onChanged: _changeType,
+              validator: (type) => type == null ? 'Escolha o tipo.' : null,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _description,
+              maxLength: 80,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(labelText: 'Descrição', counterText: ''),
+              validator: (text) => (text ?? '').trim().isEmpty ? TechStrings.required : null,
+            ),
+            const SizedBox(height: 12),
+            EuroField(label: 'Custo de cada uma', onChanged: (cost) => _cost = cost),
+          ],
           const SizedBox(height: 12),
           TextFormField(
             controller: _quantity,
@@ -138,6 +169,7 @@ class _ExtraPartDialogState extends State<ExtraPartDialog> {
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             decoration: const InputDecoration(labelText: 'Quantidade', counterText: ''),
+            onChanged: (_) => setState(() {}),
             validator: (text) => (int.tryParse(text ?? '') ?? 0) < 1 ? 'Indique 1 ou mais.' : null,
           ),
         ],

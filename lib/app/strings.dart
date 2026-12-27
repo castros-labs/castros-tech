@@ -20,6 +20,7 @@ abstract final class TechStrings {
     Refusal.needsConnection => 'Sem ligação. Ligue-se à internet e tente novamente.',
     Refusal.statusChange => 'Esta mudança de estado já não é possível.',
     Refusal.workOrderChanged => 'A reparação foi alterada entretanto.',
+    Refusal.stockChanged => 'O stock foi alterado entretanto. Veja e tente outra vez.',
     Refusal.workOrderInProgress => 'Esta reparação já avançou e não pode ser eliminada. Conclua-a como cancelada.',
     Refusal.numberingStarted => 'A numeração já começou e não pode ser alterada.',
     Refusal.refundTooHigh => 'O cliente ficaria com mais dinheiro devolvido do que pagou.',
@@ -27,12 +28,33 @@ abstract final class TechStrings {
     Refusal.orderedQuantity =>
       'Uma peça deste orçamento já foi comprada noutra quantidade. Para comprar mais, junte outra linha.',
     Refusal.supplierExists => 'Já existe um fornecedor com esse nome.',
+    Refusal.stockUsed => 'Esta peça já saiu do stock para outra reparação.',
+    Refusal.hasStockParts => 'Esta reparação tem peças do stock. Devolva-as primeiro ao stock.',
     Refusal.hasPayments => 'Esta reparação tem dinheiro registado. Anule primeiro os movimentos.',
   };
 
   /// The rules refused it whole: the event had been confirmed while this phone was offline.
   static const eventRefused =
       'O movimento não foi alterado: a Finance já o tinha tratado. Abra-o e corrija-o outra vez.';
+
+  /// The rules refused it whole: another phone had already made this movement.
+  static const stockRefused =
+      'A alteração não foi gravada: o stock mudou entretanto. Abra a reparação e tente outra vez.';
+
+  /// "1 unidade", "12 unidades".
+  static String units(int quantity) =>
+      '${quantity < 0 ? '−' : ''}${quantity.abs()} ${quantity.abs() == 1 ? 'unidade' : 'unidades'}';
+
+  /// "Ecrã · Marca A X10".
+  static String stockItem(TechStockItem item) => [item.description, ?item.model].join(' · ');
+
+  /// "62,16 + 6,17 + 4,50 − 62,16 = 10,67 €": parts, shipping, sending back, refunds. Only for the owner.
+  static String lossBreakdown(WorkOrderCost cost) {
+    String amount(Money money) =>
+        money.isZero ? '0' : PtFormat.money(money).replaceAll('\u00A0€', '').replaceAll(' €', '');
+    return '${amount(cost.parts)} + ${amount(cost.shipping)} + ${amount(cost.returnShipping)} '
+        '− ${amount(cost.refunds)} = ${PtFormat.money(cost.total)}';
+  }
 
   static const paymentKinds = {
     TechPaymentKind.deposit: 'Sinal',

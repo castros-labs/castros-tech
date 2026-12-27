@@ -29,6 +29,11 @@ abstract final class Routes {
   static const newSupplier = '/fornecedores/novo';
   static String supplier(String id) => '/fornecedores/ver/$id';
 
+  static const stock = '/stock';
+  static String newLot({String? itemId}) =>
+      Uri(path: '$stock/entrada', queryParameters: itemId == null ? null : {'artigo': itemId}).toString();
+  static String stockItem(String id) => Uri(path: '$stock/ver', queryParameters: {'artigo': id}).toString();
+
   static const priceBook = '/precos';
   static String price(String id) => Uri(path: '$priceBook/ver', queryParameters: {'peca': id}).toString();
   static const pricing = '/definicoes/orcamentos';

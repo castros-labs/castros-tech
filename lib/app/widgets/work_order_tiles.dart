@@ -2,6 +2,7 @@ import 'package:castros_contracts/castros_contracts.dart';
 import 'package:castros_core/castros_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/parts/closure_rules.dart';
 import '../../domain/parts/part_rules.dart';
 import '../../domain/payments/payment_rules.dart';
 import '../../domain/workorders/work_order_rules.dart';
@@ -31,6 +32,10 @@ class StateAge extends StatelessWidget {
         ? 'por pagar'
         : PaymentRules.summary(order).status == TechPaymentStatus.depositToRefund
         ? 'sinal por devolver'
+        : order.status == WoStatus.closed && ClosureRules.needsDecision(order)
+        ? 'peças por decidir'
+        : ClosureRules.awaitsRefund(order)
+        ? 'reembolso por receber'
         : null;
     return Text.rich(
       TextSpan(
@@ -87,6 +92,10 @@ class WorkOrderTile extends StatelessWidget {
         prefix: [
           clientName ?? clientSnapshot.name,
           if (status == WoStatus.closed && closure != null) TechStrings.closure(closure),
+          // Only for the owner, like the rest of the bench.
+          if (status == WoStatus.closed)
+            if (PaymentRules.profit(order.value) case final profit? when !profit.isZero)
+              'prejuízo ${PtFormat.money(-profit)}',
           '',
         ].join(' · '),
       ),

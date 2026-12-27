@@ -10,12 +10,16 @@ import '../../app/providers.dart';
 import '../../app/routes.dart';
 import '../../app/strings.dart';
 import '../../app/widgets/feedback.dart';
+import '../../app/widgets/stock_picker.dart';
 import '../../app/widgets/stored_code.dart';
 import '../../app/widgets/work_order_undo.dart';
+import '../../domain/parts/closure_rules.dart';
 import '../../domain/parts/part_rules.dart';
 import '../../domain/payments/payment_rules.dart';
 import '../../domain/refusal.dart';
+import '../../domain/stock/stock_rules.dart';
 import '../../domain/workorders/work_order_rules.dart';
+import 'closure_flow.dart';
 import 'payment_flow.dart';
 import 'status_dialogs.dart';
 
@@ -31,12 +35,11 @@ Future<void> changeStatus(BuildContext context, WidgetRef ref, Doc<TechWorkOrder
       return approveQuote(context, ref, order, to: to);
     default:
   }
+  if (to == WoStatus.closed) return _close(context, ref, order);
   var askForCode = false;
   final StatusChange? change;
   if (value.status == WoStatus.closed) {
-    change = StatusChange(to);
-  } else if (to == WoStatus.closed) {
-    change = await _askClosure(context, order.value);
+    change = await _askReopening(context, ref, order) ? StatusChange(to) : null;
   } else if (value.status == WoStatus.delivered && to == WoStatus.inWarranty) {
     final answer = await _askReturn(context, ref, order);
     askForCode = answer?.askForCode ?? false;
@@ -56,7 +59,8 @@ Future<void> changeStatus(BuildContext context, WidgetRef ref, Doc<TechWorkOrder
     context,
     ref,
     order,
-    (current, parts) => ref.read(workOrderActionsProvider).changeStatus(current, accepted, parts: parts),
+    (current, parts, items) =>
+        ref.read(workOrderActionsProvider).changeStatus(current, accepted, parts: parts, items: items),
   );
   if (!done || !context.mounted) return;
   if (askForCode) unawaited(context.push(Routes.unlockCode(value.deviceId, workOrderId: order.id)));
@@ -66,15 +70,87 @@ Future<void> changeStatus(BuildContext context, WidgetRef ref, Doc<TechWorkOrder
 Future<void> approveQuote(BuildContext context, WidgetRef ref, Doc<TechWorkOrder> order, {WoStatus? to}) async {
   final on = await showDialog<LisbonDate>(
     context: context,
-    builder: (context) => ApprovalDialog(order.value.quote!, to: to),
+    builder: (context) => ApprovalDialog(order.value.quote!, to: to, shortages: _shortages(ref, order)),
   );
   if (on == null || !context.mounted) return;
   await _run(
     context,
     ref,
     order,
-    (current, parts) => ref.read(quoteActionsProvider).approve(current, parts, on: on, to: to),
+    (current, parts, items) => ref.read(quoteActionsProvider).approve(current, parts, on: on, to: to, items: items),
   );
+}
+
+/// Parts of the quote that the stock does not have enough of.
+List<String> _shortages(WidgetRef ref, Doc<TechWorkOrder> order) {
+  final items = ref.read(stockProvider).value;
+  final parts = ref.read(partsProvider(order.id)).value;
+  return [
+    for (final line in order.value.quoteInternal?.input.lines ?? const <TechQuoteLineInput>[])
+      if (items?.find(line.stockItemId)?.value case final item?)
+        if (parts?.find(line.id)?.value case final part
+            when item.quantityOnHand +
+                    (part != null && part.deletedAt == null && part.stockItemId == line.stockItemId
+                        ? part.quantity
+                        : 0) <
+                line.quantity)
+          '${line.description}: ${stockNote(item, line.quantity)}',
+  ];
+}
+
+/// Cancelled: why, and what happens to the parts that were bought (RF-TECH-13).
+Future<void> _close(BuildContext context, WidgetRef ref, Doc<TechWorkOrder> order, {TechClosureReason? reason}) async {
+  final parts = [...PartRules.current(ref.read(partsProvider(order.id)).value?.docs ?? const [])];
+  final hasBought = parts.any((part) => PartRules.isUndecided(part.value));
+  final change = await showDialog<StatusChange>(
+    context: context,
+    builder: (context) => ClosureDialog(
+      reason: reason,
+      hasBought: hasBought,
+      hasStock: parts.any((part) => PartRules.isFromStock(part.value) && PartRules.isHere(part.value)),
+    ),
+  );
+  if (change == null || !context.mounted) return;
+  final destinations = hasBought
+      ? await askDestinations(context, order.value, parts, action: 'Concluir como cancelada')
+      : ClosureRules.later;
+  if (destinations == null || !context.mounted) return;
+  await _run(
+    context,
+    ref,
+    order,
+    (current, parts, items) => ref
+        .read(workOrderActionsProvider)
+        .changeStatus(current, change, parts: parts, items: items, destinations: destinations),
+  );
+}
+
+/// Some of its parts may not be there any more.
+Future<bool> _askReopening(BuildContext context, WidgetRef ref, Doc<TechWorkOrder> order) async {
+  final parts = ref.read(partsProvider(order.id)).value?.docs ?? const [];
+  final items = ref.read(stockProvider).value;
+  final gone = [
+    if (items != null)
+      for (final part in ClosureRules.gone(
+        parts,
+        stock: Stock(items.docs, at: DateTime.now(), on: today()),
+      ))
+        TechStrings.partName(part),
+  ];
+  return gone.isEmpty ||
+      await confirm(
+        context,
+        title: 'Reabrir a reparação?',
+        body: [
+          if (gone.length == 1)
+            'Já não volta: ${gone.single}. Foi devolvida ao fornecedor ou já saiu do stock, e continua a contar no custo.'
+          else
+            'Já não voltam: ${gone.join(', ')}. Foram devolvidas ao fornecedor ou já saíram do stock, e continuam a '
+                'contar no custo.',
+          'Se ainda precisar, adicione outra peça.',
+        ].join(' '),
+        action: 'Reabrir',
+      );
 }
 
 /// The client did not accept it: back to the one approved before, or the end of the work order.
@@ -98,27 +174,20 @@ Future<void> declineQuote(BuildContext context, WidgetRef ref, Doc<TechWorkOrder
     );
     if (isPutBack == null || !context.mounted) return;
     if (isPutBack) {
-      await _run(context, ref, order, (current, _) => ref.read(quoteActionsProvider).putBack(current));
+      await _run(context, ref, order, (current, _, _) => ref.read(quoteActionsProvider).putBack(current));
       return;
     }
   }
-  final change = await _askClosure(context, order.value, reason: TechClosureReason.quoteDeclined);
-  if (change == null || !context.mounted) return;
-  await _run(context, ref, order, (current, _) => ref.read(workOrderActionsProvider).changeStatus(current, change));
+  await _close(context, ref, order, reason: TechClosureReason.quoteDeclined);
 }
-
-Future<StatusChange?> _askClosure(BuildContext context, TechWorkOrder order, {TechClosureReason? reason}) =>
-    showDialog<StatusChange>(
-      context: context,
-      builder: (context) => ClosureDialog(reason: reason, hasParts: !order.partsCostCents.isZero),
-    );
 
 /// The question may have been open for a while: the change is made on what is stored now.
 Future<bool> _run(
   BuildContext context,
   WidgetRef ref,
   Doc<TechWorkOrder> asked,
-  WorkOrderOutcome Function(Doc<TechWorkOrder> current, List<Doc<TechPart>> parts) change,
+  WorkOrderOutcome Function(Doc<TechWorkOrder> current, List<Doc<TechPart>> parts, DocList<TechStockItem>? items)
+  change,
 ) async {
   final current = ref.read(workOrdersProvider).value?.find(asked.id);
   late final WorkOrderOutcome outcome;
@@ -126,12 +195,17 @@ Future<bool> _run(
     if (current == null || current.value.status != asked.value.status || current.value.quote != asked.value.quote) {
       throw const RefusedException(Refusal.workOrderChanged);
     }
-    outcome = change(current, ref.read(partsProvider(asked.id)).value?.docs ?? const []);
+    outcome = change(current, ref.read(partsProvider(asked.id)).value?.docs ?? const [], ref.read(stockProvider).value);
   });
   if (done && context.mounted && outcome.order.status != current!.value.status) {
     await _askForMoney(context, ref, asked.id, outcome.order);
     if (!context.mounted) return done;
-    offerUndo(context, asked.id, before: current.value, outcome: outcome);
+    if ((outcome.order.returnShipments?.length ?? 0) != (current.value.returnShipments?.length ?? 0)) {
+      // Something was sent and Finance told: it is annulled there, and not by one touch.
+      showMessage(context, '${WorkOrderRules.number(outcome.order)}: ${TechStrings.statuses[outcome.order.status]}');
+    } else {
+      offerUndo(context, asked.id, before: current.value, outcome: outcome);
+    }
   }
   return done;
 }
