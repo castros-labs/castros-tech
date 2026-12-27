@@ -19,6 +19,8 @@ enum Refusal {
   stockUsed,
   hasStockParts,
   expenseChanged,
+  fileUnreadable,
+  fileTooBig,
 }
 
 final class RefusedException implements Exception {

@@ -25,8 +25,8 @@ final class StockActions {
   final DateTime Function() _now;
   final LisbonDate Function() _today;
 
-  /// Returns the id of the item.
-  String buy(DocList<TechStockItem>? items, LotDraft draft) {
+  /// Returns the ids of the item and of the movement that brought the lot in.
+  ({String itemId, String movementId}) buy(DocList<TechStockItem>? items, LotDraft draft) {
     final stock = _stock(items);
     final id = _repository.newMovementId();
     stock.buy(
@@ -41,7 +41,7 @@ final class StockActions {
     );
     final write = stock.writes.single;
     _repository.add(write, events: BridgeRules.lot(id, write.movement));
-    return write.movement.itemId;
+    return (itemId: write.movement.itemId, movementId: id);
   }
 
   /// [counted] is what is there now. Nothing happens when it is what the stock says.

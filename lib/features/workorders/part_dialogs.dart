@@ -180,3 +180,47 @@ class _ExtraPartDialogState extends ConsumerState<ExtraPartDialog> {
     ],
   );
 }
+
+/// The other parts that an invoice is of.
+class InvoicePartsDialog extends StatefulWidget {
+  const InvoicePartsDialog(this.parts, {super.key, required this.suggested});
+
+  final List<Doc<TechPart>> parts;
+  final List<String> suggested;
+
+  @override
+  State<InvoicePartsDialog> createState() => _InvoicePartsDialogState();
+}
+
+class _InvoicePartsDialogState extends State<InvoicePartsDialog> {
+  late final Set<String> _chosen = {
+    for (final part in widget.parts)
+      if (widget.suggested.contains(part.id)) part.id,
+  };
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Também é a fatura destas peças?'),
+    contentPadding: const EdgeInsets.symmetric(vertical: 16),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final part in widget.parts)
+            CheckboxListTile(
+              title: Text(TechStrings.partName(part.value)),
+              subtitle: Text(
+                ['Comprada a ${PtFormat.date(part.value.orderedOn!)}', ?part.value.supplierName].join(' · '),
+              ),
+              value: _chosen.contains(part.id),
+              onChanged: (isChosen) => setState(() => isChosen! ? _chosen.add(part.id) : _chosen.remove(part.id)),
+            ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text(CoreStrings.cancel)),
+      FilledButton(onPressed: () => Navigator.pop(context, _chosen), child: const Text('Continuar')),
+    ],
+  );
+}

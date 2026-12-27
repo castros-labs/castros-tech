@@ -13,7 +13,10 @@ import '../application/clients/client_actions.dart';
 import '../application/clients/client_repository.dart';
 import '../application/devices/device_actions.dart';
 import '../application/devices/device_repository.dart';
+import '../application/files/drive_files.dart';
 import '../application/files/file_repository.dart';
+import '../application/files/invoice_repository.dart';
+import '../application/files/invoices.dart';
 import '../application/files/order_files.dart';
 import '../application/overhead/overhead_actions.dart';
 import '../application/overhead/overhead_repository.dart';
@@ -35,6 +38,7 @@ import '../application/workorders/work_order_repository.dart';
 import '../data/firestore/firestore_client_repository.dart';
 import '../data/firestore/firestore_device_repository.dart';
 import '../data/firestore/firestore_file_repository.dart';
+import '../data/firestore/firestore_invoice_repository.dart';
 import '../data/firestore/firestore_overhead_repository.dart';
 import '../data/firestore/firestore_price_book_repository.dart';
 import '../data/firestore/firestore_settings_repository.dart';
@@ -43,6 +47,7 @@ import '../data/firestore/firestore_supplier_repository.dart';
 import '../data/firestore/firestore_work_order_repository.dart';
 import '../data/firestore/tech_store.dart';
 import '../data/pdf/pdf_renderer.dart';
+import '../domain/files/invoice_rules.dart';
 import '../domain/alerts/alert_rules.dart';
 import '../domain/home/home_card.dart';
 import '../domain/payments/funding_rules.dart';
@@ -78,6 +83,9 @@ final _overheadRepositoryProvider = Provider<OverheadRepository>(
   (ref) => FirestoreOverheadRepository(ref.watch(_storeProvider)),
 );
 final _fileRepositoryProvider = Provider<FileRepository>((ref) => FirestoreFileRepository(ref.watch(_storeProvider)));
+final _invoiceRepositoryProvider = Provider<InvoiceRepository>(
+  (ref) => FirestoreInvoiceRepository(ref.watch(_storeProvider)),
+);
 final _settingsRepositoryProvider = Provider<SettingsRepository>(
   (ref) => FirestoreSettingsRepository(ref.watch(_storeProvider)),
 );
@@ -133,9 +141,17 @@ final orderFilesProvider = Provider<OrderFiles>(
     ref.watch(driveUploadsProvider),
     const PdfRenderer(),
     _now,
-    // The type only: a message can hold data.
-    onError: (error) => debugPrint('tech: files failed (${error.runtimeType})'),
+    _driveFiles(ref),
   ),
+);
+final invoicesProvider = Provider<Invoices>(
+  (ref) => Invoices(ref.watch(_invoiceRepositoryProvider), ref.watch(driveUploadsProvider), _now, _driveFiles(ref)),
+);
+DriveFiles _driveFiles(Ref ref) => DriveFiles(
+  ref.watch(driveUploadsProvider),
+  ref.watch(_fileRepositoryProvider).orderExists,
+  // The type only: a message can hold data.
+  onError: (error) => debugPrint('tech: files failed (${error.runtimeType})'),
 );
 final photoPickerProvider = Provider<PhotoPicker>((ref) => PhotoPicker(ref.watch(sharedPreferencesProvider)));
 
@@ -182,6 +198,11 @@ final photosProvider = StreamProvider.autoDispose.family<DocList<TechPhoto>, Str
 );
 final documentsProvider = StreamProvider.autoDispose.family<DocList<TechDocument>, String>(
   (ref, orderId) => _perSession(ref, _fileRepositoryProvider, (r) => r.watchDocuments(orderId)),
+);
+
+/// Invoices of one work order, item of the stock or expense, while its page is open.
+final invoicesOfProvider = StreamProvider.autoDispose.family<DocList<TechInvoice>, InvoiceOwner>(
+  (ref, owner) => _perSession(ref, _invoiceRepositoryProvider, (r) => r.watch(owner)),
 );
 
 /// The small copy of a photo that stays on this phone.
@@ -239,6 +260,7 @@ final releaseProvider = Provider<void>((ref) {
   final orders = ref.watch(workOrdersProvider).value;
   final uploads = ref.watch(uploadsProvider).value;
   if (orders == null || uploads == null || uploads.every((upload) => upload.state != UploadState.blocked)) return;
+  ref.watch(invoicesProvider).release(orders, uploads);
   final devices = ref.watch(devicesProvider).value;
   final settings = ref.watch(_settingsProvider);
   ref

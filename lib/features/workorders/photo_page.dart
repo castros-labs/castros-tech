@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../app/strings.dart';
+import '../../app/widgets/feedback.dart';
 import '../../app/widgets/missing_page.dart';
 import '../../application/files/order_files.dart';
 import '../../domain/workorders/work_order_rules.dart';
@@ -114,7 +115,7 @@ class _PhotoPageState extends ConsumerState<PhotoPage> {
               padding: const EdgeInsets.all(16),
               child: Text(
                 [
-                  TechStrings.photoKinds[kind]!,
+                  TechStrings.photoKind(kind),
                   PtFormat.date(WorkOrderRules.dayOf(takenAt)),
                   if (file == null) waiting == null ? 'por enviar noutro telemóvel' : uploadState(waiting),
                 ].join(' · '),
@@ -161,13 +162,8 @@ class _PhotoState extends ConsumerState<_Photo> {
     return file;
   }
 
-  static String _failure(Object? error) => switch (error) {
-    DriveException(failure: DriveFailure.unauthorized) => 'Falta autorizar o Google Drive.',
-    DriveException(failure: DriveFailure.transient) => 'Sem ligação. A fotografia está no Google Drive.',
-    DriveException(code: 404) => 'Já não está no Google Drive.',
-    null => 'Ainda só está no telemóvel que a tirou.',
-    _ => 'Não foi possível abrir a fotografia.',
-  };
+  static String _failure(Object? error) =>
+      error == null ? 'Ainda só está no telemóvel que a tirou.' : driveFailure(error, 'a fotografia');
 
   Future<void> _retry(Object? error) async {
     if (error is DriveException && error.failure == DriveFailure.unauthorized) {
@@ -221,7 +217,7 @@ class _PhotoState extends ConsumerState<_Photo> {
         child: Center(
           child: Image.file(
             file,
-            semanticLabel: TechStrings.photoKinds[widget.photo.value.kind],
+            semanticLabel: TechStrings.photoKind(widget.photo.value.kind),
             errorBuilder: (_, _, _) =>
                 const Text('Não foi possível abrir a fotografia.', style: TextStyle(color: Colors.white)),
           ),

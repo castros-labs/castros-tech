@@ -11,8 +11,10 @@ import '../../app/widgets/date_field.dart';
 import '../../app/widgets/feedback.dart';
 import '../../app/widgets/form_fields_view.dart';
 import '../../app/widgets/funding_field.dart';
+import '../../app/widgets/invoices.dart';
 import '../../app/widgets/section_title.dart';
 import '../../app/widgets/supplier_field.dart';
+import '../../domain/files/invoice_rules.dart';
 import '../../domain/stock/stock_rules.dart';
 
 /// "Entrada": units bought to have at home (RF-TECH-20), of a new item or of [itemId].
@@ -37,9 +39,18 @@ class _LotPageState extends ConsumerState<LotPage> {
   String? _supplierId;
   String? _supplierName;
   String? _funding;
+  late final InvoiceDrafts _invoices;
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _invoices = InvoiceDrafts(ref.read(invoicesProvider));
+  }
 
   @override
   void dispose() {
+    _invoices.dispose();
     _description.dispose();
     _model.dispose();
     _quantity.dispose();
@@ -65,10 +76,12 @@ class _LotPageState extends ConsumerState<LotPage> {
   }
 
   Future<void> _save(TechStockItem? item) async {
-    if (!_form.currentState!.validate()) return;
+    if (!_form.currentState!.validate() || _invoices.isWorking || _isSaving) return;
+    _isSaving = true;
+    late final ({String itemId, String movementId}) lot;
     final saved = await attempt(
       context,
-      () async => ref.read(stockActionsProvider).buy(ref.read(stockProvider).value, (
+      () async => lot = ref.read(stockActionsProvider).buy(ref.read(stockProvider).value, (
         part: _part(item)!,
         quantity: int.parse(_quantity.text),
         total: _total!,
@@ -78,8 +91,15 @@ class _LotPageState extends ConsumerState<LotPage> {
         fundingKey: FundingField.stored(_funding),
       )),
     );
-    if (!saved || !mounted) return;
-    showMessage(context, 'Entrada registada');
+    if (!mounted) return;
+    if (!saved) {
+      _isSaving = false;
+      return;
+    }
+    final purchase = Purchase.lot(lot.itemId, lot.movementId, _boughtOn);
+    final isKept = await keepInvoices(ref, purchase, _invoices.take());
+    if (!mounted) return;
+    showMessage(context, isKept ? 'Entrada registada' : 'Entrada registada. ${TechStrings.invoiceNotStored}');
     context.pop();
   }
 
@@ -209,6 +229,8 @@ class _LotPageState extends ConsumerState<LotPage> {
                     }),
                   ),
                   DateField(label: 'Comprada a', value: _boughtOn, onChanged: (on) => setState(() => _boughtOn = on)),
+                  gap,
+                  InvoiceDraftsField(_invoices),
                 ],
               ),
             ),

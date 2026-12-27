@@ -6,10 +6,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../app/strings.dart';
 import '../../app/widgets/feedback.dart';
+import '../../app/widgets/invoices.dart';
 import '../../app/widgets/stock_picker.dart';
 import '../../app/widgets/work_order_undo.dart';
 import '../../application/parts/part_actions.dart';
 import '../../domain/bridge/bridge_rules.dart';
+import '../../domain/files/invoice_rules.dart';
 import '../../domain/parts/part_rules.dart';
 import '../../domain/workorders/quote_rules.dart';
 import '../../domain/refusal.dart';
@@ -28,30 +30,37 @@ PartsNow partsNow(WidgetRef ref, String orderId) {
   );
 }
 
-Future<PurchaseDraft?> _askPurchase(BuildContext context, List<Doc<TechPart>> parts) =>
-    Navigator.of(context).push(MaterialPageRoute<PurchaseDraft>(builder: (context) => PurchasePage(parts)));
+Future<PurchaseAnswer?> _askPurchase(BuildContext context, List<Doc<TechPart>> parts) =>
+    Navigator.of(context).push(MaterialPageRoute<PurchaseAnswer>(builder: (context) => PurchasePage(parts)));
 
 /// Records the purchase of [parts], or of the ones the owner leaves chosen.
 Future<void> buyParts(BuildContext context, WidgetRef ref, String orderId, List<Doc<TechPart>> parts) async {
-  final draft = await _askPurchase(context, parts);
-  if (draft == null || !context.mounted) return;
+  final answer = await _askPurchase(context, parts);
+  if (answer == null || !context.mounted) return;
+  final (purchase: draft, :invoices) = answer;
   late final PartsNow now;
   late final WorkOrderOutcome outcome;
   final done = await attempt(context, () async {
     now = partsNow(ref, orderId);
     outcome = ref.read(partActionsProvider).buy(now, draft, ref.read(priceBookProvider).value);
   });
-  if (!done || !context.mounted) return;
+  if (!done) return ref.read(invoicesProvider).dropAll(invoices);
+  final purchase = Purchase.parts(now.order, [...draft.unitCosts.keys], draft.orderedOn);
+  final isKept = await keepInvoices(ref, purchase, invoices);
+  if (!context.mounted) return;
   // With the last one already in hand, the repair can start.
   final hasMoved = outcome.order.status != now.order.value.status;
   showMessage(
     context,
-    hasMoved ? 'Compra registada: ${TechStrings.statuses[outcome.order.status]}' : 'Compra registada',
+    [
+      hasMoved ? 'Compra registada: ${TechStrings.statuses[outcome.order.status]}' : 'Compra registada',
+      if (!isKept) TechStrings.invoiceNotStored,
+    ].join('. '),
   );
 }
 
 Future<void> correctPurchase(BuildContext context, WidgetRef ref, String orderId, Doc<TechPart> part) async {
-  final draft = await _askPurchase(context, [part]);
+  final draft = (await _askPurchase(context, [part]))?.purchase;
   if (draft == null || !context.mounted) return;
   final isSeen = _isSeen(ref, orderId, part.value);
   final done = await attempt(
@@ -87,14 +96,49 @@ Future<void> cancelPurchase(BuildContext context, WidgetRef ref, String orderId,
           ? 'A peça sai da reparação.'
           : 'A peça volta a ficar por comprar.',
       if (_isSeen(ref, orderId, part.value)) 'A Finance já a tratou: vai receber um estorno para confirmar.',
+      if (InvoiceRules.of(ref.read(invoicesOfProvider((of: InvoiceOf.order, id: orderId))).value, part.id) > 0)
+        'A fatura vai para o lixo do Google Drive, a não ser que seja também de outra peça.',
     ].join(' '),
     action: 'Anular',
   );
   if (!accepted || !context.mounted) return;
-  await attempt(
+  final invoices = ref.read(invoicesProvider);
+  final done = await attempt(
     context,
     () => ref.read(partActionsProvider).cancel(partsNow(ref, orderId), part.id, before: part.value),
   );
+  if (done) invoices.partAnnulled(orderId, part.id);
+}
+
+/// The invoices of [part], and those that it shares with other parts (RF-TECH-19).
+Future<void> openPartInvoices(BuildContext context, WidgetRef ref, Doc<TechWorkOrder> order, Doc<TechPart> part) =>
+    openInvoices(
+      context,
+      Purchase.parts(order, [part.id], part.value.orderedOn!),
+      name: TechStrings.partName(part.value),
+      askPurchase: (context) => _askInvoiceParts(context, ref, order.id, part.id),
+    );
+
+/// The parts that a new invoice is of. Only asked when there are others.
+Future<Purchase?> _askInvoiceParts(BuildContext context, WidgetRef ref, String orderId, String partId) async {
+  final (:order, :parts, events: _, items: _) = partsNow(ref, orderId);
+  final stored = ref.read(invoicesOfProvider((of: InvoiceOf.order, id: orderId))).value;
+  final part = parts.firstWhere((part) => part.id == partId);
+  final others = [
+    for (final other in parts)
+      if (other.id != partId &&
+          other.value.deletedAt == null &&
+          PartRules.isBought(other.value) &&
+          InvoiceRules.room(InvoiceRules.of(stored, other.id)) > 0)
+        other,
+  ];
+  final ids = others.isEmpty
+      ? const <String>{}
+      : await showDialog<Set<String>>(
+          context: context,
+          builder: (context) => InvoicePartsDialog(others, suggested: InvoiceRules.samePurchase(parts, partId)),
+        );
+  return ids == null ? null : Purchase.parts(order, [partId, ...ids], part.value.orderedOn!);
 }
 
 Future<void> receivePart(BuildContext context, WidgetRef ref, String orderId, Doc<TechPart> part) async {

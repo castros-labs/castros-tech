@@ -3,6 +3,7 @@ import 'package:castros_core/castros_core.dart';
 
 import '../domain/alerts/alert_rules.dart';
 import '../domain/files/document_rules.dart';
+import '../domain/files/invoice_rules.dart';
 import '../domain/files/photo_rules.dart';
 import '../domain/payments/payment_rules.dart';
 import '../domain/profit/period.dart';
@@ -36,6 +37,8 @@ abstract final class TechStrings {
     Refusal.supplierExists => 'Já existe um fornecedor com esse nome.',
     Refusal.stockUsed => 'Esta peça já saiu do stock para outra reparação.',
     Refusal.hasStockParts => 'Esta reparação tem peças do stock. Devolva-as primeiro ao stock.',
+    Refusal.fileUnreadable => 'Não foi possível abrir o ficheiro. Escolha um PDF ou uma imagem.',
+    Refusal.fileTooBig => 'O ficheiro tem mais de 5 MB.',
     Refusal.expenseChanged => 'O gasto foi alterado entretanto. Veja e tente outra vez.',
     Refusal.hasPayments => 'Esta reparação tem dinheiro registado. Anule primeiro os movimentos.',
   };
@@ -274,13 +277,20 @@ abstract final class TechStrings {
     TechUnlockCodeType.pattern: 'Padrão',
   };
 
+  /// Those that can be chosen.
   static const photoKinds = {
     TechPhotoKind.intake: 'Entrada/Danos',
     TechPhotoKind.during: 'Durante',
     TechPhotoKind.output: 'Saída',
-    TechPhotoKind.supplierInvoice: 'Fatura do fornecedor',
   };
+
+  /// Old photos can still be of an invoice, which now belongs to its purchase.
+  static String photoKind(TechPhotoKind kind) => photoKinds[kind] ?? 'Fatura do fornecedor';
   static const photosFull = 'Cada reparação leva até ${PhotoRules.max} fotografias.';
+
+  static String invoices(int count) => count == 1 ? '1 fatura' : '$count faturas';
+  static const invoicesFull = 'Cada compra leva até ${InvoiceRules.max} faturas.';
+  static const invoiceNotStored = 'Não foi possível guardar a fatura neste telemóvel.';
 
   static const documents = {
     TechDocumentKind.intakeReceipt: 'Comprovativo de Receção',

@@ -13,8 +13,10 @@ import '../../app/strings.dart';
 import '../../app/widgets/feedback.dart';
 import '../../app/widgets/missing_page.dart';
 import '../../app/widgets/quote_views.dart';
+import '../../app/widgets/invoices.dart';
 import '../../app/widgets/section_title.dart';
 import '../../domain/bridge/bridge_rules.dart';
+import '../../domain/files/invoice_rules.dart';
 import '../../domain/stock/stock_rules.dart';
 import '../../domain/workorders/work_order_rules.dart';
 
@@ -62,18 +64,25 @@ class _StockItemPageState extends ConsumerState<StockItemPage> {
     if (answer != null) ref.read(stockActionsProvider).setThreshold(item, answer.threshold);
   }
 
-  Future<void> _annul(Doc<TechStockMovement> lot) async {
+  static Purchase _purchase(Doc<TechStockMovement> lot) => Purchase.lot(lot.value.itemId, lot.id, lot.value.movedOn);
+
+  Future<void> _annul(Doc<TechStockMovement> lot, {required int invoices}) async {
     final accepted = await confirm(
       context,
       title: 'Anular esta entrada?',
       body: [
         'Saem ${TechStrings.units(lot.value.quantity)} do stock e o custo médio é refeito.',
         if (BridgeRules.isLotTold(lot.value)) 'Se a Finance já confirmou a compra, recebe um estorno para confirmar.',
+        if (invoices > 0) 'A fatura vai para o lixo do Google Drive.',
       ].join(' '),
       action: 'Anular',
     );
     if (accepted && mounted) {
-      await _onServer(() => ref.read(stockActionsProvider).annulLot(lot), 'Entrada anulada');
+      final files = ref.read(invoicesProvider);
+      await _onServer(() async {
+        await ref.read(stockActionsProvider).annulLot(lot);
+        files.removeAllOf(_purchase(lot));
+      }, 'Entrada anulada');
     }
   }
 
@@ -168,6 +177,8 @@ class _StockItemPageState extends ConsumerState<StockItemPage> {
               value: ref.watch(movementsProvider(item.id)),
               builder: (context, movements) {
                 final undone = {for (final movement in movements.docs) ?movement.value.undoes};
+                final stored = ref.watch(invoicesOfProvider((of: InvoiceOf.stockItem, id: item.id))).value?.docs;
+                int invoices(String id) => stored?.where((invoice) => invoice.value.movementId == id).length ?? 0;
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -176,7 +187,11 @@ class _StockItemPageState extends ConsumerState<StockItemPage> {
                       _MovementTile(
                         movement,
                         isUndone: undone.contains(movement.id),
-                        onAnnul: _isBusy ? null : () => unawaited(_annul(movement)),
+                        invoices: invoices(movement.id),
+                        onInvoices: () => unawaited(
+                          openInvoices(context, _purchase(movement), name: TechStrings.stockItem(item.value)),
+                        ),
+                        onAnnul: _isBusy ? null : () => unawaited(_annul(movement, invoices: invoices(movement.id))),
                       ),
                   ],
                 );
@@ -190,10 +205,20 @@ class _StockItemPageState extends ConsumerState<StockItemPage> {
 }
 
 class _MovementTile extends ConsumerWidget {
-  const _MovementTile(this.movement, {required this.isUndone, required this.onAnnul});
+  const _MovementTile(
+    this.movement, {
+    required this.isUndone,
+    required this.invoices,
+    required this.onInvoices,
+    required this.onAnnul,
+  });
 
   final Doc<TechStockMovement> movement;
   final bool isUndone;
+
+  /// How many it has, when it is a lot.
+  final int invoices;
+  final VoidCallback onInvoices;
   final VoidCallback? onAnnul;
 
   @override
@@ -214,7 +239,7 @@ class _MovementTile extends ConsumerWidget {
     String place(String contracted, String plain) =>
         order == null ? '$plain uma reparação' : '$contracted ${WorkOrderRules.number(order)}';
     final isLot = StockRules.isLot(movement.value);
-    final canAnnul = isLot && !isUndone;
+    final hasMenu = isLot && !isUndone;
     return ListTile(
       leading: Icon(switch (kind) {
         TechStockMovementKind.stockIn => Icons.south_west,
@@ -245,18 +270,27 @@ class _MovementTile extends ConsumerWidget {
           [PtFormat.date(movedOn), ?supplierName].join(' · '),
           if (isLot && totalCents != null)
             '${PtFormat.money(totalCents)} no total, ${PtFormat.money(unitCostCents)} cada uma',
-          if (isLot && isUndone) 'Anulada',
+          if (isLot && isUndone) 'Anulada' else if (invoices > 0) 'Com ${TechStrings.invoices(invoices)}',
           ?note,
         ].join('\n'),
       ),
-      trailing: movement.pending
-          ? const PendingIcon()
-          : canAnnul
-          ? PopupMenuButton<void>(
-              tooltip: 'Opções da entrada',
-              enabled: onAnnul != null,
-              itemBuilder: (_) => [PopupMenuItem(onTap: onAnnul, child: const Text('Anular entrada'))],
+      trailing: hasMenu
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (movement.pending) const PendingIcon(),
+                PopupMenuButton<void>(
+                  tooltip: 'Opções da entrada',
+                  itemBuilder: (_) => [
+                    PopupMenuItem(onTap: onInvoices, child: Text(invoices == 0 ? 'Juntar fatura' : 'Faturas')),
+                    if (!movement.pending)
+                      PopupMenuItem(enabled: onAnnul != null, onTap: onAnnul, child: const Text('Anular entrada')),
+                  ],
+                ),
+              ],
             )
+          : movement.pending
+          ? const PendingIcon()
           : order == null
           ? null
           : const Icon(Icons.chevron_right),
