@@ -70,8 +70,8 @@ stateDiagram-v2
 |---|---|
 | Forward skips | From any main state to **any later** main state (e.g. `received → ready` for a 5-minute job) |
 | Step back | To the **immediately previous** main state, with a mandatory reason (kept in `statusHistory`). From `delivered` to `ready` it clears `deliveredOn` and `repairWarranty.until`. From `inWarranty` to `delivered` it takes 1 from `warrantyReopenCount`. After a return in warranty the path is only `inWarranty → ready → delivered` |
-| Undo | Every change offers "Desfazer" for a few seconds: the WO goes back to what it was and the entry leaves the history. Not offered again once another change arrived |
-| Two devices | If both change the state, both entries stay in the history and the last one to reach the server is the state of the WO. Other fields: only those that changed are written |
+| Undo | Every change offers "Desfazer" for a few seconds: the WO goes back to what it was and the entry leaves the history. Not offered again once another change arrived. Nor when the change sent parts back to the supplier: Finance was already told |
+| Two devices | If both change the state, both entries stay in the history and the last one to reach the server is the state of the WO. Other fields: only those that changed are written. The Hub refuses its own change when the WO is no longer as the owner saw it; a phone without a connection does not know, so its state still wins when it arrives |
 | `→ awaitingApproval` | Requires a quote issued from the [quote window](pricing-payments-profit.md#the-quote-window) (snapshot of lines, labour, total, `sentOn`, channel). Choosing the state opens the window. Correcting a quote still waiting changes neither the state nor the history |
 | New quote | Up to `repairing`. If one was already approved it needs a reason, the history keeps `Novo orçamento (antes 70 €): motivo`, and the approved one is kept in `previousQuote` with the state it had. The price and the parts of the WO stay as approved until the client answers |
 | Client declines | `closed` with the reason "Cliente recusou o orçamento" already chosen or, when there is a `previousQuote`, **"Repor o aprovado"**: that quote and that state come back |
@@ -86,7 +86,7 @@ stateDiagram-v2
 | Delivery after warranty | `deliveredOn` (profit date) and the final price stay; `redeliveredOn = today` (editable). Asks **"Foi substituída alguma peça?"** (mandatory): "Não" keeps `repairWarranty.until`; "Sim" counts the same days again from `redeliveredOn` |
 | Deleting | Only in `received`, for a WO created by mistake, without money recorded (its payments are annulled first), with a connection and a confirmation. Audited without personal data; the number is not used again; the client and the device stay. Later than that, conclude it as cancelled. The client and the device of a WO are never swapped: delete it and create another |
 | Every transition | `statusHistory += {status, at, note?}` (≤ 50), `lastStatusChangeAt = now`, `publicTrackingPending` set ([public site](public-site.md#tracking), from S2), alerts rescheduled. The [profit of the month](pricing-payments-profit.md#profit) follows by itself: nothing is stored for it |
-| Offline | Everything works offline except assigning the final number (done at the next sync) |
+| Offline | In the app everything works offline except assigning the final number (done at the next sync). The Hub changes states only with a connection |
 
 ## Activity — delivering a WO
 
