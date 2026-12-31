@@ -75,7 +75,7 @@
 |---|---|---|
 | **RF-TECH-09** | **Máquina de estados** (8 principais + 2 laterais, incluindo **Aguarda Reparação**) com as transições e as condições de [wo-lifecycle.md](04-domain/wo-lifecycle.md). Pode avançar-se para qualquer estado principal seguinte (saltar etapas) e recuar um estado com motivo. | • `Entregue` exige valor final definido.<br>• `Pronta` exige a resolução preenchida.<br>• Cada mudança tem "Desfazer".<br>• Passa `tech-work-orders.json`. |
 | **RF-TECH-10** | Cada mudança acrescenta `{estado, data, nota}` a `statusHistory` (máximo de 50), atualiza `lastStatusChangeAt` e reagenda os alertas. | • O histórico mostra a duração de cada estado. |
-| **RF-TECH-11** | **Bancada** (app e Hub): no Hub, vista Kanban por estado e lista; **na app, uma só lista com um título por estado** e só os estados com reparações. Filtros: estado, categoria, cliente, pagamento. | • Arrastar um cartão no Hub muda o estado (com as mesmas condições). |
+| **RF-TECH-11** | **Bancada** (app e Hub): no Hub, vista Kanban por estado e lista; **na app, uma só lista com um título por estado** e só os estados com reparações. Filtros: estado, categoria, cliente, pagamento. | • Arrastar um cartão no Hub muda o estado (com as mesmas condições): logo, com "Desfazer", quando não falta nada; se faltar um dado, pergunta antes de gravar.<br>• O mesmo faz-se sem arrastar, com "Mudar estado" em cada cartão (toque e teclado).<br>• O Hub só muda estados com ligação e recusa a mudança se a reparação mudou entretanto noutro aparelho. |
 
 ### US-TECH-05 — Emitir o orçamento com margem garantida · `M` · R2
 

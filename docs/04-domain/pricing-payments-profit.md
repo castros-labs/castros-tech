@@ -238,7 +238,7 @@ Payments live **inside the WO**, in the map `payments` (id → payment). What wa
 | Annulled | The same event, `dismissed` | Reversal only |
 | Only the kind (deposit ↔ payment), or a method with the same source | Nothing | Nothing |
 
-The reversal is a transaction on the server: it needs a connection, and two phones cannot both reverse. If Finance confirms while a phone without a connection rewrites the event, the rules refuse the WO and the event together and the app explains it.
+The reversal is a transaction on the server: it needs a connection, and two phones cannot both reverse. If Finance confirms while a phone without a connection rewrites the event, the rules refuse the WO and the event together and the app explains it. On the Hub every payment is a server transaction, so it always needs a connection.
 
 **Method → funding key** (Tech settings): Numerário → `cash`; MB Way → `checking`; Transferência → `checking`.
 
