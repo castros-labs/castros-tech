@@ -45,7 +45,7 @@ sequenceDiagram
 ```
 
 - **Every part line in a quote** creates or updates an entry, including gifts and parts taken from stock. Gifts update the cost history only; they never ask for shop prices.
-- Updates are written in the same batch as the quote snapshot, so they work offline and sync later.
+- Updates are written in the same batch as the quote snapshot, so in the app they work offline and sync later. The Hub writes them in the transaction of the quote, only with a connection.
 - **The id of an entry is its `partKey`** (with `/` as `-`), so the same part created on two devices without a connection is one entry. Prices are merged shop by shop.
 - The prompt never blocks: skipping leaves the comparison **incomplete** for that quote.
 

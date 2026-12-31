@@ -120,6 +120,12 @@ Funcionalidade: Emitir um orçamento a partir do custo das peças
     Então a WO continua em "Em Diagnóstico" e o botão passa a "Continuar orçamento"
     E ao voltar encontro as duas peças
 
+  Cenário: ORC-27 — rascunho no Hub
+    Dado um orçamento a meio no Hub, com alterações por guardar
+    Quando saio da janela
+    Então o Hub pergunta se quero guardar o rascunho, sair sem guardar ou continuar
+    E se guardar, encontro o mesmo rascunho na app
+
   Cenário: ORC-19 — o cliente aprova
     Dado o orçamento do cenário ORC-06, enviado, com as duas peças por comprar
     Quando carrego em "Cliente aprovou" e confirmo a data
