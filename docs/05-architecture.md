@@ -55,7 +55,7 @@ flowchart TB
 
 ## Reference data (clients, devices, settings)
 
-- `TechStore` extends `DomainStore` of `castros_core` ([README](https://github.com/castros-labs/castros-hub/blob/main/packages/castros_core/README.md)): the phone keeps every client, device and WO and asks the server only for what changed. **Every write sets `updatedAt`, and every delete also sets `tech/main.lastDeletionAt`**, in the same batch.
+- `TechStore` extends `DomainStore` of `castros_core` ([README](https://github.com/castros-labs/castros-hub/blob/main/packages/castros_core/README.md)): the phone keeps every client, device and WO and asks the server only for what changed. **Every write sets `updatedAt`, and every delete also sets `tech/main.lastDeletionAt`**, in the same batch. The phone then reads the collections in full: at once if it was only following changes, or at the next opening if it was already following everything.
 - A change writes only the fields that changed since the form was opened, so what another device changed meanwhile stays.
 - Writes do not wait for the server. A refusal is told to the owner with one message, and only its error code is logged (RF-TECH-61).
 - Search, duplicates and recommendations are pure Dart (`domain/clients`), over the copy on the phone.
