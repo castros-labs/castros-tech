@@ -18,7 +18,7 @@
 | US-TECH-04 | RF-TECH-09 | Máquina de estados (8 principais + 2 laterais) com as transições e as condições de wo… | TC-TECH-09 | U+V+G | REP-05…07, `tech-work-orders.json` |
 | US-TECH-04 | RF-TECH-10 | Cada mudança acrescenta {estado, data} a statusHistory (máximo de 50), atualiza lastS… | TC-TECH-10 | I+G | REP-06, REP-09 |
 | US-TECH-04 | RF-TECH-11 | Bancada (app e Hub) | TC-TECH-11 | W+E+G | REP-10 |
-| US-TECH-05 | RF-TECH-12 | Janela de emissão de orçamento (euros inteiros, total múltiplo de 5 €) | TC-TECH-12 | W+I+V+G | ORC-06, ORC-14, ORC-18…23, ORC-25, ORC-26, `tech-pricing.json`, `tech-work-orders.json` |
+| US-TECH-05 | RF-TECH-12 | Janela de emissão de orçamento (euros inteiros, total múltiplo de 5 €) | TC-TECH-12 | W+I+V+G | ORC-06, ORC-14, ORC-18…23, ORC-25…27, `tech-pricing.json`, `tech-work-orders.json` |
 | US-TECH-05 | RF-TECH-62 | Regra de margem automática por peça, arredondada ao euro | TC-TECH-62 | U+V+G | ORC-01…05, `tech-pricing.json` |
 | US-TECH-05 | RF-TECH-63 | Margem manual por linha | TC-TECH-63 | U+W+V+G | ORC-07, `tech-pricing.json` |
 | US-TECH-05 | RF-TECH-64 | Oferta: checkbox por linha | TC-TECH-64 | U+V+G | ORC-06, `tech-pricing.json` |
