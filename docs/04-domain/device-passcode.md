@@ -45,7 +45,7 @@ The question shows the code **right away** (no extra tap): a PIN or password as 
 
 ## In the WO
 
-The device card shows "Código: •••••• · Mostrar" with "Alterar" and "Apagar". The same card exists in the Hub (Tech module), with the same behaviour.
+The device card shows "Código: •••••• · Mostrar" with "Alterar" and "Apagar". The same card exists in the Hub (Tech module), with the same behaviour. The Hub replaces or deletes only the code that the owner saw: if another device changed it meanwhile, it refuses and says so.
 
 ## Warranty returns
 
@@ -53,7 +53,7 @@ When a WO goes to **Em Garantia**, or a new WO is opened for a device flagged "P
 
 | Answer | Effect |
 |---|---|
-| Sim, with a code already stored | Shows the code right away (text or pattern image) with "Ainda é este?" (Sim · Alterar) |
+| Sim, with a code already stored | Shows the code right away (text or pattern image) with "Ainda é este?" (Sim · Alterar; in the Hub also Remover) |
 | Sim, without a code | Asks for the code (same form as at intake) |
 | Não | Nothing is asked; the answer is recorded in the WO history ("Código de desbloqueio não necessário para verificar a anomalia.") |
 
