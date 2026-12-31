@@ -86,7 +86,7 @@ stateDiagram-v2
 | Delivery after warranty | `deliveredOn` (profit date) and the final price stay; `redeliveredOn = today` (editable). Asks **"Foi substituída alguma peça?"** (mandatory): "Não" keeps `repairWarranty.until`; "Sim" counts the same days again from `redeliveredOn` |
 | Deleting | Only in `received`, for a WO created by mistake, without money recorded (its payments are annulled first), with a connection and a confirmation. Audited without personal data; the number is not used again; the client and the device stay. Later than that, conclude it as cancelled. The client and the device of a WO are never swapped: delete it and create another |
 | Every transition | `statusHistory += {status, at, note?}` (≤ 50), `lastStatusChangeAt = now`, `publicTrackingPending` set ([public site](public-site.md#tracking), from S2), alerts rescheduled. The [profit of the month](pricing-payments-profit.md#profit) follows by itself: nothing is stored for it |
-| Offline | In the app everything works offline except assigning the final number (done at the next sync). The Hub changes states only with a connection |
+| Offline | In the app everything works offline except assigning the final number (done at the next sync). The Hub writes only with a connection |
 
 ## Activity — delivering a WO
 
@@ -109,6 +109,7 @@ flowchart TD
 
 | Situation | Number |
 |---|---|
-| Created, with or without a connection | `woNumber = null`, `provisionalNumber = WO-TMP-XXXX` (4 random chars of `0-9A-Z`) |
+| Created in the app, with or without a connection | `woNumber = null`, `provisionalNumber = WO-TMP-XXXX` (4 random chars of `0-9A-Z`) |
 | As soon as the server has it | Transaction, one WO at a time, oldest first: `counters/workOrders.next` n → n+1, `woNumber = WO-` + n zero-padded to 4 (`WO-0042`; `WO-10000` after 9999) |
+| Created in the Hub (only with a connection) | The final number at once: the same transaction creates the WO and moves the counter. It also gets a `provisionalNumber`, which is never shown |
 | Start value | `counters/workOrders.next`, chosen in Definições (any value ≥ 1) while no WO has a number |

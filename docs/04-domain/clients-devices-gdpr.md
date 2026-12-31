@@ -12,9 +12,9 @@
 
 **Duplicate warning** when creating: same `nameNormalized`, **or** same `phoneE164`. The owner can open the existing client or create a new one anyway.
 
-**Search** runs on the clients kept on the phone: every word of the query must be in `nameNormalized`, or its digits in the phone.
+**Search** runs on the clients kept on the phone, or in the browser: every word of the query must be in `nameNormalized`, or its digits in the phone.
 
-**Deleting** is for mistakes: a client that never had a WO and recommended nobody, or a device that never had a WO. The server is asked, so it needs a connection. The client takes its devices along, in the same batch, with `tech/main.lastDeletionAt` and an audit entry without names. A client with repairs is anonymised instead (below).
+**Deleting** is for mistakes: a client that never had a WO and recommended nobody, or a device that never had a WO. The server is asked, so it needs a connection. The client takes its devices along, in the same batch, with `tech/main.lastDeletionAt` and an audit entry without names. The Hub does the same in one transaction. A client with repairs is anonymised instead (below).
 
 ## Referrals ("Quem recomendou?")
 
