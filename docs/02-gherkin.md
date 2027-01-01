@@ -173,6 +173,26 @@ Funcionalidade: Emitir um orçamento a partir do custo das peças
     Dado que o telemóvel está sem rede
     Quando envio um orçamento, o aprovo e fecho a app
     Então, com a rede de volta, o orçamento, as peças e a base de preços chegam uma só vez
+
+  Cenário: ORC-28 — atualizar os preços de várias peças no Hub
+    Dado que escrevi no Hub os preços da Loja A de três peças
+    E que entretanto outro aparelho mudou o preço da Loja A de uma delas
+    Quando guardo
+    Então duas peças ficam com os preços novos, vistos hoje
+    E a terceira não é gravada, e o Hub diz qual é, com "Ver como ficou"
+
+  Cenário: ORC-29 — juntar duas peças repetidas no Hub
+    Dado o "Ecrã" do "Marca A X10" com a Loja A a 89,99 € de 20/12 e a Loja B a 79,90 € de 02/10
+    E o "Ecrã" do "MarcaA X10" com a Loja B a 82,90 € de 28/12 e o orçamento mais recente
+    Quando as junto, ficando a do "Marca A X10", e confirmo
+    Então ela fica com a Loja A a 89,99 € e a Loja B a 82,90 €
+    E com o custo e o preço ao cliente do orçamento mais recente, e o histórico e as reparações das duas
+    E a outra desaparece do Hub e dos telemóveis
+
+  Cenário: ORC-30 — o nome antigo volta a ser usado
+    Dado que juntei a peça do "MarcaA X10" à do "Marca A X10"
+    Quando envio um orçamento com essa peça no "MarcaA X10"
+    Então a peça com o nome antigo volta a existir, só com esse orçamento
 ```
 
 ## Funcionalidade: Peças de uma WO cancelada
