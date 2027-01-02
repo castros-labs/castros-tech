@@ -1,6 +1,6 @@
 # Price book and reference shops
 
-> Requirements: RF-TECH-65, 68, 69 · Gherkin: ORC-11…14, ORC-24 · Vectors: `tech-pricing.json` (`quotes[].lines[].priceRef`). How the comparison changes the total: [pricing](pricing-payments-profit.md#totals-multiples-of-5--and-the-competitor-adjustment).
+> Requirements: RF-TECH-65, 68, 69 · Gherkin: ORC-11…14, ORC-24, ORC-28…30 · Vectors: `tech-pricing.json` (`quotes[].lines[].priceRef`). How the comparison changes the total: [pricing](pricing-payments-profit.md#totals-multiples-of-5--and-the-competitor-adjustment).
 
 ## Why
 
@@ -72,7 +72,7 @@ normalise = lower case, accents removed, spaces collapsed, trimmed
 
 `accessory` and `other` use the description because very different parts share the type (a film and an adhesive).
 
-The owner can change `comparable` per entry. The app proposes the parts already used in the same model. Two entries can be merged in the Preços screen of the Hub.
+The owner can change `comparable` per entry. The app proposes the parts already used in the same model. Two entries can be [merged](#merging-two-entries) in the Hub.
 
 ## Data
 
@@ -91,11 +91,34 @@ A stale price (`observedOn` older than `referenceStaleAfterDays`, default 60) is
 
 ## The Preços screen
 
-Reached from Mais → **Preços de referência**.
+In the app, Mais → **Preços de referência**. In the Hub, Tech → **Preços**.
 
-- List by model and part type with the latest cost, client price, Loja A and Loja B prices, and the ratio "o meu total típico / loja mais barata".
+- List by model and part with the latest cost, client price, and Loja A and Loja B prices. The Hub also shows the day of each price and how the last quote compared with the shops (`lastStatus`).
 - Filters: **Sem referência**, **Desatualizados**, **Acima da concorrência** (the last quote with that part was above a shop). By part type and device category, in the Hub.
-- Entry detail: editable shop prices and `comparable` toggle. In the Hub also merge, and a line chart of cost and shop prices over time.
+- Entry detail: editable shop prices and `comparable` toggle. A price typed in this screen counts as seen today and adds an observation; 0 or empty takes the price out of the entry and leaves the history.
+
+Only in the Hub, and only with a connection:
+
+- **"Atualizar preços"**: the shop prices of several parts are typed in the list and saved together. Each part is one transaction: if another device changed one of its prices meanwhile, only that part is not saved, and the Hub says which.
+- **Chart** of the cost and of two shops at a time, with every observation in a table.
+- **CSV** of what the list shows. It has the costs: it is only for the owner.
+
+### Merging two entries
+
+For the same part written in two ways ("Marca A X10" and "MarcaA X10"), within the same device category. The owner chooses which one stays, sees the result first, and **there is no way back**.
+
+| What | Result |
+|---|---|
+| Identity, `comparable` | Of the entry that stays |
+| `competitors` | The newest price of each shop |
+| `lastCostCents`, `lastQuotedOn` | Of the entry with the most recent quote |
+| `lastClientUnitCents`, `lastMargin`, `lastStatus` | The same one, unless its last quote was a gift, which has no client price |
+| `quotedIn`, `observations` | Of both. Two observations with the same id: the one of the entry that stays |
+| WOs, quotes, stock | Not changed |
+
+The other entry is deleted, with an audit entry, and leaves the phones too. A long history moves in parts of 200 observations; if the connection fails halfway, merging again finishes it. **The old name is not remembered:** a quote that uses it again creates the entry again. To avoid that, correct the model in the device.
+
+A phone without a connection that corrects an entry already merged leaves an incomplete one with the old name. The next quote with that part completes it.
 
 ## Out of scope
 

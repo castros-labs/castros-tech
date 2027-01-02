@@ -82,7 +82,7 @@ Five destinations: six do not fit on a phone with a large font. The app opens on
 
 ## Hub — Tech module
 
-> **State (R2):** Bancada, WO, Clientes, Equipamento, Reclamações and Dashboard exist. The Hub creates, edits and deletes **WOs, clients and devices**, makes and sends its **quote**, and changes its **state** and its **payments**; the rest is read only and is changed in the app. QR, PDFs and the other pages come in later slices.
+> **State (R2):** Bancada, WO, Clientes, Equipamento, Reclamações, Preços de referência and Dashboard exist. The Hub creates, edits and deletes **WOs, clients and devices**, makes and sends its **quote**, and changes its **state** and its **payments**. It also corrects and merges the **reference prices**; the rest is read only and is changed in the app. QR, PDFs and the other pages come in later slices.
 >
 > **Only with a connection:** the server confirms each change at once, all or nothing. If another device changed the WO after the owner saw it, nothing is written and the Hub says so. When editing, only the fields that the owner changed are written, and only a change of those same fields is refused, with "Ver como ficou". Without a connection the buttons are off.
 
@@ -97,7 +97,7 @@ Five destinations: six do not fit on a phone with a large font. The app opens on
 | Fornecedores | List with **warranty** (e.g. "12 meses", "90 dias", "Sem garantia"), shipping refund limit, default carrier, parts bought, open claims, claim success rate; create/edit/deactivate (RF-TECH-81) |
 | Reclamações | All supplier claims with status, RMA number, tracking, days since the last step, net warranty cost (RF-TECH-86) |
 | Stock, Consumíveis & Ferramentas | Bulk entry, CSV export |
-| Preços de referência | Same as the app, plus history chart, merge, bulk editing of shop prices and CSV export |
+| Preços de referência | Same as the app, plus filters by part type and category, "Atualizar preços" for several parts in the list, history chart, merge and CSV export ([rules](04-domain/price-references.md#the-preços-screen)). Cards on a phone. The filters stay in the address, the text of the search does not. Leaving with prices to save asks first |
 | Dashboard | Month or year: the KPIs of [dashboards-alerts](04-domain/dashboards-alerts.md#on-the-hub), charts of 12 months with a table, drill-down to the WOs and to each amount (RF-TECH-91) |
 | Definições | Same as the app, plus the margin and competitor brackets |
 

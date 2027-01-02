@@ -25,7 +25,7 @@
 | US-TECH-05 | RF-TECH-65 | Comparação com as lojas de referência pelo total final | TC-TECH-65 | U+V+G | ORC-06, ORC-10, `tech-pricing.json` |
 | US-TECH-05 | RF-TECH-66 | Visibilidade: custos, margens, lucro e concorrência só nas vistas internas | TC-TECH-66 | U+S+G | ORC-14 |
 | US-TECH-05 | RF-TECH-69 | Total múltiplo de 5 €, alvo por escalões face à concorrência, subida até ao alvo, descida de 5 € acima do teto (lucro mínimo 20 €) | TC-TECH-69 | U+V+G | ORC-08…10, ORC-15…17, `tech-pricing.json` |
-| US-TECH-26 | RF-TECH-68 | Base de preços alimentada pelos orçamentos, com preços das lojas de referência | TC-TECH-68 | U+I+G | ORC-12, ORC-13, ORC-24 |
+| US-TECH-26 | RF-TECH-68 | Base de preços alimentada pelos orçamentos, com preços das lojas de referência | TC-TECH-68 | U+I+G | ORC-12, ORC-13, ORC-24, ORC-28…30 |
 | US-TECH-06 | RF-TECH-13 | Uma WO cancelada passa ao estado Concluída com a observação "Cancelada" + motivo (lis… | TC-TECH-13 | U+I+V+G | CAN-01, CAN-10, CAN-11, REP-07, `tech-profit.json` |
 | US-TECH-06 | RF-TECH-70 | Peças de uma WO cancelada: inventário ou devolução, prejuízo com o cálculo | TC-TECH-70 | U+V+G | CAN-02…05, CAN-07…09, CAN-12, `tech-pricing.json`, `tech-cancelled-parts.json` |
 | US-TECH-27 | RF-TECH-74 | Código de desbloqueio na receção e no cartão do equipamento | TC-TECH-74 | W+I+G | COD-01, COD-04, COD-05 |

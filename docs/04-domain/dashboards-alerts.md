@@ -33,7 +33,8 @@ The dashboard of the Hub (RF-TECH-91) shows these KPIs for a month or a year, wo
 | Encomendas em curso | WOs with parts to buy or to arrive. The dates and the tracking are in the WO |
 | Referrers | Ranking of all time, as in the app; the new clients are of the period |
 | Amounts | Always visible: the Hub is not used next to clients. In a WO, costs and profit are closed in "Só para si" |
-| Not yet | Parts under the warranty of the supplier (needs the parts of every WO) and stale reference prices: with Fornecedores and Preços de referência |
+| Price book | "Desatualizados" and "Sem referência" as they are today, whatever the period. They open the list of Preços de referência with that filter |
+| Not yet | Parts under the warranty of the supplier (needs the parts of every WO): with Fornecedores |
 
 ## Alerts
 
